@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.5.2",
+    "date": "2026-12-23",
+    "changes": [
+      "on windows, the app looks for a new version every time you open it, also from the icon next to the clock. before, opening it from there didn't look.",
+      "fixed: pressing your name in the sidebar while “who are you?” was open took you out of the box you type in, and the pink outline around your name was cut off."
+    ]
+  },
+  {
     "version": "1.5.1",
     "date": "2026-12-23",
     "changes": [
