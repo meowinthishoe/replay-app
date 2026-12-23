@@ -12,6 +12,11 @@
 * {
   box-sizing: border-box;
 }
+option,
+optgroup {
+  background-color: #1b1a1b;
+  color: var(--text);
+}
 html,
 body {
   margin: 0;
@@ -4511,10 +4516,6 @@ button.mv-bar:focus-visible {
 }
 .lfm-range select:hover,
 .lfm-range select:focus-visible {
-  color: var(--text);
-}
-.lfm-range option {
-  background: #1b1a1b;
   color: var(--text);
 }
 .sr-only {

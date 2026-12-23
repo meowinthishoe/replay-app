@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.4.1",
+    "date": "2026-12-23",
+    "changes": [
+      "fixed: the dropdowns (in depth, goals, the replay viewer and so on) opened a bright white list with text you could barely read. the list is dark now."
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-23",
     "changes": [
