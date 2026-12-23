@@ -108,7 +108,15 @@
           <button type="button" id="update-look"></button>
         </section>
 
-        <p class="about" id="about"></p>
+        <p class="about"><span id="about"></span> <button type="button" id="news-open">what changed</button></p>
+      </div>
+    </main>
+    <main class="settings news" id="news" aria-labelledby="news-title" hidden>
+      <div class="inner">
+        <header><h1 id="news-title">what changed</h1><button type="button" id="news-done">done</button></header>
+        <p class="lead" id="news-say"></p>
+        <div id="news-list"></div>
+        <button type="button" id="news-all">older versions too</button>
       </div>
     </main>
     <script type="module" src="shell.js"></script>

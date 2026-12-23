@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 
 export const DEFAULTS = {
   me: null, // whose stats are "mine": { id, alias, avatar, steam }, or null: nobody said who they are
+  seen: null, // the version whose changes were shown last (src/news.js)
   asked: false, // the first start's question was answered or skipped
   keepGB: 5, // how much of the disk replays and maps may use
   replaysFolder: null, // Momentum Mod's replays folder, when it isn't found by itself

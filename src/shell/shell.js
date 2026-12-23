@@ -172,6 +172,21 @@ function drawUpdate(u) {
 $("update").addEventListener("click", () => surf.restart());
 $("update-look").addEventListener("click", () => ($("update").hidden ? surf.lookForUpdate() : surf.restart()));
 
+// ── what changed ──
+const day = (date) => new Date(date).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).toLowerCase();
+async function drawNews(all = false) {
+  const { version, updated, list, more } = await surf.news(all);
+  $("news-title").textContent = updated ? "surf was updated" : "what changed";
+  $("news-say").textContent = !updated ? "" : list.length > 1 ? `you have ${version} now. here's what's new in the last ${list.length} versions, newest first.` : `you have ${version} now. here's what's new.`;
+  $("news-list").replaceChildren(...list.map((v) => el("section", {},
+    el("h2", {}, v.version, el("small", { textContent: day(v.date) })),
+    el("ul", {}, ...v.changes.map((c) => el("li", { textContent: c }))))));
+  $("news-all").hidden = !more;
+}
+$("news-open").addEventListener("click", () => surf.panel("news"));
+$("news-done").addEventListener("click", () => surf.panel(null));
+$("news-all").addEventListener("click", () => drawNews(true));
+
 // ── what's open over the page ──
 let shown = null;
 function show(name) {
@@ -179,8 +194,10 @@ function show(name) {
   shown = name;
   $("panel").hidden = name !== "settings";
   $("ask").hidden = name !== "ask";
+  $("news").hidden = name !== "news";
   $("settings").setAttribute("aria-expanded", String(name === "settings"));
   if (name === "settings") drawSettings();
+  if (name === "news") drawNews(), $("news").scrollTo(0, 0);
   if (name === "ask") $("me-q").focus();
 }
 $("settings").addEventListener("click", () => surf.panel(shown === "settings" ? null : "settings"));

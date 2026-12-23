@@ -13,6 +13,7 @@ import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
 import { gameFolder, portSource, putPort } from "./port.js";
 import { Settings, withRecent } from "./settings.js";
+import { CHANGES, missed } from "./news.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Updates, updaterFor } from "./updates.js";
 
@@ -34,7 +35,8 @@ nativeTheme.themeSource = "dark";
 let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null;
 let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
 let full = false; // the page is showing something in fullscreen
-let panel = null; // what's open over the page: "settings", or "ask" (who are you?)
+let panel = null; // what's open over the page: "settings", "news" (what changed) or "ask" (who are you?)
+let news = null; // after an update: the versions that are new here, while they're shown
 let asking = null; // the page to go to once that's answered
 let askedIn = null; // what was open when it was asked: back to it when it's skipped
 const waiting = []; // files and links to open once the window is there
@@ -74,8 +76,9 @@ async function start() {
   Menu.setApplicationMenu(menu());
   createWindow();
   app.on("activate", () => (win ? show() : createWindow()));
-  openArgs(process.argv.slice(app.isPackaged ? 1 : 2));
+  const busy = openArgs(process.argv.slice(app.isPackaged ? 1 : 2)) || waiting.length > 0;
   for (const x of waiting.splice(0)) open(x);
+  tellNews(busy);
   loadMaps().catch(() => {});
   replaysFolder();
   updates.start();
@@ -237,6 +240,15 @@ function createWindow() {
   load(home());
   if (!settings.get("me") && !settings.get("asked")) ask("/surf");
 }
+// after an update: what changed, once. (busy: it was started to open a replay. Then the next time)
+function tellNews(busy) {
+  const version = app.getVersion(), list = missed(settings.get("seen"), version, !!settings.get("me") || settings.get("asked"));
+  if (list.length && (busy || panel)) return;
+  if (settings.get("seen") !== version) settings.set({ seen: version });
+  if (!list.length) return;
+  news = list;
+  setPanel("news");
+}
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
@@ -253,6 +265,7 @@ function show() {
 function setPanel(name) {
   if (panel === name) return;
   panel = name;
+  if (name !== "news") news = null;
   layout();
   (name ? win : page)?.webContents.focus();
   tellShell();
@@ -312,6 +325,7 @@ function openArgs(argv) {
   const what = argv.find((a) => !a.startsWith("-") && (REPLAY_FILE.test(a) || /^https:\/\//i.test(a)));
   // (Linux file managers give the file as a link)
   if (what) open(/^file:\/\//i.test(what) ? fileURLToPath(what) : what);
+  return !!what;
 }
 function search(typed) {
   const to = destination(typed, maps);
@@ -409,7 +423,8 @@ on("forward", () => page.webContents.navigationHistory.goForward());
 on("reload", reload);
 on("open-file", pickReplay);
 on("sidebar", toggleSidebar);
-on("panel", (name) => setPanel(name === "settings" ? name : null));
+on("panel", (name) => setPanel(["settings", "news"].includes(name) ? name : null));
+on("news", (all) => ({ version: app.getVersion(), updated: !!news && !all, list: (!all && news) || CHANGES, more: !all && !!news && news.length < CHANGES.length }));
 on("change-me", () => ask("/surf"));
 on("skip", () => {
   settings.set({ asked: true });

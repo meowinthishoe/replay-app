@@ -82,3 +82,12 @@ body.folded .settings { left: 44px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: #323032; }
 .inner .about { margin-top: 18px; font-size: 11px; color: var(--faint); text-align: center; }
+.inner .about button { margin-left: 6px; padding: 3px 8px; font-size: 11px; color: var(--muted); }
+.inner .lead { margin: 10px 0 0; }
+.lead:empty { display: none; }
+.news h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.news h2 small { font-size: 11px; font-weight: 500; color: var(--faint); }
+.news li { position: relative; padding-left: 16px; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+.news li + li { margin-top: 8px; }
+.news li::before { content: "-"; position: absolute; left: 2px; color: var(--pink); }
+#news-all { margin-top: 14px; }

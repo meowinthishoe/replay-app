@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.2.4",
+    "date": "2026-12-23",
+    "changes": [
+      "ported maps go straight into momentum mod by themselves: no more zip to unpack. a different version of the map you already have is only replaced if you say so.",
+      "after an update, the app shows what changed in every version you missed. the whole list is in the settings, under “what changed”.",
+      "the replay analyzer always opens the map you typed. before, it could open a similar one you've finished, like surf_mesa_mine for surf_mesa.",
+      "if you choose the game's folder yourself while porting a map, replays you save for the game now go in the right folder with newer versions of momentum mod too."
+    ]
+  },
+  {
+    "version": "1.2.3",
+    "date": "2026-12-23",
+    "changes": [
+      "the replay analyzer lists the maps as you type, like the replay finder.",
+      "3d levels are always built on your own computer. the setting for it is gone.",
+      "momentum mod playtest is found by itself."
+    ]
+  }
+]

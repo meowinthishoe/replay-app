@@ -123,7 +123,10 @@ try {
     await shell.click("#settings");
     await shell.waitForFunction(() => /surf \d/.test(document.getElementById("about").textContent));
     await shell.screenshot({ path: join(OUT, "settings.png") });
-    await shell.click("#done");
+    await shell.click("#news-open");
+    await shell.waitForFunction(() => document.querySelectorAll("#news-list section li").length > 0);
+    await shell.screenshot({ path: join(OUT, "news.png") });
+    await shell.click("#news-done");
   });
 } catch (err) {
   failed = err;

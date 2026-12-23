@@ -1,4 +1,5 @@
 import { parseReplay } from "./mtvParser.js";
+import { loadNames } from "./mapSuggest.js";
 const SHA1_REGEX = /^[a-f0-9]{40}$/i;
 const CDN_RUN_REGEX = /cdn\.momentum-mod\.org\/runs\/([a-f0-9]{40})/i;
 const API_SURF_REGEX = /\/api\/surf\?file=([a-f0-9]{40})/i;
@@ -147,7 +148,7 @@ export async function resolveMapNameInput(rawInput) {
   const maps = await loadMyMaps();
   const short = (n) => n.toLowerCase().replace(/^surf_/, "");
   const byName = (a, b) => a.length - b.length || a.localeCompare(b);
-  const map = maps.find((n) => n.toLowerCase() === typed || short(n) === key) || maps.filter((n) => short(n).startsWith(key)).sort(byName)[0] || maps.filter((n) => short(n).includes(key)).sort(byName)[0] || (MODE_PREFIX.test(typed) ? typed : `surf_${key}`);
+  const map = maps.find((n) => n.toLowerCase() === typed || short(n) === key) || (await loadNames()).find((n) => n.toLowerCase() === typed || short(n) === key) || maps.filter((n) => short(n).startsWith(key)).sort(byName)[0] || maps.filter((n) => short(n).includes(key)).sort(byName)[0] || (MODE_PREFIX.test(typed) ? typed : `surf_${key}`);
   const extra = (m[3] || "").toLowerCase().replace(/\s+/g, "/");
   if (m[2] || extra === "wr") return `/replay/${map}_wr`;
   if (!extra || extra === "pb") return `/replay/${map}`;

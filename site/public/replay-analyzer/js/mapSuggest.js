@@ -2,7 +2,7 @@ const MOST = 8;
 const short = (name) => String(name || "").toLowerCase().replace(/^surf_/, "").trim();
 let names = null;
 let loading = null;
-function loadNames() {
+export function loadNames() {
   if (names) return Promise.resolve(names);
   loading ||= fetch("/api/surf?boards=1").then((r) => r.json()).then((d) => {
     if (!Array.isArray(d?.maps)) throw new Error(d?.error || "no maps");
