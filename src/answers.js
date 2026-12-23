@@ -20,6 +20,7 @@ export function isMine(q) {
   if (q.has("share")) return q.has("cmp") ? ["pb", "times"].includes(q.get("cmp")) : !q.get("user") && !/(?:^|_)wr$/.test(q.get("track") || "pb");
   if (q.has("compare")) return !q.get("with") && q.get("solo") !== "1" && q.get("all") !== "1" && q.get("step") !== "1";
   for (const k of ["recommend", "completion", "ksf-parses", "ksf-records", "ksf-zones"]) if (q.has(k)) return !q.get(k).trim();
+  if (q.has("ksf-maps")) return q.get("ksf-maps") === "all";
   if (q.has("ksf")) return q.get("vs") === "1";
   if (q.has("mappage")) return !q.get("player");
   if (q.has("recent")) return !q.get("vs");
@@ -38,6 +39,7 @@ export const WHO = "say who you are first: press “my stats” on the left";
 // a map or the list of them with nobody's runs on it (the site's copy has its owner's)
 export function nobodys(q, data) {
   if (q.has("maps")) return { maps: data.maps.map(({ done, group, ...m }) => m), done: 0, level: 1 };
+  if (q.has("ksf-maps")) return { maps: data.maps.map(({ done, mine, ...m }) => m), done: 0 };
   if (!q.has("mappage")) return data;
   return {
     ...data, me: null, runs: { runs: [], tracks: [] }, wr: data.wr && { ...data.wr, mine: false }, top: (data.top || []).map((r) => ({ ...r, mine: false })),
@@ -55,6 +57,7 @@ export function notOwners(data, me) {
 // the site may be older than the app: it answers a question it doesn't know with its owner's stats, which is no answer
 export const isAnswer = (path, data) => {
   if (/[?&]ksf-zones=/.test(path)) return !!data?.maps || Array.isArray(data?.matches);
+  if (/[?&]ksf-maps=all\b/.test(path)) return !!data?.maps?.[0]?.map;
   return !/[?&]ksf-records=/.test(path) || Array.isArray(data?.maps) || Array.isArray(data?.matches);
 };
 
@@ -163,7 +166,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   const cleaned = (q) => (a) => {
     if (!a.ok) return a;
     const data = nobodys(q, a.data);
-    return { ...a, data, headers: { ...a.headers, "cache-control": data.incomplete ? "no-store" : `public, s-maxage=${q.has("maps") ? 1800 : 300}, stale-while-revalidate=86400` } };
+    return { ...a, data, headers: { ...a.headers, "cache-control": data.incomplete ? "no-store" : `public, s-maxage=${q.has("maps") || q.has("ksf-maps") ? 1800 : 300}, stale-while-revalidate=86400` } };
   };
 
   async function work(asked) {
@@ -173,7 +176,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     if (mine && me == null) {
       // (/surf still has ksf's tools under it)
       if (base) return told({ ksf: { error: WHO } });
-      if (q.has("maps") || q.has("mappage")) return either(path, cleaned(q));
+      if (q.has("maps") || q.has("mappage") || q.has("ksf-maps")) return either(path, cleaned(q));
       return q.has("recent") ? ask(local, path) : told({ error: WHO });
     }
     if (base && q.get("all") !== "1") {

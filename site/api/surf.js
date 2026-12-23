@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-XZ5XC6HG.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-DTRK4CEJ.js";
 import "../lib/shared-BVSX3JX5.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -195,11 +195,11 @@ async function handler(req, res) {
   if (q.has("ksf-board") || q.has("ksf-parses") || q.has("ksf-maps") || q.has("ksf-records") || q.has("ksf-zones")) {
     let data2;
     try {
-      data2 = q.has("ksf-zones") ? await getKsfZones(env, q.get("ksf-zones").trim()) : q.has("ksf-records") ? await getKsfRecords(env, q.get("ksf-records").trim()) : q.has("ksf-board") ? await getKsfBoard(env, q.get("ksf-board")) : q.has("ksf-parses") ? await getKsfParses(env, q.get("ksf-parses").trim()) : await getKsfMaps(env);
+      data2 = q.has("ksf-zones") ? await getKsfZones(env, q.get("ksf-zones").trim()) : q.has("ksf-records") ? await getKsfRecords(env, q.get("ksf-records").trim()) : q.has("ksf-board") ? await getKsfBoard(env, q.get("ksf-board")) : q.has("ksf-parses") ? await getKsfParses(env, q.get("ksf-parses").trim()) : q.get("ksf-maps") === "all" ? await getKsfMapBrowser(env) : await getKsfMaps(env);
     } catch (err) {
       data2 = { error: String(err?.message || err).slice(0, 200) };
     }
-    res.setHeader("Cache-Control", data2.error ? "public, s-maxage=30" : q.has("ksf-maps") ? "public, s-maxage=86400, stale-while-revalidate=604800" : "public, s-maxage=1800, stale-while-revalidate=86400");
+    res.setHeader("Cache-Control", data2.error ? "public, s-maxage=30" : q.get("ksf-maps") === "all" ? data2.mineError ? "public, s-maxage=60" : "public, s-maxage=600, stale-while-revalidate=1800" : q.has("ksf-maps") ? "public, s-maxage=86400, stale-while-revalidate=604800" : "public, s-maxage=1800, stale-while-revalidate=86400");
     return res.end(JSON.stringify(data2));
   }
   if (q.get("closecalls") === "1") {

@@ -4986,7 +4986,6 @@ worth ${fmt(pts)}: ${p.title}`;
     const v = new URLSearchParams(search).get("player");
     return /^\d{1,9}$/.test(v || "") ? v : null;
   };
-  const MB_PATH = "/surf/maps";
   function mapOfPath(path = location.pathname) {
     const m = /^\/surf\/+maps?\/+([^/]+)\/*$/i.exec(path);
     if (!m) return null;
@@ -5019,7 +5018,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const sub = el("p", "subtitle mp-sub");
     const toMaps = !!history.state?.fromMaps;
     const back = el("a", "", toMaps ? "← back to all maps" : "← back to /surf");
-    back.href = toMaps ? MB_PATH : "/surf";
+    back.href = toMaps ? "/surf/maps" : "/surf";
     back.addEventListener("click", (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
       ev.preventDefault();
@@ -5338,64 +5337,67 @@ worth ${fmt(pts)}: ${p.title}`;
     if ($("momentum").hidden) jumpToReplays = true;
     openInFinder(map);
   }
-  const mbSection = el("section", "mb");
-  mbSection.id = "surf-maps";
-  mbSection.hidden = true;
-  mpSection.after(mbSection);
   const MB_CHUNK = 50;
   const MB_NEW = 8;
-  const isMapsPath = (path = location.pathname) => /^\/surf\/+maps?\/*$/i.test(path);
-  let mbAnswer = null;
-  let mbBuilt = false;
+  const mbOne = (g) => {
+    const section = el("section", "mb");
+    section.id = g.id;
+    section.hidden = true;
+    mpSection.after(section);
+    return { ...g, section, answer: null, built: false, scroll: 0, view: { tier: "all", kind: "all", mine: "all", sort: "name", q: "", shown: MB_CHUNK } };
+  };
+  const MBS = { momentum: mbOne({ id: "surf-maps", path: "/surf/maps", api: "/api/surf?maps=1", title: "maps", on: "momentum mod" }), ksf: mbOne({ id: "surf-ksf-maps", path: "/surf/ksf-maps", api: "/api/surf?ksf-maps=all", title: "ksf maps", on: "ksf" }) };
+  let mb = MBS.momentum;
+  const mapsOfPath = (path = location.pathname) => /^\/surf\/+maps?\/*$/i.test(path) ? MBS.momentum : /^\/surf\/+ksf-maps?\/*$/i.test(path) ? MBS.ksf : null;
   let mbBack = { scroll: 0, from: null };
-  let mbScroll = 0;
-  addEventListener("scroll", () => mapsShown() && (mbScroll = scrollY), { passive: true });
+  addEventListener("scroll", () => mapsShown() && (mb.scroll = scrollY), { passive: true });
   function mapsShown() {
     return document.documentElement.classList.contains("mb-open");
   }
   function hideMaps() {
     document.documentElement.classList.remove("mb-open");
-    const s = $("surf-maps");
-    if (s) s.hidden = true;
+    for (const id of ["surf-maps", "surf-ksf-maps"]) if ($(id)) $(id).hidden = true;
   }
-  function mapsLink(text, cls = "") {
+  function mapsLink(text, cls = "", g = MBS.momentum) {
     const a = el("a", cls, text);
-    a.href = MB_PATH;
-    a.title = "every surf map on momentum mod: tiers, how many finished them, which ones i've finished";
+    a.href = g.path;
+    a.title = `every surf map on ${g.on}: tiers, how many finished them, which ones i've finished`;
     a.addEventListener("click", (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
       ev.preventDefault();
-      openMaps({ from: a });
+      openMaps({ from: a, g });
     });
     return a;
   }
-  function loadMaps() {
-    mbAnswer ||= fetch("/api/surf?maps=1").then((r) => r.json()).then((d) => {
+  function loadMaps(g = MBS.momentum) {
+    g.answer ||= fetch(g.api).then((r) => r.json()).then((d) => {
       if (!d || d.error || !Array.isArray(d.maps)) throw new Error(d?.error || "");
       for (const m of d.maps) m.key = m.map.toLowerCase();
       return d;
     });
-    mbAnswer.catch(() => mbAnswer = null);
-    return mbAnswer;
+    g.answer.catch(() => g.answer = null);
+    return g.answer;
   }
-  function openMaps({ how = "push", from = null } = {}) {
+  function openMaps({ how = "push", from = null, g = MBS.momentum } = {}) {
     closeMenu();
     const fromStats = !mp && !mapsShown();
     if (how === "push" && fromStats) mbBack = { scroll: scrollY, from };
-    if (how === "push") history.pushState(fromStats ? { mapsView: true } : null, "", mbPathNow());
-    else if (location.pathname !== MB_PATH) history.replaceState(history.state, "", MB_PATH + location.search + location.hash);
+    if (how === "push") history.pushState(fromStats ? { mapsView: true } : null, "", mbPathNow(g));
+    else if (location.pathname !== g.path) history.replaceState(history.state, "", g.path + location.search + location.hash);
     if (mp) closeMapPage({ restore: false });
+    const { scroll } = g;
+    hideMaps();
+    mb = g;
     document.documentElement.classList.add("mb-open");
-    mbSection.hidden = false;
-    document.title = "maps · surf";
-    if (how !== "history") track("map browser", how === "load" ? "opened on it" : "opened");
-    if (!mbBuilt) buildMaps();
+    g.section.hidden = false;
+    document.title = `${g.title} · surf`;
+    if (how !== "history") track("map browser", `${g === MBS.ksf ? "ksf: " : ""}${how === "load" ? "opened on it" : "opened"}`);
+    if (!g.built) buildMaps(g);
     if (how === "push") {
       scrollTo(0, 0);
-      mbSection.querySelector(".mb-title")?.focus({ preventScroll: true });
+      g.section.querySelector(".mb-title")?.focus({ preventScroll: true });
     } else if (how === "history") {
-      const y = mbScroll;
-      requestAnimationFrame(() => scrollTo(0, y));
+      requestAnimationFrame(() => scrollTo(0, scroll));
     }
   }
   function leaveMaps() {
@@ -5416,14 +5418,16 @@ worth ${fmt(pts)}: ${p.title}`;
     });
   }
   addEventListener("popstate", () => {
-    if (isMapsPath()) {
-      if (!mapsShown()) openMaps({ how: "history" });
+    const g = mapsOfPath();
+    if (g) {
+      if (!mapsShown() || mb !== g) openMaps({ how: "history", g });
     } else if (mapsShown()) closeMaps();
     if (mp && history.state?.randomMap && !mpSection.querySelector(".mb-rand-strip")) randomStrip(history.state.randomMap);
   });
-  function buildMaps() {
-    mbBuilt = true;
-    const title = el("h1", "title mb-title", "maps");
+  function buildMaps(g) {
+    g.built = true;
+    if (mapsOfPath() === g) g.view.q = mbKey(new URLSearchParams(location.search).get("q"));
+    const title = el("h1", "title mb-title", g.title);
     title.tabIndex = -1;
     const sub = el("p", "subtitle mb-sub");
     const back = el("a", "", "← back to /surf");
@@ -5433,19 +5437,20 @@ worth ${fmt(pts)}: ${p.title}`;
       ev.preventDefault();
       leaveMaps();
     });
-    sub.append("every surf map on momentum mod · ", back);
+    const other = g === MBS.ksf ? MBS.momentum : MBS.ksf;
+    sub.append(`every surf map on ${g.on} · `, mapsLink(`${other.on}'s maps`, "", other), " · ", back);
     const body = el("div", "mb-body");
     body.append(el("p", "surf-all-note surf-wait", "loading every surf map…"));
-    mbSection.replaceChildren(title, sub, body);
-    loadMaps().then((d) => renderMaps(d, body)).catch((err) => {
+    g.section.replaceChildren(title, sub, body);
+    loadMaps(g).then((d) => renderMaps(d, body, g)).catch((err) => {
       const busy = /\b429\b/.test(err?.message || "");
       const again = el("button", "more", "[try again]");
       again.type = "button";
       again.addEventListener("click", () => {
         body.replaceChildren(el("p", "surf-all-note surf-wait", "loading every surf map…"));
-        loadMaps().then((d) => renderMaps(d, body), () => body.replaceChildren(el("p", "surf-error", "still couldn't load them :( try again in a bit"), again));
+        loadMaps(g).then((d) => renderMaps(d, body, g), () => body.replaceChildren(el("p", "surf-error", "still couldn't load them :( try again in a bit"), again));
       });
-      body.replaceChildren(el("p", "surf-error", busy ? "momentum mod is busy right now :( try again in a minute" : `couldn't load the maps right now :( ${errText(err)}`), again);
+      body.replaceChildren(el("p", "surf-error", busy ? `${g.on} is busy right now :( try again in a minute` : `couldn't load the maps right now :( ${errText(err)}`), again);
     });
   }
   function toMapPage(a, map) {
@@ -5463,8 +5468,9 @@ worth ${fmt(pts)}: ${p.title}`;
     c.title = m.group ? `i've finished it: ${m.group}` : "i've finished it";
     return c;
   };
-  const addedTitle = (m) => m.added ? `added to momentum ${shortDate(m.added)} · ${ago(m.added)}` : "";
-  function mbRow(m) {
+  const addedTitle = (m, g = MBS.momentum) => m.added ? `added to ${g === MBS.ksf ? "ksf" : "momentum"} ${shortDate(m.added)} · ${ago(m.added)}` : "";
+  function mbRow(m, g) {
+    const ksf = g === MBS.ksf;
     const middle = [el("span", "surf-map", m.map), chip(m.tier != null ? `t${m.tier}` : "no tier", "dim")];
     const kind = chip(m.type === "staged" ? m.stages ? `${m.stages} stages` : "staged" : "linear", "dim");
     kind.title = m.type === "staged" ? "split into stages, each also run on its own" : "one run from start to end";
@@ -5479,12 +5485,30 @@ worth ${fmt(pts)}: ${p.title}`;
       const b = chip("beta");
       b.title = "still being tested on momentum (not on its public map list yet)";
       middle.push(b);
-    } else if (!m.ranked) {
+    } else if (!ksf && !m.ranked) {
       const u = chip("unranked");
       u.title = "unranked leaderboard";
       middle.push(u);
     }
-    if (m.done) middle.push(mbMine(m));
+    if (ksf && m.wr) {
+      const w = chip(`▶ wr ${m.wr}`, "ksf-replay");
+      w.tabIndex = 0;
+      w.setAttribute("role", "link");
+      w.title = `watch the fastest run on ${m.map}`;
+      const watch = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.ctrlKey || ev.metaKey) window.open(`/replay/ksf/${encodeURIComponent(m.map)}`, "_blank", "noopener");
+        else openKsf(m.map, "", w);
+        track("ksf replay", m.map);
+      };
+      w.addEventListener("click", watch);
+      w.addEventListener("keydown", (ev) => ev.key === "Enter" && watch(ev));
+      middle.push(w);
+    }
+    if (ksf && m.mine) middle.push(ksfTimesChip(m.mine), ...m.mine.label ? [groupChip(m.mine.label)] : []);
+    else if (m.done) middle.push(mbMine(m));
+    if (ksf) return row({ href: ksfUrl(m.map), image: ksfPicOf(m.map), map: m.map, middle, date: m.added ? rowDate(m.added) : "", dateTitle: addedTitle(m, g) });
     const li = row({ href: mpPath(m.map), image: m.image, map: m.map, middle, date: m.added ? rowDate(m.added) : "", dateTitle: addedTitle(m) });
     const a = li.querySelector(".surf-row");
     a.removeAttribute("target");
@@ -5493,28 +5517,30 @@ worth ${fmt(pts)}: ${p.title}`;
     toMapPage(a, m.map);
     return li;
   }
-  function mbTile(m) {
+  function mbTile(m, g) {
+    const ksf = g === MBS.ksf;
     const li = el("li");
     const a = el("a", "mb-tile");
-    a.title = `${m.map}: its page here${m.added ? ` · ${addedTitle(m)}` : ""}`;
-    toMapPage(a, m.map);
+    a.title = `${m.map}: its page ${ksf ? "on ksf.surf" : "here"}${m.added ? ` · ${addedTitle(m, g)}` : ""}`;
+    if (ksf) Object.assign(a, { href: ksfUrl(m.map), target: "_blank", rel: "noopener noreferrer" });
+    else toMapPage(a, m.map);
     const text = el("span", "mb-tile-text");
     const meta = el("span", "mb-tile-meta", [m.added ? rowDate(m.added) : null, m.tier != null ? `t${m.tier}` : null].filter(Boolean).join(" · "));
-    const mine = m.done ? mbMine(m) : el("span", "mb-tile-todo", "not finished yet");
+    const mine = m.done ? mbMine(ksf ? { group: m.mine?.label } : m) : el("span", "mb-tile-todo", "not finished yet");
     text.append(el("span", "surf-map mb-tile-name", m.map), meta, mine);
-    a.append(thumb(m.image, m.map), text);
+    a.append(thumb(ksf ? ksfPicOf(m.map) : m.image, m.map), text);
     li.append(a);
     return li;
   }
   const mbKey = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, "_").slice(0, 64);
   const MB_FLIPS = { tierLow: ["tierHigh", "lowest tier", "highest tier"], played: ["playedLeast", "most played", "least played"], newest: ["newestOld", "newest", "oldest"] };
-  const mbView = { tier: "all", kind: "all", mine: "all", sort: "name", q: location.pathname === MB_PATH ? mbKey(new URLSearchParams(location.search).get("q")) : "", shown: MB_CHUNK };
-  const mbPathNow = () => MB_PATH + (mbView.q ? `?q=${encodeURIComponent(mbView.q)}` : "");
-  function renderMaps(d, body) {
+  const mbPathNow = (g) => g.path + (g.view.q ? `?q=${encodeURIComponent(g.view.q)}` : "");
+  function renderMaps(d, body, g) {
+    const mbView = g.view;
     const all = d.maps;
     const parts = [];
     const mineOk = !d.mineError;
-    if (isOwner && mineOk) {
+    if (isOwner && mineOk && g === MBS.momentum) {
       const line = el("div", "mb-rand");
       const lv = d.level || 1;
       line.append(randomButton(), el("span", "surf-all-note", `a ranked map at my level (${tierSpan(Math.max(1, lv - 1), lv)}) i haven't finished yet. its page has the wr ▶ to learn the route`));
@@ -5526,7 +5552,7 @@ worth ${fmt(pts)}: ${p.title}`;
     if (newest.length) {
       const strip = el("ol", "mb-new");
       strip.setAttribute("aria-label", "newest maps");
-      strip.append(...newest.map(mbTile));
+      strip.append(...newest.map((m) => mbTile(m, g)));
       parts.push(el("h2", "surf-sub", newest.every(month) ? "new this month" : "newest maps"), strip);
     }
     parts.push(el("h2", "surf-sub", "all maps"));
@@ -5543,7 +5569,7 @@ worth ${fmt(pts)}: ${p.title}`;
       clearTimeout(typing);
       typing = setTimeout(() => {
         mbView.q = mbKey(search.value);
-        if (mapsShown()) history.replaceState(history.state, "", mbPathNow());
+        if (mapsShown() && mb === g) history.replaceState(history.state, "", mbPathNow(g));
         draw();
       }, 120);
     });
@@ -5623,7 +5649,7 @@ worth ${fmt(pts)}: ${p.title}`;
         } else list.replaceChildren();
       }
       const from = list.querySelectorAll(".surf-item").length;
-      list.append(...shown2.slice(from, mbView.shown).map(mbRow));
+      list.append(...shown2.slice(from, mbView.shown).map((m) => mbRow(m, g)));
       const left = shown2.length - Math.min(shown2.length, mbView.shown);
       more.hidden = left <= 0;
       more.textContent = `[show more · ${fmt(left)} left]`;
@@ -5699,6 +5725,7 @@ worth ${fmt(pts)}: ${p.title}`;
     all.title = "every surf map on momentum mod, with the ones i've finished, new maps, filters and a search";
     links.append(all);
     if (isOwner) links.append(randomButton());
+    $("ksf-mb-links").append(mapsLink("[all ksf maps]", "more", MBS.ksf));
   }
   const ME_KEY = "surf-me";
   const cleanMe = (x) => x && Number.isInteger(x.id) && x.id >= 0 && typeof x.alias === "string" && x.alias ? { id: x.id, alias: x.alias.slice(0, 64), avatar: typeof x.avatar === "string" && /^https:\/\//.test(x.avatar) ? x.avatar : null } : null;
@@ -6851,7 +6878,7 @@ worth ${fmt(pts)}: ${p.title}`;
     document.querySelector("main .site-links")?.before(line);
     markKeys();
     new MutationObserver(markKeys).observe($("mm-comp-title"), { attributes: true, attributeFilter: ["hidden"] });
-    for (const s of [mpSection, mbSection]) new MutationObserver(markKeys).observe(s, { childList: true, subtree: true });
+    for (const s of [mpSection, MBS.momentum.section, MBS.ksf.section]) new MutationObserver(markKeys).observe(s, { childList: true, subtree: true });
     document.addEventListener("keydown", (ev) => {
       if (keysHelp && ev.key === "Escape") {
         ev.preventDefault();
@@ -6870,7 +6897,7 @@ worth ${fmt(pts)}: ${p.title}`;
         if (r.top < 0 || r.top > innerHeight - 200) $("surf-tools").scrollIntoView({ block: "start" });
         (toolBox(tab.dataset.tab) || tab).focus({ preventScroll: true });
       } else if (k === "/") {
-        const input = mapsShown() ? mbSection.querySelector(".mb-search") : !mp && $("surf-tools").getClientRects().length ? toolBox(tool) : null;
+        const input = mapsShown() ? mb.section.querySelector(".mb-search") : !mp && $("surf-tools").getClientRects().length ? toolBox(tool) : null;
         if (!input?.getClientRects().length) return;
         ev.preventDefault();
         const r = input.getBoundingClientRect();
@@ -7165,7 +7192,7 @@ worth ${fmt(pts)}: ${p.title}`;
       if (map?.trim()) {
         openMapPage(map, { how: "load", player: playerOfSearch() });
         if (history.state?.randomMap) randomStrip(history.state.randomMap);
-      } else if (isMapsPath()) openMaps({ how: "load" });
+      } else if (mapsOfPath()) openMaps({ how: "load", g: mapsOfPath() });
       else loadMyStats();
     }
   }

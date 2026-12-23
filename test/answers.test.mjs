@@ -19,8 +19,8 @@ const rig = ({ local, site, ...more }) => {
 const down = () => { throw new Error("net::ERR_INTERNET_DISCONNECTED"); };
 
 test("which questions are about me", () => {
-  for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5"]) assert.equal(isMine(q(s)), true, s);
-  for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc"]) assert.equal(isMine(q(s)), false, s);
+  for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5", "ksf-maps=all"]) assert.equal(isMine(q(s)), true, s);
+  for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc", "ksf-maps=1"]) assert.equal(isMine(q(s)), false, s);
   assert.equal(isBase(q("t=1&all=1")), true);
   assert.equal(isBase(q("ksf=bob")), false);
 });
@@ -197,6 +197,8 @@ test("nobody said who they are: maps come without the site owner's runs", async 
   const map = { map: "surf_x", total: 9, me: { time: "1:00" }, runs: { runs: [1], tracks: [1] }, wr: { by: "a", mine: true }, top: [{ rank: 1, mine: true }, { rank: 2, mine: false }], incomplete: false };
   const { a } = rig({ me: null, local: down, site: (p) => good(/mappage/.test(p) ? map : list) });
   assert.deepEqual(body(await a.get(q("maps=1"))), { maps: [{ map: "surf_x", tier: 1 }, { map: "surf_y", tier: 2 }], done: 0, level: 1 });
+  const ksf = rig({ me: null, local: down, site: () => good({ maps: [{ map: "surf_x", tier: 1, done: true, mine: { time: "1:00" } }], done: 1 }) }).a;
+  assert.deepEqual(body(await ksf.get(q("ksf-maps=all"))), { maps: [{ map: "surf_x", tier: 1 }], done: 0 });
   assert.deepEqual(body(await a.get(q("mappage=surf_x"))), { map: "surf_x", total: 9, me: null, runs: { runs: [], tracks: [] }, wr: { by: "a", mine: false }, top: [{ rank: 1, mine: false }, { rank: 2, mine: false }], incomplete: false });
 });
 
