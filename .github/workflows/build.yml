@@ -97,8 +97,10 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+  # (each on its own: Windows' files, which the installed apps update from, don't wait for a free Mac, and a Mac build that
+  # didn't happen can be run again later and adds its own)
   release:
-    needs: [windows, mac]
+    needs: windows
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -107,8 +109,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          pattern: Surf-*
-          merge-multiple: true
+          name: Surf-Windows
           path: dist
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -117,3 +118,20 @@ jobs:
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else gh release create "$GITHUB_REF_NAME" dist/* --title "Surf ${GITHUB_REF_NAME#v}" --generate-notes; fi
+
+  release-mac:
+    needs: [mac, release]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Surf-macOS
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
