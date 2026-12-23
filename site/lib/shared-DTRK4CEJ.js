@@ -2186,7 +2186,7 @@ async function getKsfParses(env = {}, raw = "") {
   if (!maps.length) throw new Error(`${who.via || "That Steam account"} hasn't played on ksf.`);
   return { player: { name: name.name || ids.steam2, avatar: name.avatar, url: self ? null : `${KSF}/players/${ids.steam2}`, steam: self ? null : ids.steam2 }, self, maps };
 }
-var KSF_MAPS_KEY = "surf:ksf:maps1";
+var KSF_MAPS_KEY = "surf:ksf:maps2";
 var KSF_MAPS_TTL_S = 6 * 60 * 60;
 var ksfMapsKept = null;
 function ksfMapRows(payload) {
@@ -2221,12 +2221,12 @@ async function ksfMapList(env) {
   }
   if (!Array.isArray(rows)) {
     const round2 = (n) => Math.round(n * 1e3) / 1e3;
-    rows = ksfMapRows(nextPayload(await get(`${KSF}/maps${query}`, "html"))).filter((m) => m.name && m.wrTime > 0).map((m) => [m.name, m.tier ?? null, m.completions || 0, round2(m.wrTime), m.leniency > 0 ? round2(m.wrTime * (1 + m.leniency)) : null, m.averageRating > 0 ? Math.round(m.averageRating * 10) / 10 : null]);
+    rows = ksfMapRows(nextPayload(await get(`${KSF}/maps${query}`, "html"))).filter((m) => m.name && m.wrTime > 0).map((m) => [m.name, m.tier ?? null, m.completions || 0, round2(m.wrTime), m.leniency > 0 ? round2(m.wrTime * (1 + m.leniency)) : null, m.averageRating > 0 ? Math.round(m.averageRating * 10) / 10 : null, m.created > 0 ? m.created * 1e3 : null, m.isLinear ? 0 : m.cp_count || 0, m.b_count || 0]);
     if (!rows.length) throw new Error("Couldn't read ksf's map list.");
     if (db) await pipeline(db, [["SET", key, JSON.stringify(rows), "EX", String(KSF_MAPS_TTL_S)]]).catch(() => {
     });
   }
-  const maps = new Map(rows.map(([name, tier, fin, wr, r10, rating]) => [name, { tier, fin, wr, r10, rating }]));
+  const maps = new Map(rows.map(([name, tier, fin, wr, r10, rating, added, stages, bonuses]) => [name, { tier, fin, wr, r10, rating, added, stages, bonuses }]));
   ksfMapsKept = { key, maps, until: Date.now() + 10 * 60 * 1e3 };
   return maps;
 }
@@ -2290,6 +2290,16 @@ function demoKsfRecords(raw) {
     return { map: `surf_demo_${String(i + 1).padStart(3, "0")}${i % 7 === 0 ? "_a_much_longer_name" : ""}`, tier, linear, time: done ? fmtTime(wr * (1 + [0, 4e-3, 9e-3, 0.016, 0.02, 0.04, 0.06, 0.1, 0.25, 0.8, 2.5][place])) : null, label, points: done ? [1e4, 7e3, 1900, 250, 250, 150, 80, 40, 20, 10, 0][place] : null, runs: done ? 1 + i % 9 : null, date: done ? Date.now() - i * 3 * DAY2 : null, stages: linear ? [] : Array.from({ length: 2 + i % 6 }, (_2, k) => done || i % 4 === 1 && k > 0 ? 1 : 0), bonus: Array.from({ length: i % 4 }, (_2, k) => [k + 1, 1 + (i + k) % 7, done && k === 0 ? 1 : 0]), fin: 60 + i * 97 % 4e3, wr, r10: Math.round(wr * 1010) / 1e3, rating: 2.5 + i % 25 / 10 };
   });
   return { player: { name: s || "demo surfer", avatar: null, url: s ? `${KSF}/players/STEAM_0:1:12345` : null, steam: s ? "STEAM_0:1:12345" : null }, self: !s, maps };
+}
+async function getKsfMapBrowser(env = {}) {
+  const demo2 = env.DEMO === "1";
+  const [all, mine] = demo2 ? [new Map(demoKsfRecords("").maps.map((m, i) => [m.map, { ...m, stages: m.stages.length, bonuses: m.bonus.length, added: Date.now() - i * 9 * DAY2 }])), { maps: demoKsfRecords("").maps.filter((m) => m.time) }] : await Promise.all([ksfMapList(env), parseSteamID(env.KSF_STEAM_ID || env.STEAM_ID) ? ksfRecords(env).catch((err) => err) : { maps: [] }]);
+  const rows = new Map((mine.maps || []).map((r) => [r.map, r]));
+  const maps = [...all].filter(([map]) => /^surf_[\w.-]+$/i.test(map)).map(([map, m]) => {
+    const r = rows.get(map);
+    return { map, tier: m.tier, type: m.stages ? "staged" : "linear", stages: m.stages, bonuses: m.bonuses, finishers: m.fin, added: m.added, wr: fmtTime(m.wr), ...r && { done: true, mine: { map, tier: r.tier, time: r.time, wrDiff: r.wrDiff, label: r.label, points: r.points, finishes: r.finishes ?? r.runs, date: r.date, stages: r.stages, bonus: r.bonus } } };
+  }).sort((a, b) => (b.added || 0) - (a.added || 0));
+  return mine.maps ? { maps, done: maps.filter((m) => m.done).length } : { maps, mineError: String(mine?.message || mine || "").slice(0, 200) };
 }
 async function getKsfMaps(env = {}) {
   if (env.DEMO === "1") return { maps: demoKsfPlayer("me", false).maps.list.map((r) => r.map) };
@@ -3535,4 +3545,4 @@ async function getSurf(env = {}, { all = false, step = false } = {}) {
   return { ksf, momentum };
 }
 var PB_MAX_AGE = 2 * DAY2;
-export { siteEnv, parseSteamID, getKsf, getKsfReplay, getMomentumRuns, getSharedReplay, getCompareReplay, getRunReplay, getSurfMaps, getBoard, getMapPage, getMapBrowser, getReplay, getKsfPlayer, getKsfBoard, getKsfParses, getKsfRecords, getKsfZones, getKsfMaps, getCompare, getRecommend, getMomentumClimb, getRecent, getCloseCalls, getGoals, getCompletion, getSurf };
+export { siteEnv, parseSteamID, getKsf, getKsfReplay, getMomentumRuns, getSharedReplay, getCompareReplay, getRunReplay, getSurfMaps, getBoard, getMapPage, getMapBrowser, getReplay, getKsfPlayer, getKsfBoard, getKsfParses, getKsfRecords, getKsfZones, getKsfMapBrowser, getKsfMaps, getCompare, getRecommend, getMomentumClimb, getRecent, getCloseCalls, getGoals, getCompletion, getSurf };

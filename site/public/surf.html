@@ -24,14 +24,14 @@
       // /surf/compare[/<who>[/<who2>]], /surf/stats[/<who>[/<map>]], /surf/recommend[/<who>], /surf/completion[/<who>],
       // /surf/in-depth[/<who>],
       // /surf/search, /surf/analyzer,
-      // /surf/replays[/<map>[/<player>]] (and /surf/map/<map>, a map's page, and /surf/maps, the map browser, left as
+      // /surf/replays[/<map>[/<player>]] (and /surf/map/<map>, a map's page, and /surf/maps and /surf/ksf-maps, the map browsers, left as
       // they are) (vercel.json serves /surf/... as this page): turned into the ?compare / ?stats / ... links the page
       // reads, before anything reads the address
       (() => {
         const m = location.pathname.match(/^\/surf\/+([^/]+)\/*(.*?)\/*$/i);
         if (!m) return;
-        // a map's page, /surf/map/<map>, and the map browser, /surf/maps: stay as they are (public/surf.js opens them)
-        if (/^maps?$/i.test(m[1])) return;
+        // a map's page, /surf/map/<map>, and the map browsers, /surf/maps and /surf/ksf-maps: stay as they are (public/surf.js opens them)
+        if (/^(?:ksf-)?maps?$/i.test(m[1])) return;
         const tab = { compare: "compare", vs: "compare", stats: "stats", "find-your-stats": "stats", pb: "stats",
           search: "search-my-maps", "search-my-maps": "search-my-maps", find: "search-my-maps",
           analyzer: "replay-analyzer", "replay-analyzer": "replay-analyzer",
@@ -250,6 +250,8 @@
           <div class="mm-places" id="ksf-places" hidden></div>
           <div class="mm-chart" id="ksf-chart" hidden></div>
         </div>
+        <!-- [all ksf maps] (the map browser, /surf/ksf-maps) (public/surf.js) -->
+        <div class="mb-links" id="ksf-mb-links"></div>
 
         <!-- best records / recently played: which one comes first is picked in /dashboard (public/surf.js) -->
         <div class="surf-block" id="ksf-best-block">
