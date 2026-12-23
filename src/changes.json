@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.5.4",
+    "date": "2026-12-23",
+    "changes": [
+      "fixed: a map could drop out of your momentum mod points and ranks for a while when momentum was too busy to give its rank, or your connection was gone. it keeps its last rank now.",
+      "port to momentum: when momentum says “too many requests”, it says so, waits as long as momentum asks (up to about a minute) and goes on by itself. before, it gave up after a few seconds."
+    ]
+  },
+  {
     "version": "1.5.3",
     "date": "2026-12-23",
     "changes": [

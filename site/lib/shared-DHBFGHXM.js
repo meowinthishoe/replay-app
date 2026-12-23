@@ -263,12 +263,12 @@ function parseSteamID(raw) {
 }
 async function get(url, as = "json", tries = 3) {
   const res = await fetch(url, { headers: { "User-Agent": UA, Accept: as === "json" ? "application/json" : "text/html" }, signal: AbortSignal.timeout(TIMEOUT) });
-  if (res.status === 429 && tries > 1) {
-    const wait = Math.min(5, Number(res.headers.get("retry-after")) || 1.2);
-    await new Promise((r) => setTimeout(r, wait * 1e3));
+  const waitS = res.status === 429 ? Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(res.headers.get(h)) || 0)) : 0;
+  if (res.status === 429 && tries > 1 && waitS <= 5) {
+    await new Promise((r) => setTimeout(r, (waitS || 1.2) * 1e3));
     return get(url, as, tries - 1);
   }
-  if (!res.ok) throw Object.assign(new Error(`${new URL(url).hostname} answered ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(`${new URL(url).hostname} answered ${res.status}`), { status: res.status, waitS });
   return as === "json" ? res.json() : res.text();
 }
 function nextPayload(html) {
@@ -799,7 +799,8 @@ async function rankRun(r, userID, limit, old) {
     info = { name: m.name, image: momentumImage(m, "medium"), tier: tier.tier, tierFrom: tier.from, lbType: lb2?.type ?? null, beta: m.status != null && m.status !== 0, bonusTiers: bonusTiers(m, r.gamemode), approved: approvedAt(m) };
   }
   if (!m && !info && old?.name) info = old;
-  return { mapID: r.mapID, name: info?.name || null, image: info?.image || null, tier: info?.tier ?? null, tierFrom: info?.tierFrom ?? null, lbType: info?.lbType ?? null, beta: !!(info?.beta ?? r.beta), bonusTiers: info?.bonusTiers ?? null, approved: info?.approved ?? null, time: r.time, date: Date.parse(r.createdAt) || null, rank: mine?.data?.[0]?.rank ?? null, total: top?.totalCount ?? null, wr: top?.data?.[0]?.time ?? null, checked: mine && top ? Date.now() : 0 };
+  const kept = old?.rank != null && old.time === r.time ? old : null;
+  return { mapID: r.mapID, name: info?.name || null, image: info?.image || null, tier: info?.tier ?? null, tierFrom: info?.tierFrom ?? null, lbType: info?.lbType ?? null, beta: !!(info?.beta ?? r.beta), bonusTiers: info?.bonusTiers ?? null, approved: info?.approved ?? null, time: r.time, date: Date.parse(r.createdAt) || null, rank: (mine ? mine.data?.[0]?.rank : kept?.rank) ?? null, total: (top ? top.totalCount : kept?.total) ?? null, wr: (top ? top.data?.[0]?.time : kept?.wr) ?? null, checked: mine && top ? Date.now() : 0 };
 }
 async function prevPlace(r, e, userID, limit) {
   if (!e?.rank || !e.total || !e.date || e.time == null) return null;
