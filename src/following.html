@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>following · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">following</h2>
+        <p class="surf-all-note">follow a player to see their new pbs on momentum mod and ksf here. put in their name, a steam, momentum mod or ksf.surf profile link, their steam custom url or any steam id, or press [☆ follow] on their stats</p>
+        <form class="mm-vs-form" id="follow-form" autocomplete="off">
+          <input class="mm-vs-input" id="follow-q" type="text" maxlength="200" spellcheck="false" placeholder="name, link or steam id" aria-label="who to follow: name, steam, momentum mod or ksf.surf profile link, steam custom url or steam id" />
+          <button type="submit" class="mm-vs-go">follow</button>
+        </form>
+        <p class="surf-all-note" id="follow-say" role="status" hidden></p>
+        <ul class="app-follow-picks" id="follow-picks" hidden></ul>
+        <div id="follow-box"></div>
+      </section>
+    </main>
+  </body>
+</html>

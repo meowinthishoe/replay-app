@@ -5555,7 +5555,7 @@ worth ${fmt(pts)}: ${p.title}`;
   }
   const isOwner = (() => {
     try {
-      return !!localStorage.getItem("ownerPass") || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      return document.documentElement.dataset.app !== "nobody" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     } catch {
       return false;
     }
@@ -5725,7 +5725,7 @@ worth ${fmt(pts)}: ${p.title}`;
   drawRecent();
   const FOLLOW_KEY = "surf-following";
   const FOLLOW_CUT_KEY = "surf-following-cut";
-  const FOLLOW_MAX = 10;
+  const FOLLOW_MAX = 30;
   const cleanFollow = (x) => {
     const w = cleanMe(x);
     return w && { ...w, seen: Number.isFinite(x.seen) ? x.seen : Date.now() };
@@ -5812,7 +5812,7 @@ worth ${fmt(pts)}: ${p.title}`;
     b.replaceChildren("[", star, b._full && !on ? ` you follow ${FOLLOW_MAX} already]` : on ? " following]" : " follow]");
     b.setAttribute("aria-pressed", String(on));
     const name = b._who.alias;
-    b.title = on ? `you follow ${name} in this browser: their new pbs show up above the tools box when you come back. press again to unfollow` : `follow ${name} (in this browser only): their new pbs show up above the tools box when you come back` + (following.length >= FOLLOW_MAX ? `. you follow ${FOLLOW_MAX} players already: unfollow someone first` : "");
+    b.title = on ? `you follow ${name}: their new pbs show up under “following”. press again to unfollow` : `follow ${name}: their new pbs, on momentum mod and ksf, show up under “following”` + (following.length >= FOLLOW_MAX ? `. you follow ${FOLLOW_MAX} players already: unfollow someone first` : "");
   }
   function compareWith(f) {
     vsInput.value = String(f.id);
@@ -6003,7 +6003,7 @@ worth ${fmt(pts)}: ${p.title}`;
   const placeName = (p) => GOAL_PLACES.find(([k]) => k === p)?.[1] || p;
   const ownerBrowser = () => {
     try {
-      return !!localStorage.getItem("ownerPass");
+      return document.documentElement.dataset.app !== "nobody";
     } catch {
       return false;
     }
@@ -6068,7 +6068,7 @@ worth ${fmt(pts)}: ${p.title}`;
     rfLoadMaps().then((maps) => (maps || []).forEach((x) => add(x.map)));
   }
   function goalsBox(who, box) {
-    const key = who ? String(who.id) : "me";
+    const key = who ? String(who.id) : /^\d+$/.test(document.documentElement.dataset.app) ? document.documentElement.dataset.app : "me";
     const w = W(who);
     const answers = /* @__PURE__ */ new Map();
     let m = null;
@@ -6263,7 +6263,7 @@ worth ${fmt(pts)}: ${p.title}`;
         head.append(clearDone);
       }
       const parts = [head];
-      if (!goals.length && !adding) parts.push(el("p", "surf-all-note goal-none", `set ${who ? "yourself" : "myself"} a target: a group, the top 10 or a time on a map, a points total or a number of maps. kept in this browser only`));
+      if (!goals.length && !adding) parts.push(el("p", "surf-all-note goal-none", `set ${who ? "yourself" : "myself"} a target: a group, the top 10 or a time on a map, a points total or a number of maps. kept on this computer only`));
       if (goals.length) {
         const list = el("ol", "goal-list");
         for (const [g, s] of states) {

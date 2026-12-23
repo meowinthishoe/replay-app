@@ -56,6 +56,13 @@ test("pages: the site's surf page without the site around it", async () => {
   assert.match(appPage("<head></head>"), /page\.css/);
   assert.equal(await pageFile("/__app/main.js"), null);
   assert.match((await pageFile("/__app/links.js")).type, /javascript/);
+  // the players followed: a page of its own, and the list on every page, whatever they're called
+  const following = await pageFile("/surf", { search: "?following", following: [{ id: 5, alias: `"><b>$&'` }] });
+  assert.match(following.body, /id="follow-form"/);
+  assert.match(following.body, /data-following="\[\{&#34;id&#34;:5,&#34;alias&#34;:&#34;\\&#34;&#62;&#60;b&#62;\$&#38;'&#34;\}\]"/);
+  assert.doesNotMatch((await pageFile("/surf")).body, /follow-form|data-following/);
+  assert.match((await pageFile("/__app/following-page.js")).type, /javascript/);
+  assert.equal(await pageFile("/__app/following.js"), null);
   // whose app it is, and which half of /surf
   assert.match((await pageFile("/surf", { me: { id: 7 } })).body, /<html data-app="7" data-part="momentum" lang/);
   assert.match((await pageFile("/surf", { me: { id: 60, owner: true }, search: "?ksf" })).body, /<html data-app="owner" data-part="mine" lang/);

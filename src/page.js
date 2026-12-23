@@ -1,5 +1,6 @@
 // Runs in the site's pages, before their own code (src/pages.js puts it there). <html data-app>: "owner" (the site's
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
+import { mirror, start } from "/__app/following-page.js";
 import { linkFor } from "/__app/links.js";
 
 const app = document.documentElement.dataset.app;
@@ -14,6 +15,11 @@ if (/^\d+$/.test(app)) {
   const { clipboard } = navigator, write = clipboard.writeText.bind(clipboard);
   clipboard.writeText = (text) => write(linkFor(String(text), app));
 }
+
+// the players followed: the site's own code reads them from the page's storage when it starts
+const { following } = document.documentElement.dataset;
+if (following) mirror(JSON.parse(following));
+if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname)) start();
 
 if (app === "nobody") {
   addEventListener("DOMContentLoaded", () => {

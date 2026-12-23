@@ -34,6 +34,8 @@ nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; c
 nav a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
 nav a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
 nav h2 { margin: 10px 0 4px; padding: 10px 10px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text); }
+#unseen { float: right; margin-left: 8px; padding: 0 7px; border-radius: 6px; background: var(--pick); color: var(--text); font-size: 11px; line-height: 19px; }
+nav a[aria-current="page"] #unseen { background: #6b4a66; }
 .who { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 7px 10px; background: none; text-align: left; overflow-wrap: anywhere; }
 .who:hover { background: var(--card); }
 .who img { flex: none; width: 20px; height: 20px; border-radius: 5px; }

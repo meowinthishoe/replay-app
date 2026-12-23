@@ -53,7 +53,7 @@ test("an address that names nobody gets a name; one that does, or needs none, st
 
 test("/surf's pages: which one it is, whether it's about me, and tools on a page of their own", () => {
   const pages = {
-    "/surf": ["momentum", true], "/surf?search-my-maps&alone": ["momentum", true], "/surf?stats=bob": ["momentum", false], "/surf?compare&alone": ["momentum", false], "/surf/maps": ["momentum", false],
+    "/surf": ["momentum", true], "/surf?search-my-maps&alone": ["momentum", true], "/surf?stats=bob": ["momentum", false], "/surf?compare&alone": ["momentum", false], "/surf/maps": ["momentum", false], "/surf?following": ["momentum", false],
     "/replay/surf_x": ["momentum", false], "/surf?ksf": ["mine", true], "/surf?ksf=what": ["mine", true], "/surf?ksf=player": ["player", false], "/surf?ksf-stats=bob": ["player", false],
     "/surf?ksf=player&ksf-compare=bob": ["compare", true], "/surf?ksf=parses": ["parses", false], "/surf?ksf=recommend&ksf-recommend": ["recommend", false], "/surf?ksf-completion=bob": ["completion", false], "/surf?ksf-in-depth": ["in-depth", false], "/surf?in-depth&alone": ["momentum", false], "/surf?ksf-parses-player=bob": ["parses", false],
   };

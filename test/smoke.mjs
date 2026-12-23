@@ -1,5 +1,5 @@
-// Starts the real app and checks the things that matter on every system: the first start's question, my stats, a 3D
-// replay, a replay file from the computer, the search box, porting a map. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
+// Starts the real app and checks the things that matter on every system: the first start's question, my stats, goals,
+// following somebody, a 3D replay, a replay file from the computer, the search box, porting a map. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
 // Needs a connection. Pictures of what it saw go to test-output/.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -67,6 +67,30 @@ try {
     await shell.press("#me-q", "Enter");
     await until("my stats", () => page(`!!document.querySelector("#momentum-numbers")?.children.length && !document.querySelector("#momentum").hidden`));
     await shoot("stats");
+  });
+  await step("a goal", async () => {
+    await until("the goals", () => page(`!document.querySelector("#momentum-goals").hidden`));
+    await page(`document.querySelector("#momentum-goals .goal-add").click()`);
+    await until("the form", () => page(`!!document.querySelector("#momentum-goals .goal-form")`));
+    await page(`(() => {
+      const form = document.querySelector("#momentum-goals .goal-form"), kind = form.querySelector(".goal-kind");
+      kind.value = "maps";
+      kind.dispatchEvent(new Event("change", { bubbles: true }));
+      [...form.querySelectorAll("input")].find((x) => x.offsetHeight).value = "600";
+      form.requestSubmit();
+    })()`);
+    await until("how far it is", () => page(`/finish 600 maps[^]*maps to go/.test(document.querySelector("#momentum-goals").innerText)`));
+    await shoot("goal");
+  });
+  await step("following somebody on both games, and their section under my stats", async () => {
+    await shell.click("#nav a[data-page=following]");
+    await until("its page", () => page(`document.readyState === "complete" && location.search === "?following" && !!document.getElementById("follow-q")`));
+    const who = await page(`fetch("/api/surf?ksf-board=surf_ravine").then((r) => r.json()).then((d) => d.rows.find((r) => r.steam).steam)`);
+    await page(`document.getElementById("follow-q").value = ${JSON.stringify(`https://ksf.surf/players/${who}`)}; document.getElementById("follow-form").requestSubmit()`);
+    await until("their pbs", () => page(`document.querySelectorAll("#follow-box .surf-follow-who .surf-follow-pb").length > 0`));
+    await shoot("following");
+    await shell.click("#nav a[data-page=stats]");
+    await until("them under my stats", () => page(`document.documentElement.dataset.part === "momentum" && document.querySelectorAll(".app-follow .surf-follow-pb").length > 0`));
   });
   await step("ksf's recommend and in depth, about me", async () => {
     await shell.click("#nav a[data-page=ksf-recommend]");

@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-23",
+    "changes": [
+      "following: a new page in the sidebar for the players you follow, on momentum mod and ksf at once. follow somebody by name, link or steam id, or with the follow button on their stats.",
+      "their new pbs are marked, with how they compare to your own times. the app looks every ten minutes while it's open, and the sidebar says how many are new.",
+      "once you follow somebody, they also have a section under your stats, for momentum mod and for ksf.",
+      "goals, like on the site: a place or a time on a map, a points total or a number of maps, under your momentum mod stats.",
+      "your momentum mod stats show your play time again, and have the site's random map button."
+    ]
+  },
+  {
     "version": "1.2.4",
     "date": "2026-12-23",
     "changes": [
