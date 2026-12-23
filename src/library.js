@@ -1,0 +1,163 @@
+// The replay files in Momentum Mod's own folder: which map, time and day each one is (read from the start of the file,
+// kept so it's quick the next time), and a word when the game has just written a new one of mine.
+import { createHash } from "node:crypto";
+import { readFileSync, renameSync, watch, writeFileSync } from "node:fs";
+import { open, readFile, readdir, stat } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { parseReplay } from "../site/public/surf-mtv.js";
+
+const START = 65536, MOST = 4 * 1024 * 1024; // bytes: the header and checkpoints fit in the first nearly always
+const DEEP = 4, FILES = 20000;
+const SETTLE = 1500, LOOK = 60000; // ms: a file being written is left alone; and how often to look when nothing says so
+const NEW = 15 * 60000; // a run counts as just done for this long
+const SURF = 1;
+
+export const trackOf = (run) => (run.trackType === 1 ? `s${run.trackNum || 1}` : run.trackType === 2 ? `b${run.trackNum || 1}` : "main");
+export const idOf = (path) => createHash("sha1").update(path).digest("hex").slice(0, 16);
+
+// a file → what's on it, or null: not a replay (or not all there yet)
+export async function readRun(path) {
+  const file = await open(path, "r");
+  try {
+    const size = (await file.stat()).size, read = async (n) => {
+      const buf = Buffer.alloc(Math.min(n, size));
+      return buf.subarray(0, (await file.read(buf, 0, buf.length, 0)).bytesRead);
+    };
+    let buf = await read(START);
+    if (buf.length < 200 || buf.toString("latin1", 0, 4) !== "MMTV") return null;
+    const at = buf.readInt32LE(4) >= 2 ? 195 : 194, need = at + 4 + buf.readInt32LE(at);
+    if (need > MOST) return null;
+    if (need > buf.length) buf = await read(need);
+    const run = parseReplay(buf);
+    if (!run.map || !(run.time > 0)) return null;
+    return {
+      map: run.map.toLowerCase(), player: run.player, steam: String(buf.readBigUInt64LE(127)), time: run.time, date: run.date, track: trackOf(run), mode: run.gamemode, style: run.style,
+      stages: run.stages, points: run.points.map(({ stage, cp, label, time }) => ({ stage, cp, label, time })),
+    };
+  } catch {
+    return null;
+  } finally {
+    await file.close();
+  }
+}
+
+export class Library {
+  // file: where what was read is kept · folder(): the game's replays folder, or null · me(): my Steam ID, or null
+  // changed(): the list is different · ran(run): I just finished a run, and the game saved it
+  constructor({ file, folder, me, changed = () => {}, ran = () => {}, now = Date.now }) {
+    Object.assign(this, { file, folder, me, changed, ran, now });
+    this.known = new Map(); // path → { size, at, run }
+    this.said = new Set(); // runs told about (the game can write the same one twice)
+    this.first = true; // what's there at the start isn't new
+    this.watching = new Map();
+    try {
+      this.known = new Map(JSON.parse(readFileSync(file, "utf8")));
+    } catch {}
+  }
+  // (newer versions of the game keep them in "momtv", older ones in "replays": both are looked at)
+  async folders() {
+    const at = await this.folder();
+    if (!at) return [];
+    const all = /^(?:replays|momtv)$/i.test(basename(at)) ? [at, ...["replays", "momtv"].map((n) => join(dirname(at), n))] : [at];
+    const there = [];
+    for (const path of new Set(all)) if ((await stat(path).catch(() => null))?.isDirectory()) there.push(path);
+    return there;
+  }
+  async #files(dir, deep = DEEP, out = []) {
+    for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if (out.length >= FILES) break;
+      const path = join(dir, e.name);
+      if (e.isDirectory() && deep > 0) await this.#files(path, deep - 1, out);
+      else if (e.isFile() && /\.mtv$/i.test(e.name)) out.push(path);
+    }
+    return out;
+  }
+  start() {
+    this.scan().catch((err) => console.error("couldn't look at the replays:", err.message));
+    setInterval(() => this.scan().catch(() => {}), LOOK).unref?.();
+  }
+  stop() {
+    for (const w of this.watching.values()) w.close();
+    this.watching.clear();
+  }
+  soon(ms = SETTLE) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.scan().catch(() => {}), ms);
+    this.timer.unref?.();
+  }
+  #watch(dirs) {
+    for (const [dir, w] of this.watching) if (!dirs.includes(dir)) (w.close(), this.watching.delete(dir));
+    for (const dir of dirs) {
+      if (this.watching.has(dir)) continue;
+      // (a folder that can't be watched is still looked at every minute)
+      try {
+        const w = watch(dir, { recursive: true, persistent: false }, () => this.soon());
+        w.on("error", () => (w.close(), this.watching.delete(dir)));
+        this.watching.set(dir, w);
+      } catch {}
+    }
+  }
+  scan() {
+    return (this.busy ??= this.#scan().finally(() => (this.busy = null)));
+  }
+  async #scan() {
+    const dirs = await this.folders();
+    this.#watch(dirs);
+    const paths = (await Promise.all(dirs.map((d) => this.#files(d)))).flat(), there = new Set(paths), news = [];
+    let different = false;
+    for (const path of this.known.keys()) if (!there.has(path)) (this.known.delete(path), (different = true));
+    const next = async () => {
+      for (let path; (path = paths.pop()); ) {
+        const s = await stat(path).catch(() => null), had = this.known.get(path);
+        if (!s || (had && had.size === s.size && had.at === s.mtimeMs)) continue;
+        if (this.now() - s.mtimeMs < SETTLE && this.now() >= s.mtimeMs) {
+          this.soon();
+          continue;
+        }
+        const run = await readRun(path).catch(() => null);
+        this.known.set(path, { size: s.size, at: s.mtimeMs, run });
+        different = true;
+        if (run && !had?.run && !this.first) news.push(this.#view(path, run));
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, next));
+    this.first = false;
+    if (!different) return;
+    this.#save();
+    this.changed();
+    for (const run of news.sort((a, b) => a.date - b.date)) {
+      const key = `${run.map} ${run.track} ${run.time} ${run.date}`;
+      if (!run.mine || run.mode !== SURF || run.style || this.said.has(key) || Math.abs(this.now() - run.date) > NEW + run.time * 1000) continue;
+      this.said.add(key);
+      this.ran(run);
+    }
+  }
+  #save() {
+    try {
+      writeFileSync(`${this.file}.part`, JSON.stringify([...this.known]));
+      renameSync(`${this.file}.part`, this.file);
+    } catch (err) {
+      console.error("couldn't keep the list of replays:", err.message);
+    }
+  }
+  #view(path, run) {
+    return { id: idOf(path), path, file: basename(path), mine: run.steam === this.me(), ...run };
+  }
+  // every surf run, newest first
+  get runs() {
+    return [...this.known].filter(([, k]) => k.run?.mode === SURF).map(([path, k]) => this.#view(path, k.run)).sort((a, b) => (b.date || 0) - (a.date || 0));
+  }
+  find(id) {
+    return this.runs.find((r) => r.id === id) || null;
+  }
+  // the fastest of mine from before this one, on the same map and track
+  before(run) {
+    return this.runs.filter((r) => r.mine && !r.style && r.id !== run.id && r.map === run.map && r.track === run.track && r.date < run.date && !same(r, run)).sort((a, b) => a.time - b.time)[0] || null;
+  }
+  read(id) {
+    const run = this.find(id);
+    return run ? readFile(run.path) : Promise.reject(new Error("that replay isn't in the folder any more"));
+  }
+}
+// the same run, in two files (its replay can be saved again under another name)
+export const same = (a, b) => Math.abs(a.time - b.time) < 5e-4 && a.map === b.map && a.track === b.track && (!a.date || !b.date || Math.abs(a.date - b.date) < 5 * 60000);

@@ -169,7 +169,8 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     return { ...a, data, headers: { ...a.headers, "cache-control": data.incomplete ? "no-store" : `public, s-maxage=${q.has("maps") || q.has("ksf-maps") ? 1800 : 300}, stale-while-revalidate=86400` } };
   };
 
-  async function work(asked) {
+  // here: only what this computer can work out, never the site (src/alerts.js and src/following.js, with nobody waiting)
+  async function work(asked, here = false) {
     const q = new URLSearchParams(asked);
     q.delete("now");
     const path = `/api/surf?${q}`, base = isBase(q), mine = isMine(q);
@@ -179,6 +180,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
       if (q.has("maps") || q.has("mappage") || q.has("ksf-maps")) return either(path, cleaned(q));
       return q.has("recent") ? ask(local, path) : told({ error: WHO });
     }
+    if (here) return ask(local, path);
     if (base && q.get("all") !== "1") {
       const theirs = (a) => (q.get("step") === "1" ? { ...a, data: { momentum: a.data.momentum } } : a);
       if (!filled) {
@@ -235,37 +237,39 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     return filling;
   }
 
-  function renew(key, q) {
-    if (!busy.has(key)) {
-      const job = work(q).then((a) => {
+  function renew(key, q, here = false) {
+    const as = here ? `${key} here` : key;
+    if (!busy.has(as)) {
+      const job = work(q, here).then((a) => {
         const cache = a.headers["cache-control"], body = Buffer.from(JSON.stringify(a.data));
         const fresh = seconds(cache, "s-maxage") || seconds(cache, "max-age");
-        if (a.ok && !/no-store/.test(cache || "")) store.saveAnswer(key, { at: now(), fresh, stale: seconds(cache, "stale-while-revalidate"), body: gzipSync(body, { level: 1 }) });
+        // (my stats without the site's part of them, its points history, aren't kept in place of the ones with it)
+        if (a.ok && !/no-store/.test(cache || "") && !(here && isBase(q))) store.saveAnswer(key, { at: now(), fresh, stale: seconds(cache, "stale-while-revalidate"), body: gzipSync(body, { level: 1 }) });
         return { ok: a.ok, status: a.status, body };
       });
-      busy.set(key, job.finally(() => busy.delete(key)));
+      busy.set(as, job.finally(() => busy.delete(as)));
     }
-    return busy.get(key);
+    return busy.get(as);
   }
   const reply = (a, age = 0, extra = {}) => ({ status: a.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", age: String(Math.floor(age)), ...extra }, body: a.body });
   const savedReply = (row, age, extra) => reply({ status: 200, body: gunzipSync(row.body) }, age, extra);
 
   return {
     // → { status, headers, body }
-    async get(q) {
+    async get(q, { here = false } = {}) {
       const key = answerKey(q);
       // (the next batch of ranks: never an old answer)
-      if (q.get("step") === "1") return reply(await renew(key, q));
+      if (q.get("step") === "1") return reply(await renew(key, q, here));
       const row = store.answer(key), age = row ? Math.max(0, (now() - row.at) / 1000) : Infinity;
       if (row && row.at >= renewed) {
         if (age < row.fresh) return savedReply(row, age);
         // (now: src/following.js looks for something new, so an old answer is no use while there's a connection)
         if (age < row.fresh + row.stale && !q.has("now")) {
-          renew(key, q).catch(() => {});
+          renew(key, q, here).catch(() => {});
           return savedReply(row, age);
         }
       }
-      const a = await renew(key, q);
+      const a = await renew(key, q, here);
       if (a.ok || !row) return reply(a);
       return savedReply(row, age, { "x-surf-saved": String(row.at) });
     },

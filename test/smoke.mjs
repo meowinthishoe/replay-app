@@ -1,5 +1,6 @@
 // Starts the real app and checks the things that matter on every system: the first start's question, my stats, goals,
-// following somebody, a 3D replay, a replay file from the computer, the search box, porting a map. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
+// following somebody, a 3D replay, a replay file from the computer, the ones in the game's folder, tonight, the search box,
+// porting a map, staying in the tray. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
 // Needs a connection. Pictures of what it saw go to test-output/.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -150,6 +151,26 @@ try {
     await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
     await shoot("file");
   });
+  await step("the replays in the game's folder, a recap and a clip of its worst stage", async () => {
+    writeFileSync(join(game, "momtv", "one.mtv"), readFileSync(join(data, "my run.mtv")));
+    await shell.click("#nav a[data-page=replays]");
+    await until("the run", () => page(`document.querySelector(".lib-map")?.textContent === "surf_surreal"`));
+    // (somebody else's when it isn't the owner's: those have no recap)
+    if (!(await page(`document.querySelectorAll(".lib-do .more").length > 1`))) return;
+    await page(`document.querySelectorAll(".lib-do .more")[1].click()`);
+    await until("its recap", () => page(`document.querySelectorAll(".lib-table tbody tr").length > 1`));
+    await shoot("recap");
+    if (!(await page(`document.querySelectorAll("#recap .mm-vs-go").length > 1`))) return;
+    await page(`document.querySelector("#recap .mm-vs-go").click()`);
+    await until("the loop, with its clip button", () => page(`document.querySelector(".app-clip")?.hidden === false`), 120000);
+  });
+  await step("tonight", async () => {
+    await shell.click("#nav a[data-page=tonight]");
+    await until("the page", () => page(`!!document.getElementById("list-new") && !/adding/.test(document.getElementById("session-note").textContent)`));
+    await page(`document.getElementById("list-new").click()`);
+    await until("a list", () => page(`document.querySelectorAll("#list li").length > 0`));
+    await shoot("tonight");
+  });
   await step("a ksf map, straight into momentum mod", async () => {
     await shell.click("#nav a[data-page=port]");
     await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
@@ -168,6 +189,13 @@ try {
     await shell.waitForFunction(() => document.querySelectorAll("#news-list section li").length > 0);
     await shell.screenshot({ path: join(OUT, "news.png") });
     await shell.click("#news-done");
+  });
+  await step("closed, it stays by the clock, and opens again", async () => {
+    const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await until("no window", async () => (await windows()) === 0);
+    await app.evaluate(({ app }) => void app.emit("second-instance", {}, ["surf"]));
+    await until("the window", async () => (await windows()) === 1);
   });
 } catch (err) {
   failed = err;

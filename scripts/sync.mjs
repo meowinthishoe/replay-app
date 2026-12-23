@@ -48,6 +48,13 @@ const STAND_INS = {
 const EDITS = {
   // (Surfport's relay is there to save the site's bandwidth: the app gets Momentum's files by itself, src/port.js)
   "public/port/app.js": [[/^const RELAY = "[^"]*";$/m, 'const RELAY = "";']],
+  // the replay viewer, for src/viewer.js: races between files of my own, and clips of a loop that fit on Discord
+  "public/surf-replay.js": [[/^( *)controls\.append\(gear, full, el\("span", "rv-break"\)\);$/m, '$&\n$1if (!framedReplay) dispatchEvent(new CustomEvent("app-replay", { detail: { state, view3d, loop, url, run, total, rate, play, controls, startClip, seek, time: () => t } }));']],
+  "public/surf-3d.js": [
+    [/videoBitsPerSecond: (Math\.round\(.*?\* 5\)\)\)) \}/, "videoBitsPerSecond: window.appClipBits || $1 }"],
+    [/^( *)recordable,\n(?= *startRecording,)/m, "$&$1race: async (list) => { await openGhosts(); pack?.race(list); },\n"],
+  ],
+  "public/surf-ghosts.js": [[/^( *)return \{\n(?= *get runs\(\))/m, "$&$1  race(list) { for (const r of list) { add(r.replay, r.label, r); choose(choices.at(-1)); } },\n"]],
   "public/surf.js": [
     // goals and "random map for me", which the site shows only its owner: in the app they're for whoever uses it
     [/!!localStorage\.getItem\("ownerPass"\)/g, 'document.documentElement.dataset.app !== "nobody"'],

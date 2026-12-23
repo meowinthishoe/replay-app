@@ -196,17 +196,17 @@ export class Following {
   }
 
   // ── what's shown ──
-  #rows(p, game) {
+  rows(p, game) {
     const rows = this.found.get(keyOf(p))?.[game];
     return Array.isArray(rows) ? rows : [];
   }
   // how many pbs haven't been on screen yet (the number in the sidebar)
   get unseen() {
-    return this.people.reduce((n, p) => n + GAMES.reduce((k, g) => k + this.#rows(p, g).filter((r) => r.date > p.seen[g]).length, 0), 0);
+    return this.people.reduce((n, p) => n + GAMES.reduce((k, g) => k + this.rows(p, g).filter((r) => r.date > p.seen[g]).length, 0), 0);
   }
   // they're on screen now. all: "mark as seen", so they don't count as new on the page either
   look({ all = false } = {}) {
-    const newest = (p, g) => this.#rows(p, g).reduce((t, r) => Math.max(t, r.date || 0), p.seen[g]);
+    const newest = (p, g) => this.rows(p, g).reduce((t, r) => Math.max(t, r.date || 0), p.seen[g]);
     const people = this.people.map((p) => ({ ...p, seen: Object.fromEntries(GAMES.map((g) => [g, newest(p, g)])) }));
     const changed = people.some((p, i) => GAMES.some((g) => p.seen[g] !== this.people[i].seen[g]));
     if (changed) this.#save(people);
@@ -217,7 +217,7 @@ export class Following {
     const people = this.people.map((p) => {
       const key = keyOf(p), found = this.found.get(key) || {}, cut = this.cut.get(key) || p.seen;
       const games = GAMES.filter((g) => (g === "ksf" ? p.steam : p.id != null) && found[g] !== null).map((game) => {
-        const rows = this.#rows(p, game).map((r) => ({ ...r, isNew: r.date > cut[game] })), news = rows.filter((r) => r.isNew).length;
+        const rows = this.rows(p, game).map((r) => ({ ...r, isNew: r.date > cut[game] })), news = rows.filter((r) => r.isNew).length;
         return { game, news, waiting: found[game] === undefined, failed: !!found[game]?.error, pbs: rows.slice(0, Math.max(news, SHOWN)) };
       });
       return { key, id: p.id, steam: p.steam && steam2(p.steam), name: p.name, avatar: p.avatar, news: games.reduce((n, g) => n + g.news, 0), games };

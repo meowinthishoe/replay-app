@@ -18,7 +18,7 @@ const pageAt = (path) => {
   if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["following", "following"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["following", "following"], ["tonight", "tonight"], ["my-replays", "replays"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
 function draw(s) {
@@ -114,7 +114,41 @@ async function drawSettings() {
   $("used").textContent = `now: ${size(s.used)}.`;
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
+  drawAlerts(s);
 }
+// ── notifications ──
+function drawAlerts(s) {
+  $("tray").checked = s.tray;
+  for (const box of document.querySelectorAll("[data-alert]")) box.checked = s.alerts[box.dataset.alert] !== false;
+  $("tiers").replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8].map((t) => {
+    const on = s.serverTiers.includes(t), b = el("button", { type: "button", textContent: t, disabled: !s.me, title: s.me ? `tier ${t}` : "say who you are first: it has to know what you've finished" });
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", `tier ${t}`);
+    b.addEventListener("click", async () => {
+      await surf.set({ serverTiers: on ? s.serverTiers.filter((x) => x !== t) : [...s.serverTiers, t].sort() });
+      await drawSettings();
+      $("tiers").children[t - 1].focus();
+    });
+    return b;
+  }));
+  $("server-maps").replaceChildren(...s.serverMaps.map((map) => {
+    const x = el("button", { type: "button", textContent: `${map} ×`, title: "take it off the list" });
+    x.setAttribute("aria-label", `take ${map} off the list`);
+    x.addEventListener("click", async () => (await surf.set({ serverMaps: s.serverMaps.filter((m) => m !== map) }), drawSettings()));
+    return el("li", {}, x);
+  }));
+  $("server-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const typed = $("server-q").value.trim().toLowerCase();
+    if (!typed) return;
+    $("server-q").value = "";
+    await surf.set({ serverMaps: [...new Set([...s.serverMaps, /^surf_/.test(typed) ? typed : `surf_${typed}`])] });
+    drawSettings();
+  };
+}
+$("tray").addEventListener("change", (ev) => surf.set({ tray: ev.target.checked }));
+for (const box of document.querySelectorAll("[data-alert]")) box.addEventListener("change", () => surf.set({ alert: box.dataset.alert, on: box.checked }));
+$("alert-try").addEventListener("click", () => surf.tryAlert());
 function drawMe({ me }) {
   $("me").replaceChildren(...(me ? [...picture(me.avatar), me.alias] : ["nobody yet"]));
   $("me-change").textContent = me ? "someone else" : "say who you are";

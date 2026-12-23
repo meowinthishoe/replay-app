@@ -5,16 +5,20 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeTheme, screen, session, shell } from "electron";
+import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell } from "electron";
+import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
+import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
 import { gameFolder, portSource, putPort } from "./port.js";
 import { Settings, withRecent } from "./settings.js";
 import { CHANGES, missed } from "./news.js";
+import { recap } from "./recap.js";
+import { CONNECT, serversIn } from "./servers.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Updates, updaterFor } from "./updates.js";
 
@@ -27,13 +31,16 @@ const REPLAY_FILE = /\.mtv$/i;
 // (tests and a second copy side by side: SURF_DATA=<folder>)
 if (process.env.SURF_DATA) app.setPath("userData", process.env.SURF_DATA);
 app.setName("Surf");
+// (whose notifications they are, for Windows: the installed app's shortcut has the same)
+if (process.platform === "win32") app.setAppUserModelId("xyz.ibemeowing.surf");
 // the 3D view on the faster of two graphics cards
 app.commandLine.appendSwitch("force_high_performance_gpu");
 // (nothing of Chromium's own is downloaded in the background: the app doesn't use those parts)
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null;
+let tray = null; // its icon next to the clock
 let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
 let full = false; // the page is showing something in fullscreen
 let panel = null; // what's open over the page: "settings", "news" (what changed) or "ask" (who are you?)
@@ -59,7 +66,13 @@ else {
     app.exit(1);
   });
 }
-app.on("window-all-closed", () => app.quit());
+// (closed, the window is really gone, with the 3D view's memory. What's left is small: the tray icon and the checks)
+app.on("window-all-closed", () => {
+  if (!tray || !settings.get("tray")) return app.quit();
+  if (settings.get("trayTold")) return;
+  settings.set({ trayTold: true });
+  tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings" });
+});
 app.on("quit", () => backend?.stop());
 
 async function start() {
@@ -76,23 +89,169 @@ async function start() {
   updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
   following = new Following({
     settings, find: findMe, steamOf, momentumOf: async (steam) => (await backend.job("steam", { text: steam }))?.me?.id ?? null,
-    ask: async (path, quiet = false) => JSON.parse(Buffer.from((await backend.request({ method: "GET", url: SITE + path, headers: {}, quiet })).body).toString()),
+    ask: askHere,
     changed: () => {
       tellShell();
+      if (!following.busy) alerts?.people();
       page?.webContents.send("following");
     },
   });
+  alerts = new Alerts({
+    settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
+    servers: async () => {
+      const res = await outside(CONNECT, { headers: { RSC: "1" } });
+      if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
+      return serversIn(await res.text());
+    },
+  });
+  library = new Library({
+    file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
+    changed: () => {
+      drawTray();
+      page?.webContents.send("replays");
+    },
+  });
   Menu.setApplicationMenu(menu());
+  drawTray();
   createWindow();
   app.on("activate", () => (win ? show() : createWindow()));
   const busy = openArgs(process.argv.slice(app.isPackaged ? 1 : 2)) || waiting.length > 0;
   for (const x of waiting.splice(0)) open(x);
   tellNews(busy);
   loadMaps().catch(() => {});
-  replaysFolder();
   updates.start();
   following.start();
+  alerts.start();
+  library.start();
   setTimeout(() => files.prune(settings.get("keepGB") * 1e9).catch(() => {}), 60000).unref();
+}
+
+// an answer of /api/surf's, for the app itself. quiet: nobody is waiting for it, and only this computer is asked
+async function askHere(path, quiet = false) {
+  return JSON.parse(Buffer.from((await backend.request({ method: "GET", url: SITE + path, headers: {}, quiet, here: quiet })).body).toString());
+}
+
+// ── next to the clock, and notifications ──
+const icon = (size) => nativeImage.createFromPath(here("shell/icon.png")).resize({ width: size, height: size, quality: "best" });
+function drawTray() {
+  if (!settings.get("tray")) {
+    tray?.destroy();
+    tray = null;
+    return;
+  }
+  if (!tray) {
+    try {
+      tray = new Tray(icon(mac ? 18 : 32));
+    } catch (err) {
+      return console.error("no tray here:", err.message); // (then closing the window closes the app)
+    }
+    tray.setToolTip("Surf");
+    if (!mac) tray.on("click", show);
+  }
+  const last = lastMap();
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Open Surf", click: show },
+    { label: "Tonight", click: () => openAt("/surf?tonight") },
+    { label: "Your replays", click: () => openAt("/surf?my-replays") },
+    ...(last ? [{ label: `Replay finder: ${last}`, click: findLast }] : []),
+    { type: "separator" },
+    { label: "Settings…", click: openSettings },
+    { label: "Quit Surf", click: () => app.quit() },
+  ]));
+}
+function openAt(path) {
+  show();
+  if (path === "settings") setPanel("settings");
+  else go(path);
+}
+// one of the computer's own. open: the page it leads to · join: a ksf server's address, for a button
+const told = new Set(); // (one that isn't held on to can't be pressed)
+function tell({ title, body, open: to, join }) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title, body, icon: icon(128), ...(join && { actions: [{ type: "button", text: "join" }] }) });
+  const enter = () => /^[\d.]+:\d+$/.test(join || "") && shell.openExternal(`steam://connect/${join}`);
+  told.add(n);
+  if (told.size > 30) told.delete(told.values().next().value);
+  n.on("click", () => openAt(to || "/surf"));
+  n.on("action", enter);
+  n.on("failed", (_ev, err) => console.error("couldn't show a notification:", err));
+  n.show();
+}
+
+// ── my replays (src/library.js) ──
+const place = (track) => (track === "main" ? "" : ` ${track[0] === "s" ? "stage" : "bonus"} ${track.slice(1)}`);
+const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
+const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
+const recaps = new Map(); // id → what recapOf made
+// a run against my pb (or, when it is the pb, the one before it) and the record
+async function recapOf(id) {
+  if (recaps.has(id)) return recaps.get(id);
+  const run = library.find(id);
+  if (!run) throw new Error("that replay isn't in the folder any more");
+  const { pb, wr } = await backend.job("against", { map: run.map, track: run.track });
+  const before = library.before(run), theirs = pb && !same({ ...pb, map: run.map, track: run.track }, run) && (!pb.date || pb.date < run.date) ? pb : null;
+  // (the faster of the two: a pb the game didn't keep a file of, or one that never got to Momentum)
+  const old = [before, theirs].filter(Boolean).sort((a, b) => a.time - b.time)[0] || null;
+  const isWr = !!wr && same({ ...wr, map: run.map, track: run.track }, run);
+  const who = (r) => r && { time: r.time, date: r.date, player: r.by || r.player || "", hash: r.hash || null, id: r.id || null };
+  const d = { run, pb: who(old), wr: isWr ? null : who(wr), isWr, isPb: !old || run.time < old.time, ...recapRows(run, old, isWr ? null : wr) };
+  // (without the record it's asked for again the next time)
+  if (wr) recaps.set(id, d);
+  if (recaps.size > 50) recaps.delete(recaps.keys().next().value);
+  return d;
+}
+const recapRows = (run, pb, wr) => {
+  const r = recap(run, { pb, wr });
+  return { rows: r.rows, vsPb: r.pb, vsWr: r.wr, worst: r.worst };
+};
+// the game has just saved a run of mine
+async function ran(run) {
+  if (settings.get("alerts").runs === false) return;
+  const d = await recapOf(run.id).catch(() => null), worst = d?.worst && d.rows[d.worst.i];
+  tell({
+    title: `${run.map}${place(run.track)} · ${clock(run.time)}${d?.isWr ? " · the wr!" : d?.pb && d.isPb ? " · new pb" : ""}`,
+    body: [
+      [d?.vsPb != null && `${signed(d.vsPb)} vs your ${d.isPb ? "old " : ""}pb`, d?.vsWr != null && `${signed(d.vsWr)} vs the wr`].filter(Boolean).join(" · "),
+      worst && `most time lost ${/^to /.test(worst.label) ? `on the way ${worst.label}` : `in ${worst.label}`}: ${signed(d.worst.lost)}`,
+    ].filter(Boolean).join("\n") || "saved by the game",
+    open: `/surf?my-replays&recap=${run.id}`,
+  });
+}
+// the replays page (src/replays-page.js): what to do, if anything → the answer
+async function replays({ open: ids, recap: id, folder }) {
+  if (Array.isArray(ids)) {
+    const out = [];
+    for (const x of ids.slice(0, 6)) {
+      const run = library.find(String(x));
+      const { hash, map } = await backend.job("replay", { bytes: await library.read(String(x)) });
+      out.push({ hash, map, time: run.time, date: run.date, player: run.player, mine: run.mine });
+    }
+    return { runs: out };
+  }
+  if (id) return recapOf(String(id));
+  if (folder) {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory"] });
+    if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
+  }
+  await library.scan();
+  const runs = library.runs.map(({ path, points, steam, mode, ...r }) => r);
+  return { folder: await replaysFolder(), runs, me: !!settings.get("me")?.steam };
+}
+// tonight's page (src/tonight-page.js): the list is kept here
+function tonight({ items, keep }) {
+  if (Array.isArray(items)) {
+    const ok = items.slice(0, 8).filter((x) => /^[\w.-]{1,64}$/.test(x?.map || "")).map((x) => ({ map: x.map, game: x.game === "ksf" ? "ksf" : "momentum", why: String(x.why || "").slice(0, 120), done: !!x.done }));
+    settings.set({ tonight: { at: keep ? settings.get("tonight")?.at : Date.now(), items: ok } });
+  }
+  return { list: settings.get("tonight"), name: settings.get("me")?.alias || "", runs: library.runs.filter((r) => r.mine).slice(0, 1000).map(({ map, time, date, track }) => ({ map, time, date, track })) };
+}
+// the map I played last: from the newest replay of mine
+const lastMap = () => library?.runs.find((r) => r.mine)?.map || null;
+function findLast() {
+  const map = lastMap();
+  show();
+  if (map) go(`/surf?replay-finder=${encodeURIComponent(map)}&alone`);
+  else toast("no run of yours in Momentum Mod's replays folder yet, so there's no last map to open");
 }
 
 // ── who "my stats" are ──
@@ -132,6 +291,7 @@ async function setMe(who) {
   const to = asking || "/surf";
   settings.set({ me, asked: true });
   backend.setMe(whoAmI());
+  recaps.clear();
   following.forgetMine();
   if (me) return go(to);
   load(home());
@@ -159,6 +319,10 @@ async function answer(request) {
     // (the site's page counter: what's opened in the app isn't a visit)
     if (path === "/api/hit") return new Response(null, { status: 204 });
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
+    const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
+    if (path === "/__app/replays") return Response.json(await replays(await posted()));
+    if (path === "/__app/tonight") return Response.json(tonight(await posted()));
+    if (path === "/__app/goals") return alerts.setGoals(await posted()), new Response(null, { status: 204 });
     const from = portSource(path);
     if (from) {
       const res = await ses.fetch(from, { bypassCustomProtocolHandlers: true, signal: request.signal });
@@ -338,7 +502,7 @@ async function openReplayFile(path) {
 }
 // a file or a link given to the app
 function open(what) {
-  if (!backend || !win) return void waiting.push(what);
+  if (!backend || (!win && !tray)) return void waiting.push(what);
   show();
   if (REPLAY_FILE.test(what) && !/^https?:/i.test(what)) return openReplayFile(what);
   return search(what);
@@ -463,15 +627,20 @@ on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
-  version: app.getVersion(),
+  version: app.getVersion(), tray: settings.get("tray"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
 }));
 on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });
     await files.prune(changes.keepGB * 1e9);
   }
+  if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
+  if (["people", "places", "goals", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });
+  if (Array.isArray(changes?.serverMaps)) settings.set({ serverMaps: changes.serverMaps.map((m) => String(m).toLowerCase()).filter((m) => /^[\w.-]{1,64}$/.test(m)).slice(0, 30) });
 });
 on("clear-files", () => files.clear());
+on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings" }));
 on("pick-replays-folder", async () => {
   const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory", "createDirectory"] });
   if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
@@ -525,6 +694,7 @@ function menu() {
       label: "File",
       submenu: [
         { label: "Search…", accelerator: "CmdOrCtrl+K", click: focusSearch },
+        { label: "Replay finder for your last map", accelerator: "CmdOrCtrl+L", click: findLast },
         { label: "Open replay file…", accelerator: "CmdOrCtrl+O", click: pickReplay },
         ...(mac ? [{ type: "separator" }, { role: "close" }] : [{ type: "separator" }, settingsItem, { type: "separator" }, { role: "quit" }]),
       ],

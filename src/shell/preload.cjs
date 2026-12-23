@@ -4,6 +4,6 @@ const ask = (name) => (...args) => ipcRenderer.invoke(name, ...args);
 const hear = (name) => (fn) => ipcRenderer.on(name, (_ev, value) => fn(value));
 contextBridge.exposeInMainWorld("surf", {
   ...Object.fromEntries(["state", "go", "search", "suggest", "back", "forward", "reload", "sidebar", "panel", "skip", "forget", "settings", "set", "restart", "news"].map((n) => [n, ask(n)])),
-  openFile: ask("open-file"), findMe: ask("find-me"), setMe: ask("set-me"), changeMe: ask("change-me"), lookForUpdate: ask("look-for-update"), clearFiles: ask("clear-files"), pickReplaysFolder: ask("pick-replays-folder"),
+  openFile: ask("open-file"), findMe: ask("find-me"), setMe: ask("set-me"), changeMe: ask("change-me"), lookForUpdate: ask("look-for-update"), clearFiles: ask("clear-files"), tryAlert: ask("try-alert"), pickReplaysFolder: ask("pick-replays-folder"),
   onState: hear("state"), onFocusSearch: hear("focus-search"),
 });

@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isFollowing, partOf } from "./links.js";
+import { ownPage, partOf } from "./links.js";
 
 const PUBLIC = fileURLToPath(new URL("../site/public/", import.meta.url));
 const TYPES = {
@@ -15,6 +15,9 @@ const LEFT_OUT = ["nav", "music", "footer", "heart", "site", "notice"];
 
 // which page an address shows (the same rewrites as the site's vercel.json), or null: not one of the app's
 export const pageOf = (path) => (/^\/(?:surf|replay)(?:\/|$)/.test(path) ? "surf.html" : /^\/replayanalyzer(?:\/|$)/.test(path) ? "replayanalyzer.html" : /^\/port\/?$/.test(path) ? "port/index.html" : null);
+
+// the app's own pages (src/links.js ownPage)
+const OWN = { following: "following.html", "my-replays": "replays.html", tonight: "tonight.html" };
 
 const attr = (text) => text.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -32,11 +35,11 @@ export function appPage(html, { me = null, part = "momentum", following = null }
 
 // → { type, body } or null
 export async function pageFile(path, { me = null, search = "", following = null } = {}) {
-  const own = /^\/__app\/(page\.css|page\.js|following-page\.js|links\.js)$/.exec(path)?.[1];
+  const own = /^\/__app\/(page\.css|(?:page|links|session|viewer|viewer-clip|(?:following|replays|tonight)-page)\.js)$/.exec(path)?.[1];
   // (what one of them takes from the site's files is at the site's own address in here)
   if (own) return { type: TYPES[extname(own)], body: (await readFile(new URL(own, import.meta.url), "utf8")).replaceAll('from "../site/public/', 'from "/') };
   if (path === "/icon" || path === "/favicon.ico") return { type: TYPES[".png"], body: await readFile(new URL("shell/icon.png", import.meta.url)) };
-  const page = pageOf(path), from = isFollowing(path + search) ? new URL("following.html", import.meta.url) : page && join(PUBLIC, page);
+  const page = pageOf(path), its = page && ownPage(path + search), from = its ? new URL(OWN[its], import.meta.url) : page && join(PUBLIC, page);
   if (page) return { type: TYPES[".html"], body: appPage(await readFile(from, "utf8"), { me, following, part: partOf(path + search) }) };
   const type = TYPES[extname(path).toLowerCase()];
   if (!type) return null;

@@ -32,6 +32,7 @@ if (window === window.top) {
   });
   // (the players followed have new pbs, or were just looked at: following-page.js)
   ipcRenderer.on("following", () => dispatchEvent(new Event("app-following")));
+  ipcRenderer.on("replays", () => dispatchEvent(new Event("app-replays")));
   // "that's me" next to a player looked up
   addEventListener("click", (ev) => {
     if (!ev.target.closest?.(".mm-me-btn")) return;

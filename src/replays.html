@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>your replays · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/replays-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">your replays</h2>
+        <section class="lib-recap" id="recap" aria-live="polite" hidden></section>
+        <p class="surf-all-note" id="lib-note">looking in momentum mod's replays folder…</p>
+        <form class="lib-filters" id="lib-filters" autocomplete="off" hidden>
+          <input class="mm-vs-input" id="lib-q" type="text" maxlength="64" spellcheck="false" placeholder="map or player" aria-label="search: map or player" />
+          <div class="surf-tabs" role="group" aria-label="whose runs" id="lib-who">
+            <button type="button" class="surf-tab" data-who="mine">mine</button>
+            <button type="button" class="surf-tab" data-who="all">everybody's</button>
+          </div>
+          <div class="surf-tabs" role="group" aria-label="sort by" id="lib-sort">
+            <button type="button" class="surf-tab" data-sort="date">newest</button>
+            <button type="button" class="surf-tab" data-sort="map">map</button>
+            <button type="button" class="surf-tab" data-sort="time">time</button>
+          </div>
+        </form>
+        <div class="lib-race" id="lib-race" hidden></div>
+        <ul class="lib-list" id="lib-list"></ul>
+        <button type="button" class="more" id="lib-more" hidden>[show more]</button>
+      </section>
+    </main>
+  </body>
+</html>
