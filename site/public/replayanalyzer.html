@@ -49,12 +49,21 @@
       <div class="input-row">
         <div class="field grow">
           <label for="player-url">map name, replay link or hash</label>
-          <input
-            id="player-url"
-            type="text"
-            placeholder="surreal, surf_surreal wr, ibemeowing.xyz/replay/surf_surreal or cdn.momentum-mod.org/runs/..."
-            autocomplete="off"
-          />
+          <!-- (every surf map, as you type: js/mapSuggest.js) -->
+          <div class="map-box">
+            <input
+              id="player-url"
+              type="text"
+              placeholder="surreal, surf_surreal wr, ibemeowing.xyz/replay/surf_surreal or cdn.momentum-mod.org/runs/..."
+              autocomplete="off"
+              spellcheck="false"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="player-maps"
+            />
+            <ul class="map-sug" id="player-maps" role="listbox" aria-label="maps" hidden></ul>
+          </div>
         </div>
 
         <div class="field">

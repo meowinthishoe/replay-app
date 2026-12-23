@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { MATERIAL_BYTES, bc1MipChain, compressImage, decodeBC1, fitBudget, imageTable, levelBytes, nativeImage } from "./shared-JLY7BHTC.js";
+import { MATERIAL_BYTES, bc1MipChain, compressImage, decodeBC1, fitBudget, imageTable, levelBytes, nativeImage } from "./shared-AXJOZSLK.js";
 import { __reExport } from "./shared-LGHIKQ4L.js";
 import { readFileSync } from "node:fs";
 var lzma_exports = {};
@@ -369,7 +369,7 @@ async function buildProps(fetchRange, { gameOff, gameLen, pakOff, pakLen, entiti
     if (dir.has(nm) && dir.has(base + ".vvd") && vtxName(base)) want.push(nm, base + ".vvd", vtxName(base));
   }
   for (const [k, v] of await pakFiles(fetchRange, pakOff, dir, want)) files.set(k, v);
-  const { ksfEntry: ksfEntry2 } = await import("./shared-BEUVKRW3.js");
+  const { ksfEntry: ksfEntry2 } = await import("./shared-32AGRNRM.js");
   const geo = /* @__PURE__ */ new Map();
   const vmtPaths = /* @__PURE__ */ new Set();
   for (const nm of names) {
@@ -403,7 +403,7 @@ async function buildProps(fetchRange, { gameOff, gameLen, pakOff, pakLen, entiti
     const r = vtfReflectivity(vtfs.get(t));
     if (r) colour.set(p, r.map(tone));
   }
-  const { decodeVtf: decodeVtf2 } = await import("./shared-BEUVKRW3.js");
+  const { decodeVtf: decodeVtf2 } = await import("./shared-32AGRNRM.js");
   const palette = /* @__PURE__ */ new Map(), PAL = 32;
   for (const [p, t] of vtfOf) {
     const bytes2 = vtfs.get(t);
@@ -498,7 +498,7 @@ async function buildProps(fetchRange, { gameOff, gameLen, pakOff, pakLen, entiti
   if (textures && native) {
     const list2 = props.flatMap((p, i) => index.has(keyOf(p)) ? [{ g: geo.get(keyOf(p)), at: i }] : []);
     const packed = new Set(want), away = map ? props.filter((p) => names[p.model] && !packed.has(names[p.model])) : [];
-    const { gameProps } = await import("./shared-CLGF65C3.js");
+    const { gameProps } = await import("./shared-LNXOQCPD.js");
     const game = away.length ? await gameProps(map, names, away, { propsOf }).catch(() => null) : null;
     const more = [], moreIndex = /* @__PURE__ */ new Map(), images = /* @__PURE__ */ new Map(), there = [];
     if (game) {
@@ -661,9 +661,9 @@ function nearUVs({ uv, idx }) {
   });
 }
 async function propTextures(fetchRange, pakOff, dir, models, vmts, vtfOf, hidden, uses, native = false, light = null, { second = null, images: known = /* @__PURE__ */ new Map() } = {}) {
-  const { decodeVtf: decodeVtf2, textureFiles: textureFiles2, vtfNative: vtfNative2 } = await import("./shared-BEUVKRW3.js");
-  const { ksfEntry: ksfEntry2, ksfFull: ksfFull2, ksfMeta: ksfMeta2 } = await import("./shared-BEUVKRW3.js");
-  const { PROP_BYTES, compressImage: compressImage2, fitBudget: fitBudget2, imageTable: imageTable2 } = await import("./shared-LXUUM6UJ.js");
+  const { decodeVtf: decodeVtf2, textureFiles: textureFiles2, vtfNative: vtfNative2 } = await import("./shared-32AGRNRM.js");
+  const { ksfEntry: ksfEntry2, ksfFull: ksfFull2, ksfMeta: ksfMeta2 } = await import("./shared-32AGRNRM.js");
+  const { PROP_BYTES, compressImage: compressImage2, fitBudget: fitBudget2, imageTable: imageTable2 } = await import("./shared-I3DFAOUY.js");
   const weight = /* @__PURE__ */ new Map();
   models.forEach((g, k) => {
     for (let i = 0; i < g.mat.length; i++) {

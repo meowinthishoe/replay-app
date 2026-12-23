@@ -82,6 +82,18 @@ try {
     await until("it in the recent list", () => shell.locator("#recent-list a").count().then((n) => n === 1));
     await shoot("replay");
   });
+  await step("the analyzer's map box lists the maps", async () => {
+    await page(`location.assign("/replayanalyzer")`);
+    await until("the analyzer", () => page(`location.pathname === "/replayanalyzer" && !!document.getElementById("player-maps")`));
+    await until("surf_mesa in the list", () => page(`(() => {
+      const box = document.getElementById("player-url");
+      box.value = "mesa";
+      box.focus();
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      return document.querySelector("#player-maps:not([hidden]) li")?.textContent === "surf_mesa";
+    })()`));
+    await shoot("analyzer");
+  });
   await step("a replay file from this computer", async () => {
     const run = await app.evaluate(async ({ net }, url) => Buffer.from(await (await net.fetch(url)).arrayBuffer()).toString("base64"), `https://cdn.momentum-mod.org/runs/${HASH}`);
     const file = join(data, "my run.mtv");

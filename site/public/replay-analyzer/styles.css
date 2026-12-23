@@ -195,6 +195,50 @@ input[type=text]:focus,
 select:focus {
   border-color: var(--accent);
 }
+.map-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.map-sug {
+  position: absolute;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #262223;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.map-sug[hidden] {
+  display: none;
+}
+.embed .map-sug {
+  position: static;
+  margin-top: 4px;
+}
+.map-sug-opt {
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-sug-opt[aria-selected=true],
+.map-sug-opt:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.map-sug-opt b {
+  color: var(--text);
+  font-weight: 800;
+}
 .drop-row {
   display: flex;
   gap: 14px;
