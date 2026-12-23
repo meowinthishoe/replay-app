@@ -30,6 +30,7 @@ input::placeholder { color: var(--faint); }
 #found li:hover, #found li[aria-selected="true"] { background: var(--pick); }
 
 .scroll { flex: 1; min-height: 0; margin: 8px -8px 0; padding: 0 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a373a transparent; }
+.scroll :focus-visible { outline-offset: -2px; } /* (inside: around it, the list would cut it off) */
 nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 nav a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
 nav a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
