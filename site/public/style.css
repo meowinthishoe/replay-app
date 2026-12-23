@@ -1368,7 +1368,8 @@ a.surf-row:focus-visible {
 .mm-places[hidden] {
   display: none;
 }
-#ksf-places {
+#ksf-places,
+#ksf-chart {
   grid-column: 1 / -1;
 }
 .mm-places {
@@ -5301,6 +5302,24 @@ a.lfm-genre-name:focus-visible {
 .mm-track .surf-chip {
   padding: 1px 7px;
   font-size: 10px;
+}
+.mm-track.bonus .mm-track-rank {
+  white-space: normal;
+}
+.mm-track.missing .mm-track-time,
+.mm-track.missing .mm-track-rank {
+  color: var(--faint);
+  font-weight: 400;
+}
+.mm-track.ksf-zone,
+.mm-find-box .mm-track.ksf-zone {
+  grid-template-columns: 34px minmax(56px, auto) minmax(0, 1fr) auto;
+}
+.ksf-zone .mm-time-gap {
+  margin: 0;
+}
+.mm-tracks-note {
+  margin: 6px 0 0;
 }
 .mm-replay {
   color: var(--muted);

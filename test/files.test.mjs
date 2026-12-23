@@ -56,6 +56,9 @@ test("pages: the site's surf page without the site around it", async () => {
   assert.match(appPage("<head></head>"), /page\.css/);
   assert.equal(await pageFile("/__app/main.js"), null);
   assert.match((await pageFile("/__app/links.js")).type, /javascript/);
+  // (everything the page's own scripts load is there too: one that isn't stops all of them)
+  for (const name of ["page.js", "following-page.js", "links.js"])
+    for (const [, from] of String((await pageFile(`/__app/${name}`)).body).matchAll(/^import .* from "([^"]+)";$/gm)) assert.ok(await pageFile(new URL(from, `https://x/__app/${name}`).pathname), `${name} loads ${from}`);
   // the players followed: a page of its own, and the list on every page, whatever they're called
   const following = await pageFile("/surf", { search: "?following", following: [{ id: 5, alias: `"><b>$&'` }] });
   assert.match(following.body, /id="follow-form"/);

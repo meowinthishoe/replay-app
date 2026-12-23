@@ -1,4 +1,5 @@
 import { readRec } from "/surf-rec.js";
+import { toKsf, typedName } from "/port/map-names.js";
 import { moveStats } from "/surf-parse-stats.js";
 const STATS = [{ k: "sync", name: "sync", col: "sync", unit: "%", d: 1, sd: 1.65, about: "of the ticks turning in the air, the share with only the matching strafe key held" }, { k: "gain", name: "gain", col: "gain", unit: "%", d: 1, sd: 3.4, about: "speed won in the air, as a share of what perfect strafing would win" }, { k: "swap", name: "swap timing", col: "swap", unit: "%", d: 1, sd: 9, about: "changes of direction where the key changed within 2 ticks (0.03 s) of the mouse" }, { k: "error", name: "strafe angle error", unit: "°", d: 2, sd: 0.085, less: true, about: "how far the view is from the perfect strafe angle on average" }, { k: "angle", name: "strafe angle %", col: "angle", unit: "%", d: 1, sd: 3.7, about: "strafing ticks at an angle that wins at least half of what's possible" }, { k: "board", name: "boarding angle", col: "board", unit: "°", d: 1, sd: 0.69, less: true, about: "how hard ramps are hit on average: 0° is perfectly smooth" }, { k: "slam", name: "slam-free boards", unit: "%", d: 0, sd: 8.2, about: "ramps boarded at less than 5°" }, { k: "kept", name: "speed kept", unit: "%", d: 1, sd: 0.66, about: "speed leaving a ramp against boarding it, height counted in" }, { k: "yaw", name: "yaw speed match", unit: "%", d: 1, sd: 2.8, about: "how close the mouse's turning speed is to the perfect one" }, { k: "dead", name: "dead air ticks", unit: "%", d: 1, sd: 3, less: true, about: "time in the air that wins no speed" }];
 const COLS = ["sync", "swap", "angle", "gain", "board"].map((k) => STATS.find((s) => s.k === k));
@@ -75,9 +76,10 @@ export function mapParses(h) {
   let mapReq = 0;
   async function showMap(name) {
     const out = $("ksf-parses-map-out");
-    name = String(name || "").trim().toLowerCase().replace(/^https?:\/\/ksf\.surf\/maps\/([^/?#]+).*$/, "$1").replace(/\s+/g, "_");
+    name = typedName(name).replace(/\s+/g, "_");
     if (!name) return;
     if (!name.startsWith("surf_")) name = `surf_${name}`;
+    name = toKsf(name);
     const req = ++mapReq, on = () => req === mapReq;
     $("ksf-parses-map").value = name;
     setParam("ksf-parses", name);

@@ -11,7 +11,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 
 const LISTED = ["ksf-replay", "share", "boards", "board", "mappage", "maps", "run", "completion", "recommend", "recent", "ksf", "ksf-board", "ksf-parses",
-  "ksf-records", "ksf-maps", "closecalls", "goals", "compare", "runs"];
+  "ksf-records", "ksf-zones", "ksf-maps", "closecalls", "goals", "compare", "runs"];
 // my own page: nothing named, or only all / step
 export const isBase = (q) => !LISTED.some((k) => q.has(k));
 // whether the answer depends on who "me" is
@@ -19,7 +19,7 @@ export function isMine(q) {
   if (isBase(q)) return true;
   if (q.has("share")) return q.has("cmp") ? ["pb", "times"].includes(q.get("cmp")) : !q.get("user") && !/(?:^|_)wr$/.test(q.get("track") || "pb");
   if (q.has("compare")) return !q.get("with") && q.get("solo") !== "1" && q.get("all") !== "1" && q.get("step") !== "1";
-  for (const k of ["recommend", "completion", "ksf-parses", "ksf-records"]) if (q.has(k)) return !q.get(k).trim();
+  for (const k of ["recommend", "completion", "ksf-parses", "ksf-records", "ksf-zones"]) if (q.has(k)) return !q.get(k).trim();
   if (q.has("ksf")) return q.get("vs") === "1";
   if (q.has("mappage")) return !q.get("player");
   if (q.has("recent")) return !q.get("vs");
@@ -53,7 +53,10 @@ export function notOwners(data, me) {
 }
 
 // the site may be older than the app: it answers a question it doesn't know with its owner's stats, which is no answer
-export const isAnswer = (path, data) => !/[?&]ksf-records=/.test(path) || Array.isArray(data?.maps) || Array.isArray(data?.matches);
+export const isAnswer = (path, data) => {
+  if (/[?&]ksf-zones=/.test(path)) return !!data?.maps || Array.isArray(data?.matches);
+  return !/[?&]ksf-records=/.test(path) || Array.isArray(data?.maps) || Array.isArray(data?.matches);
+};
 
 // my own question, for the site, where "mine" is its owner's: the same about me by name (null: it has no such question)
 export function namedFor(q, me) {
@@ -70,11 +73,18 @@ export function withSitePoints(mine, site) {
   const put = (part) => {
     const a = mine?.[part]?.points, b = site?.[part]?.points;
     if (!a || !b || mine[part].error || site[part].error) return;
-    if (a.total === b.total) mine[part].points = b;
+    // (the site may be older than the app, without the days)
+    if (a.total === b.total && (b.history || !a.history)) mine[part].points = b;
     else {
       const days = (x, y) => (Array.isArray(y?.history) && Array.isArray(x?.history) && x.history.length ? [...y.history.filter(([d]) => d < x.history.at(-1)[0]), x.history.at(-1)] : x?.history);
-      if (a.history) a.history = days(a, b);
-      for (const sys of Object.keys(a.by || {})) if (a.by[sys]?.history) a.by[sys].history = days(a.by[sys], b.by?.[sys]);
+      // (with its days comes up to when they're estimated)
+      const put = (x, y) => {
+        if (!x?.history) return;
+        x.history = days(x, y);
+        if (Array.isArray(y?.history) && "estUntil" in y) x.estUntil = y.estUntil;
+      };
+      put(a, b);
+      for (const sys of Object.keys(a.by || {})) put(a.by[sys], b.by?.[sys]);
     }
   };
   put("momentum");

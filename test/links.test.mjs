@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { destination, isOwnRun, linkFor, needsMe, partOf, placed, suggest, withPlayer } from "../src/links.js";
 
-const MAPS = ["surf_surreal", "surf_kitsune", "surf_kitsune2", "surf_aircontrol_ksf", "slide_kzbr_hasty2"];
+const MAPS = ["surf_sofia", "surf_surreal", "surf_kitsune", "surf_kitsune2", "surf_aircontrol_ksf", "slide_kzbr_hasty2"];
 const HASH = "dbfff54b875d4d6ddec2b478651a21c16ab4ea69";
 const cases = {
+  sofia_fix: { path: "/surf/map/surf_sofia" },
+  "surf_sofia_fix wr": { path: "/replay/surf_sofia_wr" },
+  surf_flyin_fortress_fix: { path: "/surf/map/surf_flyin_fortress" },
   surreal: { path: "/surf/map/surf_surreal" },
   Surf_Kitsune2: { path: "/surf/map/surf_kitsune2" },
   slide_kzbr_hasty2: { path: "/surf/map/slide_kzbr_hasty2" },
@@ -33,6 +36,7 @@ test("suggestions: names that start with it first", () => {
   assert.deepEqual(suggest("kit", MAPS), ["surf_kitsune", "surf_kitsune2"]);
   assert.deepEqual(suggest("surf_sur", MAPS), ["surf_surreal"]);
   assert.deepEqual(suggest("control", MAPS), ["surf_aircontrol_ksf"]);
+  assert.deepEqual(suggest("sofia_fix", MAPS), ["surf_sofia"]);
   assert.deepEqual(suggest("s", MAPS), []);
   assert.deepEqual(suggest("https://x", MAPS), []);
 });

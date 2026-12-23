@@ -401,7 +401,7 @@
     return li;
   }
   const chip = (text, extra = "") => el("span", `surf-chip ${extra}`.trim(), text);
-  const W = (who) => !who ? { my: "my", i: "i", ive: "i've" } : who.you ? { my: "your", i: "you", ive: "you've" } : { my: "their", i: "they", ive: "they've" };
+  const W = (who) => !who ? { my: "my", i: "i", ive: "i've", ksf: "" } : who.you ? { my: "your", i: "you", ive: "you've" } : { my: "their", i: "they", ive: "they've" };
   const groupLevel = (label) => {
     const l = label || "";
     if (/^(wr|top 10|rank \d)/.test(l)) return 1;
@@ -586,6 +586,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     }
     renderStats(k.stats);
     renderPlaces(k.places, $("ksf-places"), k.points, () => loadAll().then((d) => d?.ksf?.maps || Promise.reject()), true);
+    pointsChart(ksfChart, k.points, "ksf");
     shown.ksf = new Set((k.recent || []).map((r) => r.map));
     const recent = k.recentPbs ? allRowsKsf({ maps: k.recent || [] }) : (k.recent || []).map((r) => row({ href: r.url, image: r.image, altImage: r.altImage, map: r.map, middle: [el("span", "surf-map", r.map), groupChip(r.label), ...r.zone ? [chip(r.zone, "dim")] : []], date: r.date ? shortDate(r.date) : "", dateTitle: r.date ? ago(r.date) : "" }));
     $("ksf-recent").replaceChildren(...recent.length ? recent : [el("li", "surf-none", "nothing yet")]);
@@ -623,6 +624,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     return head;
   }
   function ksfStatsParts(d, w) {
+    w = { ...w, ksf: d.self ? "" : d.player?.steam ?? null };
     const parts = [];
     const all = (d.maps?.list || []).map(ksfFull);
     if (d.stats) {
@@ -675,6 +677,10 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     }
     return parts;
   }
+  const newestButton = (b, oldest) => {
+    b.textContent = oldest ? "oldest" : "newest";
+    b.title = oldest ? "oldest first; click again for newest first" : "newest first; click again for oldest first";
+  };
   const KSF_VS_SORTS = [["close", "closest"], ["them", "you're furthest ahead"], ["me", "i'm furthest ahead"], ["new", "newest"]];
   function ksfVsParts(d) {
     const v = d.vs;
@@ -706,7 +712,10 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
       const m = v.maps.slice();
       if (sort === "them") m.sort((a, b) => b.diff - a.diff);
       else if (sort === "me") m.sort((a, b) => a.diff - b.diff);
-      else if (sort === "new") m.sort((a, b) => Math.max(b.them.date || 0, b.me.date || 0) - Math.max(a.them.date || 0, a.me.date || 0));
+      else if (sort === "new" || sort === "old") {
+        const at = (x) => Math.max(x.them.date || 0, x.me.date || 0);
+        m.sort((a, b) => sort === "new" ? at(b) - at(a) : (at(a) || 1e15) - (at(b) || 1e15));
+      }
       return m;
     };
     const draw = () => {
@@ -714,14 +723,15 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
       ol.replaceChildren(...m.slice(0, n).map(ksfVsRow));
       more.hidden = n >= m.length;
       more.textContent = `[show more · ${fmt(m.length - n)} left]`;
-      for (const b of pick.children) b.setAttribute("aria-pressed", String(b.dataset.sort === sort));
+      for (const b of pick.children) b.setAttribute("aria-pressed", String(b.dataset.sort === (sort === "old" ? "new" : sort)));
+      newestButton(pick.querySelector('[data-sort="new"]'), sort === "old");
     };
     for (const [k, label] of KSF_VS_SORTS) {
       const b = el("button", "more", label);
       b.type = "button";
       b.dataset.sort = k;
       b.addEventListener("click", () => {
-        sort = k;
+        sort = k === "new" && sort === "new" ? "old" : k;
         n = 25;
         draw();
       });
@@ -923,7 +933,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     return `group ${i}: ranks ${fmt(range[0])}-${fmt(range[1])}`;
   }
   document.addEventListener("click", () => document.querySelectorAll(".surf-item.show-status").forEach((x) => x.classList.remove("show-status")));
-  const PTS_SYSTEMS = { ksf: { name: "ksf v2", long: "ksf v2: ksf.surf's points since dec 2026", how: "flat points for the rank or group (wr 10,000, rank 2 7,000, 3 5,000, 4 3,700, 5 3,000, 6 2,400, 7 1,900, 8 1,500, 9 1,200, 10 1,000; g1 250, g2 150, g3 80, g4 40, g5 20, g6 10), plus points for finishing the map, its stages and bonuses, and 1,500 for each stage wr and 2,000 for each bonus wr. beta and unranked maps count too", place: "the flat points ksf gives" }, ksf1: { name: "ksf v1", long: "ksf v1: ksf.surf's points before dec 2026", how: "a share of each map's ksf wr points for the rank or group, plus points for finishing the map, its stages and bonuses. beta and unranked maps count too", place: "a share of the map's ksf wr points" }, mm: { name: "momentum v1", long: "momentum v1: momentum mod's own rank xp (from its code; the game doesn't give it out yet)", how: "every finish gets 50,000 / (rank + 49), plus for the top 10 3,000 (wr), 2,250, 2,041, 1,830, 1,710, 1,590, 1,515, 1,440, 1,365, 1,290 (rank 10), or 600 / 390 / 211 / 90 for momentum's 4 xp groups (sized from the finishers). no points for finishing, stages or bonuses. beta and unranked maps count too (momentum's own leaves them out)", place: "momentum's points for the top 10 or its xp group" } };
+  const PTS_SYSTEMS = { ksf: { name: "ksf v2", long: "ksf v2: ksf.surf's points since dec 2026", how: "flat points for the rank or group (wr 10,000, rank 2 7,000, 3 5,000, 4 3,700, 5 3,000, 6 2,400, 7 1,900, 8 1,500, 9 1,200, 10 1,000; g1 250, g2 150, g3 80, g4 40, g5 20, g6 10), plus points for finishing the map, its stages and bonuses, and 1,500 for each stage wr and 2,000 for each bonus wr. beta and unranked maps count too", place: "the flat points ksf gives" }, ksf1: { name: "ksf v1", long: "ksf v1: ksf.surf's points before dec 2026", how: "a share of each map's ksf wr points for the rank or group, plus points for finishing the map, its stages and bonuses. beta and unranked maps count too", place: "a share of the map's ksf wr points" }, mm: { name: "momentum v1", long: "momentum v1: momentum mod's own rank xp (from its code; the game doesn't give it out yet)", how: "every finish gets 50,000 / (rank + 49), plus for the top 10 3,000 (wr), 2,250, 2,041, 1,830, 1,710, 1,590, 1,515, 1,440, 1,365, 1,290 (rank 10), or 600 / 390 / 211 / 90 for momentum's 4 xp groups (sized from the finishers), plus points for each bonus by how hard it is (ksf's bonus tiers: y 2,000, x 700, s 250, a 100, b 50, c 25, d 12, e 5, f 2). no points for finishing or stages. beta and unranked maps count too (momentum's own leaves them and the bonuses out)", place: "momentum's points for the top 10 or its xp group" } };
   const PTS_ORDER = Object.keys(PTS_SYSTEMS);
   const PTS_KEY = "surf-points-system";
   const PTS_SITE_KEY = "surf-points-default";
@@ -947,8 +957,8 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     if (n == null || !p) return null;
     if (ptsSys === "ksf1") return { ...p, wrcp: 0, wrcpCount: 0, wrb: 0, wrbCount: 0, place: n - p.finish - p.stages - p.bonuses };
     const formula = r.rank >= 1 ? Math.ceil(5e4 / (r.rank + 49)) : 0;
-    const place = n - formula;
-    return { finish: 0, formula, place, xpGroup: r.rank <= 10 ? 0 : MM_GROUP_OF[place] ?? null, stages: 0, stageCount: 0, bonuses: 0, bonusCount: 0, wrcp: 0, wrcpCount: 0, wrb: 0, wrbCount: 0 };
+    const place = n - formula - (p.bonuses || 0);
+    return { finish: 0, formula, place, xpGroup: r.rank <= 10 ? 0 : MM_GROUP_OF[place] ?? null, stages: 0, stageCount: 0, bonuses: p.bonuses || 0, bonusCount: p.bonusCount || 0, wrcp: 0, wrcpCount: 0, wrb: 0, wrbCount: 0 };
   }
   const sysPts = (pts) => {
     if (!pts || ptsDefault()) return pts;
@@ -1425,14 +1435,15 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
     box.replaceChildren(...rows);
     box.hidden = !rows.length;
   }
-  const CHART_RANGES = [["30", "30 days", 30], ["90", "90 days", 90], ["all", "all", Infinity]];
+  const CHART_RANGES = [["7", "7 days", 7], ["30", "30 days", 30], ["90", "90 days", 90], ["all", "all", Infinity]];
   const CHART_DAY = 864e5;
-  const chart = { list: [], range: "30", width: 0, parts: null };
+  const newChart = (id) => ({ id, list: [], range: "30", width: 0, parts: null });
+  const mmChart = newChart("momentum-chart");
+  const ksfChart = newChart("ksf-chart");
   const dayTime = (d) => Date.parse(`${d}T00:00:00Z`);
   const dayText = (d, year = d.slice(0, 4) !== String((/* @__PURE__ */ new Date()).getUTCFullYear())) => new Date(dayTime(d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC", ...year ? { year: "numeric" } : {} }).toLowerCase();
-  function pointsChart(pts) {
-    pts = sysPts(pts);
-    const box = $("momentum-chart");
+  function pointsChart(chart, pts, title) {
+    const box = $(chart.id);
     const list = (Array.isArray(pts?.history) ? pts.history : []).filter((x) => Array.isArray(x) && /^\d{4}-\d{2}-\d{2}$/.test(x[0]) && Number.isFinite(x[1]));
     box.hidden = !list.length;
     if (!list.length) return;
@@ -1447,7 +1458,7 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
         b.dataset.range = k;
         b.addEventListener("click", () => {
           chart.range = k;
-          drawChart();
+          drawChart(chart);
         });
         ranges.append(b);
       }
@@ -1458,14 +1469,14 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
       const plot = el("div", "mm-chart-plot");
       box.append(head, read, plot);
       chart.parts = { ranges, read, plot, name };
-      new ResizeObserver(() => plot.clientWidth !== chart.width && drawChart()).observe(plot);
+      new ResizeObserver(() => plot.clientWidth !== chart.width && drawChart(chart)).observe(plot);
     }
     chart.list = list;
     chart.est = pts.estUntil || null;
-    chart.parts.name.textContent = `points over time (${PTS_SYSTEMS[ptsSys].name})`;
-    drawChart();
+    chart.parts.name.textContent = `points over time (${title})`;
+    drawChart(chart);
   }
-  function drawChart() {
+  function drawChart(chart) {
     const { ranges, read, plot } = chart.parts;
     const all = chart.list;
     const last = all[all.length - 1];
@@ -1485,7 +1496,7 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
     }
     chart.width = plot.clientWidth;
     if (all.length < 2) {
-      read.textContent = "not enough days saved yet: my total (in each points system) is saved once a day, so the line starts tomorrow";
+      read.textContent = "not enough days saved yet: my total is saved once a day, so the line starts tomorrow";
       plot.replaceChildren();
       return;
     }
@@ -1877,11 +1888,20 @@ worth ${fmt(pts)}: ${p.title}`;
     if (d.type === "replay-pause") delete remoteIn.pending["replay-play"];
     remoteIn.pending[d.type] = d;
   });
+  const BONUS_LETTER_NAMES = { Y: "insane", X: "extreme", S: "very high", A: "high", B: "moderate", C: "mild", D: "easy", E: "very easy", F: "beginner", "?": "not tiered yet" };
+  function bonusTierChip(tier, letter, points2 = null) {
+    const known = letter && letter !== "?";
+    const c = chip([tier ? `t${tier}` : "", known ? `${letter} tier` : ""].filter(Boolean).join(" · ") || "no tier yet", "dim");
+    if (letter) c.title = `ksf bonus tier ${letter} (${BONUS_LETTER_NAMES[letter] || ""}), from hard.surf's bonus list or ksf's own tier for it (momentum's when it isn't on ksf)${points2 != null ? `: ${fmt(points2)} points` : ""}`;
+    return c;
+  }
   function tracksBlock(d, who, r = null) {
-    const t = d.tracks || [];
+    const done = d.tracks || [];
+    const order2 = { main: 0, stage: 1, bonus: 2 };
+    const t = [...done, ...(d.missing || []).map((x) => ({ ...x, missing: true }))].sort((a, b) => (order2[a.kind] ?? 3) - (order2[b.kind] ?? 3) || a.num - b.num);
     if (!t.length) return null;
     const box = el("div", "mm-tracks");
-    const count2 = (k) => t.filter((x) => x.kind === k).length;
+    const count2 = (k) => done.filter((x) => x.kind === k).length;
     const head = [];
     if (d.stageCount) head.push(`${count2("stage")}/${d.stageCount} stages`);
     if (d.bonusCount) head.push(`${count2("bonus")}/${d.bonusCount} bonuses`);
@@ -1892,9 +1912,20 @@ worth ${fmt(pts)}: ${p.title}`;
       const name = x.kind === "main" ? "main" : `${x.kind === "stage" ? "s" : "b"}${x.num}`;
       const n = el("span", "mm-track-name", name);
       n.title = x.kind === "main" ? "the whole map" : `${x.kind} ${x.num}${x.tier != null ? ` (tier ${x.tier})` : ""}`;
+      const tier = x.kind === "bonus" ? [" ", bonusTierChip(x.tier, x.letter, x.points)] : [];
+      if (x.missing) {
+        li.classList.add("missing");
+        const none = el("span", "mm-track-rank", "not finished");
+        if (x.total) none.title = `${fmt(x.total)} player${x.total === 1 ? " has" : "s have"} finished it`;
+        none.append(...tier);
+        li.append(n, el("span", "mm-track-time", "–"), none, el("span"), el("span"));
+        list.append(li);
+        continue;
+      }
       const rank = el("span", "mm-track-rank", x.rank === 1 ? "wr" : `#${fmt(x.rank)}`);
       rank.append(el("span", "surf-chip-of", ` /${fmt(x.total)}`));
       if (x.top != null) rank.title = `top ${x.top}%`;
+      rank.append(...tier);
       let g = el("span");
       if (x.group && x.group !== "wr") {
         g = groupChip(x.group);
@@ -2023,12 +2054,13 @@ worth ${fmt(pts)}: ${p.title}`;
     const w = W(who);
     if (!p || n == null) return [];
     const s = (k, one, many) => `${fmt(k)} ${k === 1 ? one : many}`;
+    const bonusPts = p.bonusCount ? [[`points for ${s(p.bonusCount, "bonus", "bonuses")}`, fmt(p.bonuses), "by each bonus's ksf tier (y 2,000, x 700, s 250, a 100, b 50, c 25, d 12, e 5, f 2, ? 0 while a new bonus is unranked for its first week)"]] : [];
     if (ptsSys === "mm") {
       const place2 = r.rank === 1 ? "the wr" : r.rank <= 10 ? `rank ${r.rank}` : p.xpGroup ? `xp group ${p.xpGroup}` : "no xp group";
-      return [["points for the rank", fmt(p.formula), `50,000 / (rank + 49), rounded up: every ranked finish gets some (momentum's rank xp)`], [`points for ${place2}`, fmt(p.place), p.place ? `${sys.place} (3,000 down to 1,290 for the top 10; 600 / 390 / 211 / 90 for xp groups 1-4, sized from the map's finishers)` : "slower than momentum's last xp group, so nothing extra"], ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
+      return [["points for the rank", fmt(p.formula), `50,000 / (rank + 49), rounded up: every ranked finish gets some (momentum's rank xp)`], [`points for ${place2}`, fmt(p.place), p.place ? `${sys.place} (3,000 down to 1,290 for the top 10; 600 / 390 / 211 / 90 for xp groups 1-4, sized from the map's finishers)` : "slower than momentum's last xp group, so nothing extra"], ...bonusPts, ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
     }
     const place = r.rank === 1 ? "the wr" : r.rank >= 1 && r.rank <= 10 ? `rank ${r.rank}` : r.group && r.group !== "no group" ? r.group : "no group";
-    return [["points for finishing", fmt(p.finish), `what completing a t${r.tier ?? "?"} map gives, whatever the time`], [`points for ${place}`, fmt(p.place), place === "no group" ? "slower than the last group, so nothing for the rank" : `${sys.place} for ${w.my} ${/^g\d/.test(place) ? "group" : "place"}`], ...p.stageCount ? [[`points for ${s(p.stageCount, "stage", "stages")}`, fmt(p.stages), `each stage pb gives the map's tier (t${r.tier ?? "?"})`]] : [], ...p.bonusCount ? [[`points for ${s(p.bonusCount, "bonus", "bonuses")}`, fmt(p.bonuses), "by each bonus's ksf tier (y 2,000, x 700, s 250, a 100, b 50, c 25, d 12, e 5, f 2, ? 0 while a new bonus is unranked for its first week)"]] : [], ...p.wrcpCount ? [[`points for ${s(p.wrcpCount, "stage wr", "stage wrs")}`, fmt(p.wrcp), `1,500 for each stage ${w.i} hold the wr on (ksf v2's wrcp)`]] : [], ...p.wrbCount ? [[`points for ${s(p.wrbCount, "bonus wr", "bonus wrs")}`, fmt(p.wrb), `2,000 for each bonus ${w.i} hold the wr on (ksf v2's wrb)`]] : [], ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
+    return [["points for finishing", fmt(p.finish), `what completing a t${r.tier ?? "?"} map gives, whatever the time`], [`points for ${place}`, fmt(p.place), place === "no group" ? "slower than the last group, so nothing for the rank" : `${sys.place} for ${w.my} ${/^g\d/.test(place) ? "group" : "place"}`], ...p.stageCount ? [[`points for ${s(p.stageCount, "stage", "stages")}`, fmt(p.stages), `each stage pb gives the map's tier (t${r.tier ?? "?"})`]] : [], ...bonusPts, ...p.wrcpCount ? [[`points for ${s(p.wrcpCount, "stage wr", "stage wrs")}`, fmt(p.wrcp), `1,500 for each stage ${w.i} hold the wr on (ksf v2's wrcp)`]] : [], ...p.wrbCount ? [[`points for ${s(p.wrbCount, "bonus wr", "bonus wrs")}`, fmt(p.wrb), `2,000 for each bonus ${w.i} hold the wr on (ksf v2's wrb)`]] : [], ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
   }
   function fillStats(box, d, r, status, who = null) {
     const n = d.finishes;
@@ -2051,9 +2083,27 @@ worth ${fmt(pts)}: ${p.title}`;
     return menuChip(r.time, `${W(who).my} times on this map (and replays)`, (c) => openMenu(c, r.mapID, `${W(who).my} times on ${r.map}`, (box, d) => fillMenu(box, d, r, who), who));
   }
   function ksfTimesChip(r, w = W(null)) {
-    return menuChip(r.time, `${w.my} time on this map, and the world record`, (c) => openMenu(c, async () => r, `${w.my} times on ${r.map}`, (box) => fillKsfMenu(box, r, w)));
+    return menuChip(r.time, `${w.my} time on this map, and the world record`, (c) => openMenu(c, async () => r, `${w.my} times on ${r.map}`, (box) => {
+      fillKsfMenu(box, r, w);
+      if (w.ksf == null || !(r.stages?.length || r.bonus?.length)) return;
+      const show = (zones) => {
+        if (menu?.box !== box) return;
+        fillKsfMenu(box, r, w, zones);
+        placeMenu();
+      };
+      loadKsfZones(w.ksf).then((d) => show(d.maps[r.map] || []), () => show(false));
+    }));
   }
-  function fillKsfMenu(box, r, w = W(null)) {
+  const ksfZonesOf = /* @__PURE__ */ new Map();
+  function loadKsfZones(who) {
+    if (!ksfZonesOf.has(who)) {
+      const p = fetch(`/api/surf?ksf-zones=${encodeURIComponent(who)}`).then((x) => x.json()).then((d) => d?.maps && !Array.isArray(d.maps) ? d : Promise.reject(new Error("no times")));
+      p.catch(() => ksfZonesOf.delete(who));
+      ksfZonesOf.set(who, p);
+    }
+    return ksfZonesOf.get(who);
+  }
+  function fillKsfMenu(box, r, w = W(null), zones = null) {
     const n = r.finishes;
     box.replaceChildren(el("p", "mm-times-note", `${r.map}${n ? ` · ${fmt(n)} finish${n === 1 ? "" : "es"}` : ""}`));
     const list = el("ol", "mm-times-list");
@@ -2075,6 +2125,43 @@ worth ${fmt(pts)}: ${p.title}`;
       pb.title = `${w.my} fastest run: the world record`;
     }
     box.append(list);
+    const block = ksfZonesBlock(r, w, zones);
+    if (block) {
+      box.classList.add("wide");
+      box.append(block);
+    }
+  }
+  function ksfZonesBlock(r, w, zones) {
+    const stages = r.stages || [];
+    const bonus = r.bonus || [];
+    if (!stages.length && !bonus.length) return null;
+    const times = new Map((zones || []).map((z) => [z[0], z]));
+    const box = el("div", "mm-tracks");
+    const list = el("ul", "mm-tracks-list");
+    const count2 = { stage: 0, bonus: 0 };
+    const add = (kind, num, done, extra = []) => {
+      const z = times.get(kind === "stage" ? num : num + 30);
+      if (done || z) count2[kind]++;
+      const li = el("li", `mm-track ksf-zone ${kind}${done || z ? "" : " missing"}`);
+      const name = el("span", "mm-track-name", `${kind[0]}${num}`);
+      name.title = `${kind} ${num}`;
+      const what = el("span", "mm-track-rank", z?.[3] ? z[3] === 1 ? "wr" : `#${fmt(z[3])}` : done || z ? "finished" : "not finished");
+      if (z?.[3] && z[4]) what.append(el("span", "surf-chip-of", ` /${fmt(z[4])}`));
+      what.append(...extra);
+      const gap = el("span", "mm-time-gap", z?.[2] ? `+${z[2]}` : "");
+      if (z?.[2]) gap.title = "behind the record";
+      if (z?.[5]) li.title = `${shortDate(z[5])} · ${ago(z[5])}`;
+      li.append(name, el("span", "mm-track-time", z ? z[1] : "–"), what, gap);
+      list.append(li);
+    };
+    stages.forEach((done, i) => add("stage", i + 1, done));
+    for (const [num, tier, done, letter] of bonus) add("bonus", num, done, [" ", bonusTierChip(tier, letter)]);
+    const head = [];
+    if (stages.length) head.push(`${count2.stage}/${stages.length} stages`);
+    if (bonus.length) head.push(`${count2.bonus}/${bonus.length} bonuses`);
+    box.append(el("p", "mm-tracks-head", `${w.my} pbs · ${head.join(" · ")}`), list);
+    if (!zones && w.ksf != null) box.append(el("p", "mm-tracks-head mm-tracks-note", zones === false ? "couldn't load the times on them right now :(" : "loading the times…"));
+    return box;
   }
   function menuChip(text, title, onOpen) {
     const c = chip(text, "mm-times-btn");
@@ -2304,7 +2391,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const scroller = panel.querySelector(".surf-scroll");
     scroller.addEventListener("scroll", () => scroller.classList.toggle("at-end", scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2), { passive: true });
   }
-  const BONUS_SORTS = { newest: { what: "newest pb first", by: (a, b) => (b.date || 0) - (a.date || 0) }, tierHigh: { what: "highest tier first", by: (a, b) => (b.tier ?? -1) - (a.tier ?? -1) || (ptsOf(b) ?? -1) - (ptsOf(a) ?? -1) }, tierLow: { what: "lowest tier first", by: (a, b) => (a.tier ?? 99) - (b.tier ?? 99) || (ptsOf(a) ?? 1e9) - (ptsOf(b) ?? 1e9) }, pointsHigh: { what: "most points first", by: (a, b) => (ptsOf(b) ?? -1) - (ptsOf(a) ?? -1) || (b.tier ?? -1) - (a.tier ?? -1) }, pointsLow: { what: "fewest points first", by: (a, b) => (ptsOf(a) ?? 1e9) - (ptsOf(b) ?? 1e9) || (a.tier ?? 99) - (b.tier ?? 99) } };
+  const BONUS_SORTS = { newest: { what: "newest pb first", by: (a, b) => (b.date || 0) - (a.date || 0) }, oldest: { what: "oldest pb first", by: (a, b) => (a.date || 1e15) - (b.date || 1e15) }, tierHigh: { what: "highest tier first", by: (a, b) => (b.tier ?? -1) - (a.tier ?? -1) || (ptsOf(b) ?? -1) - (ptsOf(a) ?? -1) }, tierLow: { what: "lowest tier first", by: (a, b) => (a.tier ?? 99) - (b.tier ?? 99) || (ptsOf(a) ?? 1e9) - (ptsOf(b) ?? 1e9) }, pointsHigh: { what: "most points first", by: (a, b) => (ptsOf(b) ?? -1) - (ptsOf(a) ?? -1) || (b.tier ?? -1) - (a.tier ?? -1) }, pointsLow: { what: "fewest points first", by: (a, b) => (ptsOf(a) ?? 1e9) - (ptsOf(b) ?? 1e9) || (a.tier ?? 99) - (b.tier ?? 99) } };
   function bonusView(who, load, withHide = false) {
     const w = W(who);
     const box = el("div", "surf-all mm-bonus-view");
@@ -2334,7 +2421,8 @@ worth ${fmt(pts)}: ${p.title}`;
       note.textContent = n ? `all ${fmt(n)} bonus${n === 1 ? "" : "es"} ${w.ive} completed, ${BONUS_SORTS[sort].what} · tap a time for its rank and replay` : `no bonuses ${w.ive} completed yet`;
       list.replaceChildren(...n ? [...bonuses].sort(BONUS_SORTS[sort].by).map((b) => bonusRow(b, who)) : [el("li", "surf-none", "nothing yet")]);
       sorts.hidden = n < 2;
-      sorts.querySelectorAll("[data-sort]").forEach((b) => sortButton(b, sort));
+      sorts.querySelectorAll("[data-sort]").forEach((b) => sortButton(b, sort === "oldest" ? "newest" : sort));
+      newestButton(sorts.querySelector('[data-sort="newest"]'), sort === "oldest");
       scroller.scrollTop = 0;
       scroller.classList.toggle("scrolls", scroller.scrollHeight > scroller.clientHeight + 1);
       scroller.classList.remove("at-end");
@@ -2344,7 +2432,7 @@ worth ${fmt(pts)}: ${p.title}`;
       b.type = "button";
       b.dataset.sort = k;
       b.addEventListener("click", () => {
-        sort = nextSort(k, sort);
+        sort = k === "newest" ? sort === "newest" ? "oldest" : "newest" : nextSort(k, sort);
         draw();
       });
       sorts.append(b);
@@ -2391,7 +2479,6 @@ worth ${fmt(pts)}: ${p.title}`;
     wrap.append(btn, view.box);
     return wrap;
   }
-  const BONUS_LETTER_NAMES = { Y: "insane", X: "extreme", S: "very high", A: "high", B: "moderate", C: "mild", D: "easy", E: "very easy", F: "beginner", "?": "not tiered yet" };
   function bonusRow(b, who = null) {
     const name = el("span", "surf-map", b.map);
     const r = { map: b.map, mapID: b.mapID };
@@ -2399,7 +2486,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const middle = [name, chip(`b${b.num}`), ...b.tier != null ? [chip(`t${b.tier}`, "dim")] : [], time];
     if (b.letter) {
       const t = chip(`${b.letter} tier`, "dim");
-      t.title = `ksf bonus tier ${b.letter} (${BONUS_LETTER_NAMES[b.letter] || ""}), from hard.surf's bonus list or the bonus's momentum tier`;
+      t.title = `ksf bonus tier ${b.letter} (${BONUS_LETTER_NAMES[b.letter] || ""}), from hard.surf's bonus list or ksf's own tier for it (momentum's when it isn't on ksf)`;
       middle.push(t);
     }
     if (b.points != null) {
@@ -2435,7 +2522,7 @@ worth ${fmt(pts)}: ${p.title}`;
       return;
     }
     box.classList.add("wide");
-    box.append(tracksBlock({ ...d, tracks: mine, stageCount: 0, bonusCount: 0 }, who, { map: b.map, mapID: b.mapID }));
+    box.append(tracksBlock({ ...d, tracks: mine, missing: [], stageCount: 0, bonusCount: 0 }, who, { map: b.map, mapID: b.mapID }));
   }
   const momentumNumbers = (st, top) => [levelStat(st), doneStat(st, top || {}), stat("personal bests", fmt(st.pbs)), stat("runs submitted", fmt(st.runsSubmitted)), stat("total jumps", fmt(st.totalJumps)), stat("total strafes", fmt(st.totalStrafes)), ...topStats(st, top), ...st.playtimeHours != null ? [timeStat(stat("play time", `${fmt(st.playtimeHours)}`, " hours"), st.playtimeHours * 60)] : [], ...(st.playingNow ? [Object.assign(stat("last played", "playing now"), { className: "ksf-num mm-playing", title: "in momentum mod right now (from steam)" })] : st.lastPlayed ? [stat("last played", lastPlayed(st.lastPlayed))] : []).map((b) => playedStat(b, st.firstPlayed, "when the momentum mod account was made, the first time the game was opened")), ...st.achievements ? [stat("achievements", fmt(st.achievements.got), ` /${fmt(st.achievements.of)}`)] : []];
   let myBonuses = null;
@@ -2484,7 +2571,7 @@ worth ${fmt(pts)}: ${p.title}`;
   function drawMomentumPoints() {
     const m = lastMomentum;
     renderPlaces(m.places, $("momentum-places"), m.points, () => loadAll().then((d) => d?.momentum?.maps || Promise.reject()));
-    pointsChart(m.points);
+    pointsChart(mmChart, sysPts(m.points), PTS_SYSTEMS[ptsSys].name);
     showBest();
     const recent = (m.recent || []).map((r) => momentumRow(r, null, { activity: true }));
     $("momentum-recent").replaceChildren(...recent.length ? recent : [el("li", "surf-none", "nothing yet")]);
@@ -2950,7 +3037,7 @@ worth ${fmt(pts)}: ${p.title}`;
   const tierOr = (m, none) => m.tier == null ? none : m.tier;
   const vsLabel = (m) => m.track ? `${m.map} ${m.track}` : m.map;
   const byLabel = (a, b) => a.map.localeCompare(b.map) || vsLabel(a).localeCompare(vsLabel(b), "en", { numeric: true });
-  const ONLY_SORTS = { newest: ["newest", (a, b) => (b.date || 0) - (a.date || 0)], low: ["lowest tier", (a, b) => tierOr(a, 99) - tierOr(b, 99) || byLabel(a, b)], high: ["highest tier", (a, b) => tierOr(b, -1) - tierOr(a, -1) || byLabel(a, b)] };
+  const ONLY_SORTS = { newest: ["newest", (a, b) => (b.date || 0) - (a.date || 0)], oldest: ["", (a, b) => (a.date || 1e15) - (b.date || 1e15)], low: ["lowest tier", (a, b) => tierOr(a, 99) - tierOr(b, 99) || byLabel(a, b)], high: ["highest tier", (a, b) => tierOr(b, -1) - tierOr(a, -1) || byLabel(a, b)] };
   const KIND_WORDS = { main: ["surf map", "surf maps"], bonus: ["bonus", "bonuses"], stage: ["stage", "stages"] };
   const kindWord = (kind, count2) => KIND_WORDS[kind][count2 === 1 ? 0 : 1];
   const timeSecs = (t) => String(t || "").split(":").reduce((s, p) => s * 60 + Number(p), 0);
@@ -3210,16 +3297,21 @@ worth ${fmt(pts)}: ${p.title}`;
       g.setAttribute("role", "group");
       g.setAttribute("aria-label", label);
       for (const [k, [text]] of Object.entries(sorts)) {
+        if (!text) continue;
         const b = el("button", "more", text);
         b.type = "button";
         b.dataset.sort = k;
         b.addEventListener("click", () => {
-          set(k);
+          set(k === "newest" && get() === k ? "oldest" : k);
           draw();
         });
         g.append(b);
       }
-      g.mark = () => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sort === get())));
+      g.mark = () => g.querySelectorAll("button").forEach((b) => {
+        const oldest = b.dataset.sort === "newest" && get() === "oldest";
+        b.setAttribute("aria-pressed", String(oldest || b.dataset.sort === get()));
+        if (b.dataset.sort === "newest") newestButton(b, oldest);
+      });
       return g;
     };
     const VS_SORTS = vsSorts(n);
@@ -3234,7 +3326,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const draw = () => {
       const all = lists[view];
       const q = find.value.trim().toLowerCase();
-      const shown2 = all.filter((m) => (tier === "all" || (m.tier == null ? "none" : String(m.tier)) === tier) && (!q || vsLabel(m).toLowerCase().includes(q)));
+      const shown2 = all.filter((m) => (tier === "all" || (m.tier == null ? "none" : String(m.tier)) === tier) && (!q || vsLabel(m).toLowerCase().includes(q) || mapNames.mapHas(m.map, q)));
       const both = view === "both";
       const [sorts, sort] = both ? [VS_SORTS, sortBoth] : [ONLY_SORTS, sortOnly];
       list.replaceChildren(...shown2.length ? [...shown2].sort(sorts[sort][1]).map((m) => both ? versusRow(m, n, u) : onlyRow(m, view === "me", n, u)) : [el("li", "surf-none", `no ${many} match`)]);
@@ -3489,7 +3581,28 @@ worth ${fmt(pts)}: ${p.title}`;
     track("find your stats", d.self ? "mine" : d.user?.alias || q);
     renderPb(d, map);
   }
-  const mapKey = (s) => String(s || "").toLowerCase().replace(/^surf_/, "").trim();
+  let mapNames = { otherName: () => null, toMomentum: (n) => n, typedName: (t) => String(t || "").trim().toLowerCase(), mapHas: (map, q) => map.toLowerCase().includes(q) };
+  import("/port/map-names.js").then((m) => mapNames = m, () => {
+  });
+  const mapKey = (s) => mapNames.typedName(s).replace(/^surf_/, "");
+  function fitMaps(maps, k) {
+    const exact = [], starts = [], has = [];
+    for (const r of maps) {
+      const n = mapKey(r.map), other = mapNames.otherName(n);
+      if (n === k || other === k) exact.push(r);
+      else if (n.startsWith(k)) starts.push(r);
+      else if (n.includes(k) || other?.includes(k)) has.push(r);
+    }
+    starts.sort((a, b) => mapKey(a.map).localeCompare(mapKey(b.map)));
+    return [...exact.sort((a, b) => (mapKey(b.map) === k) - (mapKey(a.map) === k)), ...starts, ...has];
+  }
+  function nameWithMatch(name, k) {
+    const span = el("span", "mm-find-name");
+    const at = name.toLowerCase().indexOf(k, name.toLowerCase().startsWith("surf_") && !k.startsWith("surf_") ? 5 : 0);
+    if (k && at >= 0) span.append(name.slice(0, at), el("b", "", name.slice(at, at + k.length)), name.slice(at + k.length));
+    else span.textContent = k && mapNames.otherName(name) ? `${name} (${mapNames.otherName(name)} on ksf)` : name;
+    return span;
+  }
   function renderPb(d, wanted) {
     const u = d.user;
     const who = { id: u.id, alias: u.alias, you: true };
@@ -3643,18 +3756,7 @@ worth ${fmt(pts)}: ${p.title}`;
       loading = null;
       return null;
     });
-    const fits = (k) => {
-      if (!k) return maps.slice();
-      const starts = [];
-      const has = [];
-      for (const r of maps) {
-        const n = mapKey(r.map);
-        if (n.startsWith(k)) starts.push(r);
-        else if (n.includes(k)) has.push(r);
-      }
-      starts.sort((a, b) => mapKey(a.map) === k ? -1 : mapKey(b.map) === k ? 1 : mapKey(a.map).localeCompare(mapKey(b.map)));
-      return [...starts, ...has];
-    };
+    const fits = (k) => k ? fitMaps(maps, k) : maps.slice();
     let items = [];
     let active = -1;
     function hideSug() {
@@ -3668,13 +3770,6 @@ worth ${fmt(pts)}: ${p.title}`;
       sug.querySelectorAll(".mm-find-opt").forEach((o, j) => o.setAttribute("aria-selected", String(j === i)));
       if (i >= 0) input.setAttribute("aria-activedescendant", `${id}-o${i}`);
       else input.removeAttribute("aria-activedescendant");
-    }
-    function nameWithMatch(name, k) {
-      const span = el("span", "mm-find-name");
-      const at = name.toLowerCase().indexOf(k, name.toLowerCase().startsWith("surf_") && !k.startsWith("surf_") ? 5 : 0);
-      if (!k || at < 0) span.textContent = name;
-      else span.append(name.slice(0, at), el("b", "", name.slice(at, at + k.length)), name.slice(at + k.length));
-      return span;
     }
     function suggest() {
       const k = mapKey(input.value);
@@ -3772,7 +3867,7 @@ worth ${fmt(pts)}: ${p.title}`;
       ensure().then(() => {
         const k = mapKey(wanted);
         const hits = maps ? fits(k) : [];
-        if (hits.length && (hits.length === 1 || mapKey(hits[0].map) === k)) {
+        if (hits.length && (hits.length === 1 || [mapKey(hits[0].map), mapNames.otherName(mapKey(hits[0].map))].includes(k))) {
           pick(hits[0]);
           requestAnimationFrame(() => wrap.scrollIntoView({ block: "start" }));
         }
@@ -3836,17 +3931,7 @@ worth ${fmt(pts)}: ${p.title}`;
     if (i >= 0) rfMap.setAttribute("aria-activedescendant", `rf-o${i}`);
     else rfMap.removeAttribute("aria-activedescendant");
   }
-  const rfFits = (k) => {
-    const starts = [];
-    const has = [];
-    for (const r of rfMaps || []) {
-      const n = mapKey(r.map);
-      if (n.startsWith(k)) starts.push(r);
-      else if (n.includes(k)) has.push(r);
-    }
-    starts.sort((a, b) => mapKey(a.map) === k ? -1 : mapKey(b.map) === k ? 1 : mapKey(a.map).localeCompare(mapKey(b.map)));
-    return [...starts, ...has];
-  };
+  const rfFits = (k) => fitMaps(rfMaps || [], k);
   function rfSuggest() {
     const k = mapKey(rfMap.value);
     if (!rfMaps || !k || document.activeElement !== rfMap) return rfHideSug();
@@ -3859,11 +3944,7 @@ worth ${fmt(pts)}: ${p.title}`;
         o.id = `rf-o${i}`;
         o.setAttribute("role", "option");
         o.setAttribute("aria-selected", "false");
-        const name = el("span", "mm-find-name");
-        const at = r.map.toLowerCase().indexOf(k, r.map.toLowerCase().startsWith("surf_") && !k.startsWith("surf_") ? 5 : 0);
-        if (at < 0) name.textContent = r.map;
-        else name.append(r.map.slice(0, at), el("b", "", r.map.slice(at, at + k.length)), r.map.slice(at + k.length));
-        o.append(name);
+        o.append(nameWithMatch(r.map, k));
         o.addEventListener("mousedown", (ev) => {
           ev.preventDefault();
           rfPick(r.map);
@@ -3918,9 +3999,9 @@ worth ${fmt(pts)}: ${p.title}`;
     if (!map) return rfMap.focus();
     rfHideSug();
     const k = mapKey(map);
-    const fit = rfMaps && !rfMaps.some((r) => mapKey(r.map) === k) ? rfFits(k)[0] : null;
-    if (fit) rfMap.value = fit.map;
-    rfRun({ map: fit ? fit.map : map, player: rfWho.value.trim(), track: map === rf.map ? rf.track : "main", page: 1 });
+    const fit = rfFits(k)[0]?.map || mapNames.typedName(map);
+    rfMap.value = fit;
+    rfRun({ map: fit, player: rfWho.value.trim(), track: fit === rf.map ? rf.track : "main", page: 1 });
   });
   const trackName = (t) => t.kind === "main" ? "main" : `${t.kind} ${t.num}`;
   async function rfRun({ map, player = "", track: trk = "main", page = 1 }) {
@@ -5145,7 +5226,7 @@ worth ${fmt(pts)}: ${p.title}`;
     if (!runs) parts.push(el("p", "surf-error", `couldn't load ${them ? "their" : "my"} runs on it right now :( try again in a bit`));
     else if (!me2) {
       parts.push(el("p", "surf-all-note mp-none", runs.incomplete ? `couldn't tell if ${them ? "they've" : "i've"} finished it: not all ${them ? "their" : "my"} runs on it loaded` : them ? `${them.alias || "they"} hasn't finished it yet` : "not finished yet"));
-      if (runs.tracks?.length) {
+      if (runs.tracks?.length || runs.missing?.length) {
         const stats = el("div", "mm-times mm-find-box mp-box");
         fillStats(stats, runs, r, status, who);
         parts.push(stats);
@@ -5162,7 +5243,7 @@ worth ${fmt(pts)}: ${p.title}`;
       if (ptsOf(me2) != null) {
         const p = partsOf(me2);
         const pts = stat("points", fmt(ptsOf(me2)));
-        pts.title = PTS_SYSTEMS[ptsSys].long + (!p ? "" : ptsSys === "mm" ? `: ${fmt(p.formula)} for the rank + ${fmt(p.place)} for the ${me2.rank <= 10 ? "top 10" : "xp group"}` : `: ${fmt(p.finish)} for finishing + ${fmt(p.place)} for the ${me2.rank <= 10 ? "rank" : "group"}${p.stageCount ? ` + ${fmt(p.stages)} for ${p.stageCount} stage${p.stageCount === 1 ? "" : "s"}` : ""}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}${p.wrcpCount ? ` + ${fmt(p.wrcp)} for ${p.wrcpCount} stage wr${p.wrcpCount === 1 ? "" : "s"}` : ""}${p.wrbCount ? ` + ${fmt(p.wrb)} for ${p.wrbCount} bonus wr${p.wrbCount === 1 ? "" : "s"}` : ""}`) + `
+        pts.title = PTS_SYSTEMS[ptsSys].long + (!p ? "" : ptsSys === "mm" ? `: ${fmt(p.formula)} for the rank + ${fmt(p.place)} for the ${me2.rank <= 10 ? "top 10" : "xp group"}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}` : `: ${fmt(p.finish)} for finishing + ${fmt(p.place)} for the ${me2.rank <= 10 ? "rank" : "group"}${p.stageCount ? ` + ${fmt(p.stages)} for ${p.stageCount} stage${p.stageCount === 1 ? "" : "s"}` : ""}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}${p.wrcpCount ? ` + ${fmt(p.wrcp)} for ${p.wrcpCount} stage wr${p.wrcpCount === 1 ? "" : "s"}` : ""}${p.wrbCount ? ` + ${fmt(p.wrb)} for ${p.wrbCount} bonus wr${p.wrbCount === 1 ? "" : "s"}` : ""}`) + `
 (tap "points" on /surf's momentum stats to switch between ksf v2, ksf v1 and momentum v1)`;
         tiles.append(pts);
       }
@@ -5426,6 +5507,7 @@ worth ${fmt(pts)}: ${p.title}`;
     return li;
   }
   const mbKey = (q) => String(q || "").trim().toLowerCase().replace(/\s+/g, "_").slice(0, 64);
+  const MB_FLIPS = { tierLow: ["tierHigh", "lowest tier", "highest tier"], played: ["playedLeast", "most played", "least played"], newest: ["newestOld", "newest", "oldest"] };
   const mbView = { tier: "all", kind: "all", mine: "all", sort: "name", q: location.pathname === MB_PATH ? mbKey(new URLSearchParams(location.search).get("q")) : "", shown: MB_CHUNK };
   const mbPathNow = () => MB_PATH + (mbView.q ? `?q=${encodeURIComponent(mbView.q)}` : "");
   function renderMaps(d, body) {
@@ -5478,14 +5560,9 @@ worth ${fmt(pts)}: ${p.title}`;
         b.dataset.key = k;
         b.setAttribute("aria-pressed", String(mbView[key] === k));
         b.addEventListener("click", () => {
-          if (key === "sort" && k.startsWith("tier") && mbView.sort.startsWith("tier")) {
-            mbView.sort = mbView.sort === "tierLow" ? "tierHigh" : "tierLow";
-          } else mbView[key] = k;
-          for (const x of box.querySelectorAll("button")) {
-            const on = key === "sort" && x.dataset.key.startsWith("tier") ? mbView.sort.startsWith("tier") : x.dataset.key === mbView[key];
-            x.setAttribute("aria-pressed", String(on));
-          }
-          tierButton();
+          mbView[key] = key === "sort" && MB_FLIPS[k] && mbView.sort === k ? MB_FLIPS[k][0] : k;
+          for (const x of box.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x.dataset.key === mbView[key]));
+          if (key === "sort") flipButtons();
           draw();
         });
         box.append(b);
@@ -5497,15 +5574,16 @@ worth ${fmt(pts)}: ${p.title}`;
     const betas = all.filter((m) => m.beta).length;
     filters.append(group("tier", "tier", [["all", "all"], ...tiers.map((t) => [String(t), `t${t}`])]), group("kind", "kind", [["all", "all"], ["linear", "linear", "one run from start to end"], ["staged", "staged", "split into stages, each also run on its own"], ...betas ? [["beta", "beta", "maps still being tested on momentum that i've finished"]] : []]));
     if (mineOk) filters.append(group("mine", "mine", [["all", "all"], ["done", "finished by me"], ["todo", "not finished"]]));
-    const sorts = group("sort", "sort", [["name", "name"], ["tierLow", "lowest tier"], ["played", "most played", "the most players finished first"], ["newest", "newest", "the newest on momentum first"]]);
-    const tierB = sorts.querySelector('[data-key="tierLow"]');
-    const tierButton = () => {
-      const high = mbView.sort === "tierHigh";
-      tierB.textContent = high ? "highest tier" : "lowest tier";
-      tierB.title = `${high ? "highest" : "lowest"} tier first; click again for ${high ? "lowest" : "highest"} tier first`;
-      tierB.setAttribute("aria-pressed", String(mbView.sort.startsWith("tier")));
+    const sorts = group("sort", "sort", [["name", "name"], ["tierLow", "lowest tier"], ["played", "most played"], ["newest", "newest"]]);
+    const flipButtons = () => {
+      for (const [k, [other, text, otherText]] of Object.entries(MB_FLIPS)) {
+        const b = sorts.querySelector(`[data-key="${k}"]`), flipped = mbView.sort === other;
+        b.textContent = flipped ? otherText : text;
+        b.title = `${flipped ? otherText : text} first; click again for ${flipped ? text : otherText} first`;
+        b.setAttribute("aria-pressed", String(flipped || mbView.sort === k));
+      }
     };
-    tierButton();
+    flipButtons();
     filters.append(sorts);
     parts.push(filters);
     const note = el("p", "surf-all-note mb-count");
@@ -5519,14 +5597,14 @@ worth ${fmt(pts)}: ${p.title}`;
     });
     parts.push(note, list, more);
     const byName = (a, b) => a.key.localeCompare(b.key);
-    const ORDERS = { name: byName, tierLow: (a, b) => (a.tier ?? 99) - (b.tier ?? 99) || byName(a, b), tierHigh: (a, b) => (b.tier ?? -1) - (a.tier ?? -1) || byName(a, b), played: (a, b) => (b.finishers ?? -1) - (a.finishers ?? -1) || byName(a, b), newest: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b) };
+    const ORDERS = { name: byName, tierLow: (a, b) => (a.tier ?? 99) - (b.tier ?? 99) || byName(a, b), tierHigh: (a, b) => (b.tier ?? -1) - (a.tier ?? -1) || byName(a, b), played: (a, b) => (b.finishers ?? -1) - (a.finishers ?? -1) || byName(a, b), playedLeast: (a, b) => (a.finishers ?? 1e12) - (b.finishers ?? 1e12) || byName(a, b), newest: (a, b) => (b.added || 0) - (a.added || 0) || byName(a, b), newestOld: (a, b) => (a.added || 1e15) - (b.added || 1e15) || byName(a, b) };
     const doneAll = all.filter((m) => m.done).length;
     let shown2 = [];
     function draw(append = false) {
       if (!append) {
         mbView.shown = MB_CHUNK;
         const { tier, kind, mine, q } = mbView;
-        shown2 = all.filter((m) => (tier === "all" || String(m.tier) === tier) && (kind === "all" || (kind === "beta" ? m.beta : m.type === kind)) && (mine === "all" || !mineOk || (mine === "done" ? m.done : !m.done)) && (!q || m.key.includes(q))).sort(ORDERS[mbView.sort] || byName);
+        shown2 = all.filter((m) => (tier === "all" || String(m.tier) === tier) && (kind === "all" || (kind === "beta" ? m.beta : m.type === kind)) && (mine === "all" || !mineOk || (mine === "done" ? m.done : !m.done)) && (!q || mapNames.mapHas(m.key, q))).sort(ORDERS[mbView.sort] || byName);
         const filtered = shown2.length !== all.length;
         const doneHere = shown2.filter((m) => m.done).length;
         note.textContent = !mineOk ? `${filtered ? `${fmt(shown2.length)} of ` : ""}${fmt(all.length)} maps (couldn't load which ones i've finished right now)` : filtered ? `${fmt(shown2.length)} of ${fmt(all.length)} maps · ${fmt(doneHere)} of them finished by me` : `${fmt(all.length - betas)} maps${betas ? ` + ${fmt(betas)} beta` : ""} · ${fmt(doneAll)} finished by me`;
@@ -6205,9 +6283,10 @@ worth ${fmt(pts)}: ${p.title}`;
       };
       const g = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, kind: kind.value, made: Date.now() };
       if (g.kind === "place" || g.kind === "time") {
-        let n = mapIn.value.trim().toLowerCase();
+        let n = mapNames.typedName(mapIn.value);
         if (!/^[\w.-]{1,64}$/.test(n)) return fail("put in a map's name, like surf_utopia", mapIn);
         if (!goalMapNames.has(n) && !n.startsWith("surf_")) n = `surf_${n}`;
+        if (!goalMapNames.has(n)) n = mapNames.toMomentum(n);
         g.map = n;
         if (goals.filter((x) => x.map).length >= GOAL_MAPS_MAX && !goals.some((x) => x.map === n)) return fail(`up to ${GOAL_MAPS_MAX} goals on maps: clear one first`, mapIn);
       }
