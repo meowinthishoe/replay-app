@@ -38,9 +38,23 @@ test("updates: no connection is said, and the next look tries again", async () =
   assert.equal(u.looked, 2);
 });
 
+test("updates: every time the window opens it looks, also after there was nothing new", async () => {
+  const { u, up } = rig(async (u) => u.emit("update-not-available"));
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+  up.opened(1);
+  up.opened(1); // (opened twice in a moment: one look)
+  await wait();
+  assert.equal(u.looked, 1);
+  assert.equal(up.state.step, "newest");
+  up.opened(1);
+  await wait();
+  assert.equal(u.looked, 2);
+});
+
 test("updates: an app that wasn't installed doesn't look for any", () => {
   const up = new Updates({ updater: null });
   up.start();
+  up.opened();
   up.look();
   up.restart();
   assert.equal(up.state.on, false);

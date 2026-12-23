@@ -50,7 +50,7 @@ $("side").addEventListener("click", (ev) => {
   ev.preventDefault();
   surf.go(a.getAttribute("href"));
 });
-$("who").addEventListener("click", () => surf.changeMe());
+$("who").addEventListener("click", () => (shown === "ask" ? $("me-q").focus() : surf.changeMe()));
 $("fold").addEventListener("click", () => surf.sidebar());
 for (const n of ["back", "forward", "reload"]) $(n).addEventListener("click", () => surf[n]());
 $("open-file").addEventListener("click", () => surf.openFile());
