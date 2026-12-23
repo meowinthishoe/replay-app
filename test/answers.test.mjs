@@ -100,6 +100,38 @@ test("the owner's page: the site's answer until the ranks are in, then this comp
   assert.equal(store.run([["GET", "app:filled:7"]])[0].result, "1");
 });
 
+test("play time comes from the site when Steam doesn't say it, and is kept for when the site isn't there", async () => {
+  const stats = (playtimeHours, lastPlayed) => ({ momentum: { pending: 0, stats: { playtimeHours, lastPlayed, achievements: null } }, ksf: {} });
+  for (const owner of [true, false]) {
+    let up = true, hours = null;
+    const theirs = () => (up ? good(stats(343, 50)) : down());
+    const { a, seen, later } = rig({ owner, local: () => good(stats(hours, 40)), site: theirs, ...(!owner && { standIn: async () => theirs() }) });
+    await a.fill();
+    const now = async () => (a.renewAll(), body(await a.get(q(""))).momentum.stats);
+    assert.deepEqual(await now(), { playtimeHours: 343, lastPlayed: 50, achievements: null });
+    up = false;
+    later(3600);
+    assert.equal((await now()).playtimeHours, 343);
+    hours = 350; // (Steam says it again)
+    later(3600);
+    assert.deepEqual([(await now()).playtimeHours, (await now()).lastPlayed], [350, 40]);
+    assert.ok(owner || !seen.site.length);
+  }
+});
+
+test("a question asked with now=1 doesn't get an old answer, but one without a connection", async () => {
+  let n = 0, up = true;
+  const { a, seen, later } = rig({ local: () => (up ? good({ n: ++n }) : good({ error: "down" })), site: down });
+  await a.get(q("recent=5&now=1"));
+  assert.equal(body(await a.get(q("recent=5"))).n, 1);
+  later(100);
+  assert.equal(body(await a.get(q("recent=5&now=1"))).n, 2);
+  assert.equal(seen.local.at(-1), "/api/surf?recent=5");
+  up = false;
+  later(100);
+  assert.equal(body(await a.get(q("recent=5&now=1"))).n, 2);
+});
+
 test("a newer total here keeps its own points, over the site's days", () => {
   const d = withSitePoints(
     { momentum: { points: { total: 120, gained: "here", history: [["d1", 1], ["d3", 120]] } } },

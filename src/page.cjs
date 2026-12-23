@@ -30,6 +30,8 @@ if (window === window.top) {
     const { app } = document.documentElement.dataset;
     new MutationObserver(app === "nobody" ? () => (look(), nobody()) : look).observe(document.body, { childList: true, subtree: true });
   });
+  // (the players followed have new pbs, or were just looked at: following-page.js)
+  ipcRenderer.on("following", () => dispatchEvent(new Event("app-following")));
   // "that's me" next to a player looked up
   addEventListener("click", (ev) => {
     if (!ev.target.closest?.(".mm-me-btn")) return;

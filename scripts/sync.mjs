@@ -44,8 +44,22 @@ const STAND_INS = {
   "lib/fortnite.js": ["getFortnite"],
   "lib/movies.js": ["getMovies"],
 };
-// (Surfport's relay is there to save the site's bandwidth: the app gets Momentum's files by itself, src/port.js)
-const EDITS = { "public/port/app.js": [/^const RELAY = "[^"]*";$/m, 'const RELAY = "";'] };
+// what the app does its own way in the pages: [what the site has, what the app gets instead], each found or the sync stops
+const EDITS = {
+  // (Surfport's relay is there to save the site's bandwidth: the app gets Momentum's files by itself, src/port.js)
+  "public/port/app.js": [[/^const RELAY = "[^"]*";$/m, 'const RELAY = "";']],
+  "public/surf.js": [
+    // goals and "random map for me", which the site shows only its owner: in the app they're for whoever uses it
+    [/!!localStorage\.getItem\("ownerPass"\)/g, 'document.documentElement.dataset.app !== "nobody"'],
+    // (each player's goals are their own, so somebody else's aren't there after "someone else" in the settings)
+    [/(const key = who \? String\(who\.id\) : )"me";/, '$1/^\\d+$/.test(document.documentElement.dataset.app) ? document.documentElement.dataset.app : "me";'],
+    [/kept in this browser only`/, "kept on this computer only`"],
+    // following: src/following.js keeps the list, for ksf too, and shows it in its own place
+    [/const FOLLOW_MAX = 10;/, "const FOLLOW_MAX = 30;"],
+    [/`you follow \$\{name\} in this browser: [^`]*`/, "`you follow ${name}: their new pbs show up under “following”. press again to unfollow`"],
+    [/`follow \$\{name\} \(in this browser only\): [^`]*`/, "`follow ${name}: their new pbs, on momentum mod and ksf, show up under “following”`"],
+  ],
+};
 
 // api/surf.js with only the questions in ASKED. It answers each in an if of its own, one after the other: one that looks
 // at anything else goes, and so does whatever is worked out ahead of them from other questions
@@ -123,10 +137,13 @@ for (const file of [...data, ...PAGES]) {
   await cp(join(FROM, file), join(TO, file), { recursive: true });
 }
 // (before the comments go: these are found by how the site writes them)
-for (const [file, [what, by]] of Object.entries(EDITS)) {
-  const text = await readFile(join(TO, file), "utf8");
-  if (!what.test(text)) throw new Error(`${file} changed: look at EDITS`);
-  await writeFile(join(TO, file), text.replace(what, by));
+for (const [file, edits] of Object.entries(EDITS)) {
+  let text = await readFile(join(TO, file), "utf8");
+  for (const [what, by] of edits) {
+    if (text.search(what) < 0) throw new Error(`${file} changed: look at EDITS (${what})`);
+    text = text.replace(what, by);
+  }
+  await writeFile(join(TO, file), text);
 }
 const files = (await readdir(TO, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
 for (const path of files.filter((f) => /[\\/]public[\\/].*\.(?:js|css)$/.test(f))) await writeFile(path, await bare(await readFile(path, "utf8"), path.endsWith(".css") ? "css" : "js"));

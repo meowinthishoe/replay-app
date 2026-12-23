@@ -41,9 +41,12 @@ export function partOf(path) {
   if (tool) return KSF[tool];
   return !q?.has("ksf") ? "momentum" : Object.values(KSF).includes(q.get("ksf")) ? q.get("ksf") : "mine";
 }
+// the players followed, on a page of the app's own (src/following.html)
+export const isFollowing = (path) => !!surfQuery(path)?.has("following");
 // the pages that are about me: my stats, the search in my maps, and ksf's "you vs me"
 export const needsMe = (path) => {
   const q = surfQuery(path), part = partOf(path);
+  if (isFollowing(path)) return false;
   if (!q || part !== "momentum") return part === "mine" || part === "compare";
   return ![...q.keys()].some((k) => TOOLS.includes(k) || k === "map" || k === "map-page");
 };

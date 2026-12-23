@@ -1,6 +1,8 @@
 // /api/surf's answers: worked out on this computer by the site's own code, kept, and shown again while they're
-// recent. The site is asked when that fails, and for the two things only it has:
+// recent. The site is asked when that fails, and for the things only it has:
 //   - my points history: it saves the totals every hour, the app only while it's open;
+//   - my play time, when Steam doesn't say it (a profile only shows the three games played last): the site has it from
+//     when it did;
 //   - my ranks the first time, while the app works out its own (a few maps every few seconds).
 // For anyone but the site owner, "mine" on the site is another person: never asked. Their ranks come from the site's
 // "find your stats" at first (standIn), like the owner's from the site's own page.
@@ -26,7 +28,7 @@ export function isMine(q) {
 }
 // the same question whatever the order it's asked in, without the parts that only get past a shared copy
 export function answerKey(q) {
-  const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
+  const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v", "now"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
   return `/api/surf?${new URLSearchParams(p)}`;
 }
 const SLOW_MS = 4000;
@@ -80,6 +82,20 @@ export function withSitePoints(mine, site) {
   return mine;
 }
 
+// my play time as the site last saw it on Steam ({ hours, achievements, lastPlayed }), under stats without one
+export const steamOf = (data) => {
+  const s = data?.momentum?.stats;
+  return s?.playtimeHours == null ? null : { hours: s.playtimeHours, achievements: s.achievements ?? null, lastPlayed: s.lastPlayed ?? null };
+};
+export function withSteam(data, steam) {
+  const s = data?.momentum?.stats;
+  if (!s || !steam || s.playtimeHours != null) return data;
+  s.playtimeHours = steam.hours;
+  s.achievements ??= steam.achievements;
+  s.lastPlayed = Math.max(s.lastPlayed || 0, steam.lastPlayed || 0) || null;
+  return data;
+}
+
 // store: src/store.js · local(path): the site's code here → { status, headers, body } · quiet(path): the same with
 // nobody waiting for it · site(path): the same from the site · standIn(path): my stats from the site, while the ranks
 // aren't in · owner: whether "me" is the site owner · me: my Momentum ID (or null)
@@ -88,6 +104,20 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   let renewed = 0; // "reload" pressed: answers from before then are asked for again
   const filledKey = `app:filled:${me}`;
   let filled = me != null && store.run([["GET", filledKey]])[0].result === "1";
+  // my play time: what the site said last is kept, and asked for again once a day (there: the site's stats, when they're
+  // here already). The stats don't wait long for it
+  const steamKey = `app:steam:${me}`;
+  async function steamToo(a, there = null) {
+    if (!a.ok || !a.data.momentum?.stats || a.data.momentum.stats.playtimeHours != null) return a;
+    let kept = JSON.parse(store.run([["GET", steamKey]])[0].result || "null");
+    if (there || !kept || now() - kept.at > 86400000) {
+      const site = there || (await Promise.race([siteBase(), wait(SLOW_MS)]));
+      // (when it has none either, that's kept as well: not asked again until tomorrow)
+      if (site?.ok) store.run([["SET", steamKey, JSON.stringify((kept = { ...(steamOf(site.data) || kept), at: now() }))]]);
+    }
+    if (kept?.hours != null) withSteam(a.data, kept);
+    return a;
+  }
 
   const read = (a) => {
     let data = null;
@@ -126,7 +156,9 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     return { ...a, data, headers: { ...a.headers, "cache-control": data.incomplete ? "no-store" : `public, s-maxage=${q.has("maps") ? 1800 : 300}, stale-while-revalidate=86400` } };
   };
 
-  async function work(q) {
+  async function work(asked) {
+    const q = new URLSearchParams(asked);
+    q.delete("now");
     const path = `/api/surf?${q}`, base = isBase(q), mine = isMine(q);
     if (mine && me == null) {
       // (/surf still has ksf's tools under it)
@@ -141,8 +173,9 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
         const a = await siteBase();
         return a.ok ? theirs(a) : ask(local, path);
       }
-      if (!owner) return ask(local, path);
+      if (!owner) return steamToo(await ask(local, path));
       const [here, there] = await Promise.all([ask(local, path), siteBase()]);
+      await steamToo(here, there);
       if (!there.ok) return here;
       if (!here.ok) return theirs(there);
       // (one of the two halves didn't load here, like ksf asking for a browser check: the site's)
@@ -213,7 +246,8 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
       const row = store.answer(key), age = row ? Math.max(0, (now() - row.at) / 1000) : Infinity;
       if (row && row.at >= renewed) {
         if (age < row.fresh) return savedReply(row, age);
-        if (age < row.fresh + row.stale) {
+        // (now: src/following.js looks for something new, so an old answer is no use while there's a connection)
+        if (age < row.fresh + row.stale && !q.has("now")) {
           renew(key, q).catch(() => {});
           return savedReply(row, age);
         }

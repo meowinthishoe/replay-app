@@ -11,6 +11,7 @@ export const DEFAULTS = {
   sidebar: true,
   zoom: 0,
   window: null, // { x, y, width, height, maximized }
+  following: null, // players followed: [{ id, steam, name, avatar, seen }] (src/following.js), or null: not asked the page yet
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };
 export class Settings {

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeTheme, screen, session, shell } from "electron";
 import { Backend } from "./backend.js";
 import { Files } from "./files.js";
+import { Following } from "./following.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
@@ -32,7 +33,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null;
 let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
 let full = false; // the page is showing something in fullscreen
 let panel = null; // what's open over the page: "settings", "news" (what changed) or "ask" (who are you?)
@@ -73,6 +74,14 @@ async function start() {
   ses.on("will-download", download);
   backend = new Backend({ dir: join(dir, "surf"), me: whoAmI() });
   updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
+  following = new Following({
+    settings, find: findMe, steamOf, momentumOf: async (steam) => (await backend.job("steam", { text: steam }))?.me?.id ?? null,
+    ask: async (path, quiet = false) => JSON.parse(Buffer.from((await backend.request({ method: "GET", url: SITE + path, headers: {}, quiet })).body).toString()),
+    changed: () => {
+      tellShell();
+      page?.webContents.send("following");
+    },
+  });
   Menu.setApplicationMenu(menu());
   createWindow();
   app.on("activate", () => (win ? show() : createWindow()));
@@ -82,6 +91,7 @@ async function start() {
   loadMaps().catch(() => {});
   replaysFolder();
   updates.start();
+  following.start();
   setTimeout(() => files.prune(settings.get("keepGB") * 1e9).catch(() => {}), 60000).unref();
 }
 
@@ -122,6 +132,7 @@ async function setMe(who) {
   const to = asking || "/surf";
   settings.set({ me, asked: true });
   backend.setMe(whoAmI());
+  following.forgetMine();
   if (me) return go(to);
   load(home());
   tellShell();
@@ -147,6 +158,7 @@ async function answer(request) {
     }
     // (the site's page counter: what's opened in the app isn't a visit)
     if (path === "/api/hit") return new Response(null, { status: 204 });
+    if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const from = portSource(path);
     if (from) {
       const res = await ses.fetch(from, { bypassCustomProtocolHandlers: true, signal: request.signal });
@@ -154,13 +166,23 @@ async function answer(request) {
       const headers = [...res.headers].filter(([k]) => ["content-type", "retry-after", ...(res.headers.has("content-encoding") ? [] : ["content-length"])].includes(k));
       return new Response(res.body, { status: res.status, headers });
     }
-    const me = settings.get("me"), file = await pageFile(path, { search: url.search, me: me && { id: me.id, owner: me.id === OWNER } });
+    const me = settings.get("me"), file = await pageFile(path, { search: url.search, me: me && { id: me.id, owner: me.id === OWNER }, following: following.list() });
     if (file) return new Response(file.body, { headers: { "Content-Type": file.type, "Cache-Control": "no-cache" } });
     return await ses.fetch(request, { bypassCustomProtocolHandlers: true });
   } catch (err) {
     console.error(path, err.message);
     return Response.json({ error: String(err.message || err) }, { status: 502 });
   }
+}
+// the players followed (following-page.js): what to do with them, if anything → what there is to show now
+async function followed({ follow, unfollow, import: before, look, seen }) {
+  let said = null;
+  if (follow) said = await following.follow(follow);
+  else if (unfollow) following.unfollow(unfollow);
+  else if (before) await following.import(before);
+  else if (look || seen) following.look({ all: !!seen });
+  else following.refresh();
+  return { ...following.view(), said };
 }
 function toResponse({ status, headers, body, file }) {
   if (!file) return new Response([204, 304].includes(status) ? null : body, { status, headers });
@@ -406,7 +428,7 @@ function state() {
   return {
     path: isOwnRun(path) ? withPlayer(path, me?.id) : path,
     back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
-    sidebar: settings.get("sidebar"), recent: settings.get("recent"), me, panel, update: updates?.state,
+    sidebar: settings.get("sidebar"), recent: settings.get("recent"), me, panel, update: updates?.state, unseen: following?.unseen || 0,
   };
 }
 const tellShell = () => win?.webContents.send("state", state());

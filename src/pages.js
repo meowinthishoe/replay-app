@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { partOf } from "./links.js";
+import { isFollowing, partOf } from "./links.js";
 
 const PUBLIC = fileURLToPath(new URL("../site/public/", import.meta.url));
 const TYPES = {
@@ -16,24 +16,27 @@ const LEFT_OUT = ["nav", "music", "footer", "heart", "site", "notice"];
 // which page an address shows (the same rewrites as the site's vercel.json), or null: not one of the app's
 export const pageOf = (path) => (/^\/(?:surf|replay)(?:\/|$)/.test(path) ? "surf.html" : /^\/replayanalyzer(?:\/|$)/.test(path) ? "replayanalyzer.html" : /^\/port\/?$/.test(path) ? "port/index.html" : null);
 
+const attr = (text) => text.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 // me: whose app it is ({ id, owner }), or null: nobody said · part: which of /surf's pages (src/links.js partOf)
-export function appPage(html, { me = null, part = "momentum" } = {}) {
+// following: the players followed (src/following.js list), or null: the app doesn't have them yet
+export function appPage(html, { me = null, part = "momentum", following = null } = {}) {
   // (with nobody set, a box left empty can't mean "mine", and there's no "mine" to be like)
   if (!me) html = html.replace(/put in your name, [^<]* to see your stats next to mine/g, "put in two players (a name, a steam or momentum mod profile link, or any steam id) to see their stats next to each other").replace(/ stats like mine:/g, " stats:").replace(/press (?:show|recommend) to see mine, or put in/g, "put in").replace(/ \(empty(?: for|:) mine\)/g, "").replace(/type a map name \([^)]*\) for my pb, paste/g, "paste");
   return html
-    .replace(/<html\b/, `<html data-app="${me ? (me.owner ? "owner" : Number(me.id)) : "nobody"}" data-part="${part}"`)
+    .replace(/<html\b/, () => `<html data-app="${me ? (me.owner ? "owner" : Number(me.id)) : "nobody"}" data-part="${part}"${following ? ` data-following="${attr(JSON.stringify(following))}"` : ""}`)
     .replace(/<nav class="site-links"[\s\S]*?<\/nav>\s*/g, "")
     .replace(new RegExp(`\\s*<script (?:defer )?src="/(?:${LEFT_OUT.join("|")})\\.js"[^>]*></script>`, "g"), "")
     .replace(/<\/head>/, '  <link rel="stylesheet" href="/__app/page.css" />\n    <script type="module" src="/__app/page.js"></script>\n</head>');
 }
 
 // → { type, body } or null
-export async function pageFile(path, { me = null, search = "" } = {}) {
-  const own = /^\/__app\/(page\.css|page\.js|links\.js)$/.exec(path)?.[1];
+export async function pageFile(path, { me = null, search = "", following = null } = {}) {
+  const own = /^\/__app\/(page\.css|page\.js|following-page\.js|links\.js)$/.exec(path)?.[1];
   if (own) return { type: TYPES[extname(own)], body: await readFile(new URL(own, import.meta.url)) };
   if (path === "/icon" || path === "/favicon.ico") return { type: TYPES[".png"], body: await readFile(new URL("shell/icon.png", import.meta.url)) };
-  const page = pageOf(path);
-  if (page) return { type: TYPES[".html"], body: appPage(await readFile(join(PUBLIC, page), "utf8"), { me, part: partOf(path + search) }) };
+  const page = pageOf(path), from = isFollowing(path + search) ? new URL("following.html", import.meta.url) : page && join(PUBLIC, page);
+  if (page) return { type: TYPES[".html"], body: appPage(await readFile(from, "utf8"), { me, following, part: partOf(path + search) }) };
   const type = TYPES[extname(path).toLowerCase()];
   if (!type) return null;
   let file;

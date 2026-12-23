@@ -17,7 +17,7 @@ const pageAt = (path) => {
   if (/^\/surf\/maps?(?:\/|$)/.test(p) || q.has("map-page")) return "maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["following", "following"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
 function draw(s) {
@@ -26,6 +26,8 @@ function draw(s) {
   $("forward").disabled = !s.forward;
   const at = s.panel ? null : pageAt(s.path);
   for (const a of $("nav").querySelectorAll("a")) a.toggleAttribute("aria-current", false), a.dataset.page === at && a.setAttribute("aria-current", "page");
+  $("unseen").hidden = !s.unseen;
+  $("unseen").textContent = `${s.unseen} new`;
   $("who").replaceChildren(...(s.me ? [...picture(s.me.avatar), s.me.alias] : ["say who you are"]));
   $("who").title = s.me ? "whose stats “my stats” are: press to change it" : "for your own stats and pbs";
   $("recent").hidden = !s.recent.length;
