@@ -38,3 +38,45 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 
 /* nobody said who they are: without what would say "mine" (the ranks, filters and links of nobody) */
 [data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine) { display: none; }
+
+/* the replays in the game's folder (replays.html), and tonight (tonight.html) */
+.lib-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; }
+.lib-filters[hidden] { display: none; }
+.lib-filters .surf-tabs { margin: 0; }
+.lib-filters .mm-vs-input { flex: 1 1 180px; }
+.lib-list, .ton-list { list-style: none; margin: 0; padding: 0; }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+.lib-row:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+.lib-row.on { background: rgba(232, 137, 216, .13); }
+.lib-pick { display: flex; padding: 4px; margin: -4px; }
+.lib-row input, .ton-list input { accent-color: #e889d8; width: 15px; height: 15px; margin: 0; }
+.lib-map { color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.lib-map:hover { text-decoration: underline; }
+.lib-time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.lib-date, .lib-say { font-size: 12px; color: var(--muted); }
+.lib-do { display: flex; gap: 10px; margin-left: auto; }
+.lib-do .more { margin: 0; }
+.lib-race { position: sticky; top: 8px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #3a2937; font-size: 13px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+.lib-race[hidden], .lib-recap[hidden] { display: none; }
+.lib-race .more { margin: 0; }
+.mm-vs-go:disabled { opacity: .5; cursor: default; }
+.lib-recap { margin: 0 0 22px; padding: 14px 16px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.lib-recap-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lib-recap-head .surf-sub { margin: 0; }
+.lib-recap-head .more { margin: 0 0 0 auto; }
+.lib-won { color: #7ee08a; }
+.lib-lost { color: #ff9d94; }
+.lib-worst { margin: 10px 0 0; font-size: 13px; }
+.lib-table { margin: 10px 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.lib-table :is(th, td) { padding: 4px 18px 4px 6px; text-align: right; }
+.lib-table :is(th, td):first-child { text-align: left; }
+.lib-table th { font-size: 11px; font-weight: 500; color: var(--muted); }
+.lib-table .worst { background: rgba(255, 157, 148, .12); }
+.lib-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.ton-list li { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; }
+.ton-list input { margin-top: 3px; }
+.ton-what small { display: block; font-size: 12px; color: var(--muted); }
+.ton-list .done { opacity: .55; }
+.ton-list .done .lib-map { text-decoration: line-through; }
+.ton-picture { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 10px; border-radius: 10px; }
+.app-clip[hidden] { display: none; }

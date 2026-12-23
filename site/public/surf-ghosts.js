@@ -225,7 +225,12 @@ export function createPack(page, hud, { source, el, setText, phone, move, match,
       });
     }
   }
-  return { get runs() {
+  return { race(list) {
+    for (const r of list) {
+      add(r.replay, r.label, r);
+      choose(choices.at(-1));
+    }
+  }, get runs() {
     return runs;
   }, get key() {
     return key;

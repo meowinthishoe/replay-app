@@ -232,3 +232,20 @@ test("a site older than the app: its stats aren't the answer to a new question",
     assert.match(body(await broken.a.get(q("ksf-records=bob"))).error, /DISCONNECTED/);
   }
 });
+
+test("the app's own checks are worked out here only, and my stats without the site's part don't take the others' place", async () => {
+  const { a, seen } = rig({ local: () => good({ here: true }), site: () => good({ momentum: { points: { history: [1] } } }) });
+  assert.deepEqual(body(await a.get(q("all=1"), { here: true })), { here: true });
+  assert.deepEqual(body(await a.get(q(""), { here: true })), { here: true });
+  assert.equal(seen.site.length, 0);
+  await a.get(q("goals=surf_a"), { here: true });
+  const before = seen.local.length;
+  await a.get(q("goals=surf_a"), { here: true });
+  assert.equal(seen.local.length, before, "kept like any other");
+  await a.get(q(""), { here: true });
+  assert.equal(seen.local.length, before + 1, "my stats aren't");
+  const broken = rig({ local: down, site: () => good({}) });
+  const said = await broken.a.get(q("all=1"), { here: true }).catch(() => null);
+  assert.ok(!said || said.status >= 400);
+  assert.equal(broken.seen.site.length, 0);
+});

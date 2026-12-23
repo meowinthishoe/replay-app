@@ -907,6 +907,7 @@ window.surfReplay = (h) => {
           setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
         };
         controls.append(gear, full, el("span", "rv-break"));
+        if (!framedReplay) dispatchEvent(new CustomEvent("app-replay", { detail: { state, view3d, loop, url, run, total, rate, play, controls, startClip, seek, time: () => t } }));
         stage.append(controls, view3d.menu);
         view3d.setNote("loading the map…");
         const parts = [["light", "setLight"], ["props", "setProps"], ["sky", "setSky"], ["materials", "setMaterials"]];

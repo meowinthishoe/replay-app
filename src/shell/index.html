@@ -26,6 +26,8 @@
         <button type="button" class="who" id="who"></button>
         <nav aria-label="pages" id="nav">
           <a href="/surf?following" data-page="following">following<span id="unseen" hidden></span></a>
+          <a href="/surf?tonight" data-page="tonight">tonight</a>
+          <a href="/surf?my-replays" data-page="replays">your replays</a>
           <h2>momentum mod</h2>
           <a href="/surf" data-page="stats">my stats</a>
           <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
@@ -102,6 +104,21 @@
           <h2>momentum mod</h2>
           <p id="game"></p>
           <button type="button" id="game-pick">choose the replays folder</button>
+        </section>
+
+        <section id="alerts">
+          <h2>notifications</h2>
+          <p>your computer tells you when something happens, also while the window is closed. it's all looked up from here, straight from momentum mod and ksf.</p>
+          <label class="check"><input type="checkbox" id="tray" /><span>keep running when the window is closed<small>as the pink icon next to the clock. off: closing the window closes the app, and nothing is told then</small></span></label>
+          <label class="check"><input type="checkbox" data-alert="people" /><span>new pbs of players you follow<small>and whether they beat your time</small></span></label>
+          <label class="check"><input type="checkbox" data-alert="places" /><span>you lose a record or a top 10 place</span></label>
+          <label class="check"><input type="checkbox" data-alert="goals" /><span>a goal is done</span></label>
+          <label class="check"><input type="checkbox" data-alert="runs" /><span>after your runs<small>your time against your pb and the record, and where you lost the most. press it for the whole recap. for runs the game saves a replay of</small></span></label>
+          <h3>on a ksf server right now</h3>
+          <div class="row" role="group" aria-labelledby="tiers-say"><span id="tiers-say">maps you haven't finished, tier</span><span id="tiers"></span></div>
+          <form id="server-form" class="row" autocomplete="off"><label for="server-q">or always for</label><input id="server-q" type="text" maxlength="64" spellcheck="false" placeholder="surf_…" /><button type="submit">add</button></form>
+          <ul class="tags" id="server-maps"></ul>
+          <button type="button" id="alert-try">show one to try it</button>
         </section>
 
         <section id="updates" hidden>

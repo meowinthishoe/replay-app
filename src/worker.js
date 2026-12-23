@@ -78,13 +78,40 @@ if (role === "maps") {
       const u = (await res.json()).data?.[0];
       return u ? { me: { id: u.id, alias: u.alias, avatar: u.avatarURL || null, steam: id.steam64 } } : { error: "that steam account hasn't played momentum mod" };
     },
+    // where I am on Momentum's leaderboards now, on the maps I'm in the top 10 of and the ones with these ids (src/alerts.js)
+    async tops({ ids = [] }) {
+      if (me.id == null) return [];
+      const saved = store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = new Map();
+      for (let i = 1; i < saved.length; i += 2) {
+        const e = JSON.parse(saved[i]);
+        if (e?.rank <= 10 || ids.includes(Number(saved[i - 1]))) maps.set(Number(saved[i - 1]), e.name || e.map || "a map");
+      }
+      return background.run(true, () => Promise.all([...maps].map(async ([id, map]) => {
+        const res = await out(`https://api.momentum-mod.org/v1/maps/${id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&userIDs=${me.id}`).catch(() => null);
+        const d = res?.ok && (await res.json().catch(() => null));
+        return Array.isArray(d?.data) ? { id, map, rank: d.data[0]?.rank ?? null } : { id, map, failed: true };
+      })));
+    },
+    // the two runs one of mine is compared with: my pb on Momentum and the world record, with their checkpoints
+    // (track: "main", or a stage's or bonus's: "s2", "b1")
+    async against({ map, track }) {
+      const one = async (which) => {
+        const d = JSON.parse((await local(`/api/surf?share=${encodeURIComponent(map)}&track=${which}`)).body.toString()), hash = /\/runs\/([0-9a-f]{40})$/.exec(d.replay || "")?.[1];
+        if (!hash) return null;
+        const run = parseReplay(await replays.momentum(hash));
+        return { hash, player: run.player || "", by: d.by || run.player || "", time: run.time, date: run.date, points: run.points };
+      };
+      const record = track === "main" ? "wr" : `${track}_wr`;
+      const [pb, wr] = await Promise.all([me.id == null ? null : one(track === "main" ? "pb" : track).catch(() => null), one(record).catch(() => new Promise((r) => setTimeout(r, 2000)).then(() => one(record))).catch((err) => (console.error("couldn't read the record:", err.message), null))]);
+      return { pb, wr };
+    },
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {
       const run = parseReplay(await replays.momentum(hash));
       return { hash, map: run.map.toLowerCase(), player: run.player || "", time: run.time };
     },
   };
-  handle = async ({ job, url, method, headers, body, quiet }) => {
+  handle = async ({ job, url, method, headers, body, quiet, here }) => {
     if (job) return jobs[job](body || {});
     const u = new URL(url), q = u.searchParams;
     const run = /^\/surf-runs\/(?:copy\/)?([0-9a-f]{40})\.mtv$/.exec(u.pathname), rec = /^\/surf-runs\/ksf\/(\w{1,12})\/([\w.-]{1,120}\.rec)$/.exec(u.pathname);
@@ -103,7 +130,7 @@ if (role === "maps") {
       const a = await local(u.pathname + u.search, { headers: {} });
       return { ...a, headers: { ...a.headers, "cache-control": "no-store" } };
     }
-    return quiet ? background.run(true, () => all.get(q)) : all.get(q);
+    return quiet ? background.run(true, () => all.get(q, { here })) : all.get(q);
   };
 }
 

@@ -4781,7 +4781,7 @@ void main() {
       const stream = c.captureStream(60);
       let recorder;
       try {
-        recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(16e6, Math.max(4e6, c.width * c.height * 5))) });
+        recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: window.appClipBits || Math.round(Math.min(16e6, Math.max(4e6, c.width * c.height * 5))) });
       } catch {
         stream.getTracks().forEach((tr) => tr.stop());
         return false;
@@ -5818,7 +5818,10 @@ void main() {
       apply();
       redraw();
       return opts.clean;
-    }, recordable, startRecording, stopRecording, get recording() {
+    }, recordable, race: async (list) => {
+      await openGhosts();
+      pack?.race(list);
+    }, startRecording, stopRecording, get recording() {
       return !!rec;
     }, get clean() {
       return !!opts.clean;

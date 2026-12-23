@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-23",
+    "changes": [
+      "the app keeps running when you close the window, as the pink icon next to the clock. closing it for good: right-click the icon → quit surf, or turn this off in the settings.",
+      "notifications: a player you follow gets a pb (and whether it beats yours), you lose a record or a top 10 place, a goal is done. your computer looks all of it up itself. each can be turned off in the settings.",
+      "ksf servers: pick tiers in the settings and get told when a map you haven't finished is on one, or name maps you always want to hear about. on windows and mac the notification has a join button.",
+      "your replays: every run in momentum mod's replays folder, by map, time and date. tick a few on the same map to race them against each other.",
+      "after a run the game saved a replay of, a notification says how it compares to your pb and the wr and where you lost the most. press it for every stage, and a button that loops the worst one.",
+      "save clip: set A and B in a replay and save that part as a video. up to about 55 seconds it's made to fit on discord.",
+      "tonight: a short list of maps to play, from your goals, what you've almost finished, where you're close to a better place, and what's next. tick them off as you go.",
+      "tonight also adds up what you played: maps, new pbs, points and time, with a picture to share.",
+      "ctrl+L opens the replay finder for the map you played last."
+    ]
+  },
+  {
     "version": "1.4.2",
     "date": "2026-12-23",
     "changes": [

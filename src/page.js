@@ -2,6 +2,7 @@
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
 import { mirror, start } from "/__app/following-page.js";
 import { linkFor } from "/__app/links.js";
+import "/__app/viewer.js";
 
 const app = document.documentElement.dataset.app;
 
@@ -20,6 +21,23 @@ if (/^\d+$/.test(app)) {
 const { following } = document.documentElement.dataset;
 if (following) mirror(JSON.parse(following));
 if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname)) start();
+
+// my goals, which the site's code keeps in the page's storage: the app looks whether they're done, also without a page
+if (app !== "nobody" && window === window.top && location.pathname === "/surf") {
+  const key = /^\d+$/.test(app) ? app : "me", GOALS = "surf-goals", POINTS = "surf-points-system";
+  const send = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(GOALS) || "{}")[key] || [];
+      fetch("/__app/goals", { method: "POST", body: JSON.stringify({ list, sys: localStorage.getItem(POINTS) || localStorage.getItem("surf-points-default") || "mm" }) }).catch(() => {});
+    } catch {}
+  };
+  const { setItem } = Storage.prototype;
+  Storage.prototype.setItem = function (k, v) {
+    setItem.call(this, k, v);
+    if (this === localStorage && (k === GOALS || k === POINTS)) send();
+  };
+  send();
+}
 
 if (app === "nobody") {
   addEventListener("DOMContentLoaded", () => {
