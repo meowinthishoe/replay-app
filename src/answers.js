@@ -114,7 +114,9 @@ export function withSteam(data, steam) {
 // aren't in · owner: whether "me" is the site owner · me: my Momentum ID (or null)
 export function answers({ store, local, quiet = local, site, standIn = site, owner = false, me = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
   const busy = new Map();
-  let renewed = 0; // "reload" pressed: answers from before then are asked for again
+  // "reload" pressed: answers from before then are asked for again (kept: this process can be let go in between)
+  const renewedKey = "app:renewed";
+  let renewed = Number(store.run([["GET", renewedKey]])[0].result) || 0;
   const filledKey = `app:filled:${me}`;
   let filled = me != null && store.run([["GET", filledKey]])[0].result === "1";
   // my play time: what the site said last is kept, and asked for again once a day (there: the site's stats, when they're
@@ -275,11 +277,16 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     },
     renewAll() {
       renewed = now();
+      store.run([["SET", renewedKey, String(renewed)]]);
       siteMine = null;
     },
     fill,
     get filled() {
       return filled;
+    },
+    // at something, whether anybody waits for it or not
+    get working() {
+      return !!filling || busy.size > 0;
     },
   };
 }

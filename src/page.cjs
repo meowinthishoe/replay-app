@@ -3,6 +3,9 @@
 const { ipcRenderer, webUtils } = require("electron");
 
 if (window === window.top) {
+  // (this page was put away for a while: what it kept for its tab, src/rest.js. This runs in the empty page before it as well)
+  if (location.protocol === "https:" && process.argv.includes("--surf-back")) for (const [k, v] of Object.entries(ipcRenderer.sendSync("kept") || {})) sessionStorage.setItem(k, v);
+
   let last = "";
   const look = () => {
     const head = document.querySelector(".rv-head");

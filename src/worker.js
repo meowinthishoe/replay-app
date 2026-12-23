@@ -12,12 +12,13 @@ const NOBODY = 2 ** 31 - 1;
 const { role, dir, me } = JSON.parse(process.argv.at(-1));
 const files = new Files(join(dir, "files"));
 // Chromium's own network code: the computer's proxy settings and certificates work, as in a browser
-const send = (input, init) => net.fetch(input, init), momentum = gate(send);
+let asked = 0; // requests that aren't answered yet
+const send = (input, init) => (asked++, net.fetch(input, init).finally(() => asked--)), momentum = gate(send);
 const out = (input, init) => (API.test(input?.url || input) ? momentum : send)(input, init);
 const replays = replayFiles({ files, fetch: out });
 const json = (status, data) => ({ status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }, body: Buffer.from(JSON.stringify(data)) });
 
-let handle;
+let handle, working = () => false; // working: it's at something nobody is waiting for
 if (role === "maps") {
   install({ fetch: out, replays });
   const { mapPart } = await import("./maps.js");
@@ -57,6 +58,7 @@ if (role === "maps") {
     return { status: 200, headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=21600" }, body: Buffer.from(JSON.stringify({ ksf, momentum })) };
   };
   const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id });
+  working = () => all.working;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 
   const jobs = {
@@ -135,6 +137,8 @@ if (role === "maps") {
 }
 
 process.parentPort.on("message", async ({ data: { id, ...req } }) => {
+  // (src/backend.js: can it be let go?)
+  if (req.idle) return process.parentPort.postMessage({ id, result: !asked && !working() });
   try {
     process.parentPort.postMessage({ id, result: await handle(req) });
   } catch (err) {

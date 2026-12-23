@@ -1,18 +1,17 @@
 // The app's background processes (src/worker.js): one for stats and replays, up to three that convert maps.
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
-import { utilityProcess } from "electron";
 
 const WORKER = fileURLToPath(new URL("worker.js", import.meta.url));
-const IDLE_MS = 90000;
+const MAPS_IDLE = 30000, STATS_IDLE = 2 * 60000; // ms without a question before a process is let go
 
 class Worker {
-  constructor(options, { idle = 0 } = {}) {
-    Object.assign(this, { options, idle, child: null, waiting: new Map(), id: 0, timer: null });
+  constructor(options, { idle, fork }) {
+    Object.assign(this, { options, idle, fork, child: null, waiting: new Map(), id: 0, timer: null });
   }
   #start() {
     const { role, ...rest } = this.options;
-    const child = utilityProcess.fork(WORKER, [JSON.stringify({ role, ...rest })], { serviceName: `Surf ${role}`, stdio: "inherit" });
+    const child = this.fork(WORKER, [JSON.stringify({ role, ...rest })], { serviceName: `Surf ${role}`, stdio: "inherit" });
     this.child = child;
     child.on("message", ({ id, result, error }) => {
       const job = this.waiting.get(id);
@@ -29,10 +28,15 @@ class Worker {
       this.waiting.clear();
     });
   }
-  // (a map worker holds a few hundred MB: let go once nobody has opened a map for a while)
+  // (a map worker holds a few hundred MB, the one for stats some 50: let go once nobody has asked for anything for a
+  // while, and started again by the next question. Not while it's still at something by itself, like working out my ranks)
   #rest() {
     clearTimeout(this.timer);
-    if (this.idle && !this.waiting.size) this.timer = setTimeout(() => !this.waiting.size && this.stop(), this.idle);
+    if (this.waiting.size || !this.child) return;
+    this.timer = setTimeout(async () => {
+      if ((await this.ask({ idle: true }).catch(() => false)) && !this.waiting.size) this.stop();
+    }, this.idle);
+    this.timer.unref?.();
   }
   ask(message) {
     if (!this.child) this.#start();
@@ -45,6 +49,7 @@ class Worker {
   }
   stop() {
     const { child } = this;
+    clearTimeout(this.timer);
     this.child = null;
     for (const job of this.waiting.values()) job.reject(new Error("stopped"));
     this.waiting.clear();
@@ -53,16 +58,16 @@ class Worker {
 }
 
 export class Backend {
-  // me: who "my stats" are → a promise of { id, steam, owner }
-  constructor({ dir, me }) {
-    this.dir = dir;
+  // me: who "my stats" are → a promise of { id, steam, owner } · fork: Electron's utilityProcess.fork
+  constructor({ dir, me, fork }) {
+    Object.assign(this, { dir, fork });
     this.busy = new Map();
-    this.maps = Array.from({ length: Math.max(1, Math.min(3, availableParallelism() - 1)) }, () => new Worker({ role: "maps", dir }, { idle: IDLE_MS }));
+    this.maps = Array.from({ length: Math.max(1, Math.min(3, availableParallelism() - 1)) }, () => new Worker({ role: "maps", dir }, { idle: MAPS_IDLE, fork }));
     this.setMe(me);
   }
   setMe(me) {
     const before = this.stats;
-    this.stats = Promise.resolve(me).then((who) => new Worker({ role: "stats", dir: this.dir, me: who }));
+    this.stats = Promise.resolve(me).then((who) => new Worker({ role: "stats", dir: this.dir, me: who }, { idle: STATS_IDLE, fork: this.fork }));
     before?.then((w) => w.stop());
   }
   // a request of the page's: { method, url, headers, body } → { status, headers, body or file }
