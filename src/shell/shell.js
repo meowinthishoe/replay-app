@@ -15,6 +15,7 @@ const pageAt = (path) => {
   if (p.startsWith("/replayanalyzer")) return "analyzer";
   if (p.startsWith("/port")) return "port";
   if (/^\/surf\/maps?(?:\/|$)/.test(p) || q.has("map-page")) return "maps";
+  if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
   for (const [k, name] of [["following", "following"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;

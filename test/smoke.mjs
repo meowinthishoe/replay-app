@@ -103,6 +103,13 @@ try {
     await until("every map", () => page(`document.querySelectorAll("#ksf-in-depth-out .dp-table tbody tr").length > 10`));
     await shoot("in-depth");
   });
+  await step("every map on ksf, with mine on it", async () => {
+    await shell.click("#nav a[data-page=ksf-maps]");
+    await until("the maps", () => page(`location.pathname === "/surf/ksf-maps" && document.querySelectorAll("#surf-ksf-maps .mb-list li").length > 10`));
+    await until("which are mine", () => page(`/[1-9]\\d* finished by me/.test(document.querySelector("#surf-ksf-maps .mb-count").textContent)`));
+    if (!(await shell.locator("#nav a[data-page=ksf-maps][aria-current]").count())) throw new Error("it isn't marked in the sidebar");
+    await shoot("ksf-maps");
+  });
   await step("a 3D replay, from the search box", async () => {
     await shell.fill("#q", "surreal wr");
     await shell.press("#q", "Enter");
