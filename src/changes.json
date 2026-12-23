@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.5.3",
+    "date": "2026-12-23",
+    "changes": [
+      "uses less memory while you're not looking at it. five minutes after you minimize it or something covers the whole window (like the game), the page is put away and its memory is given back. open it again and it's where you left it, also in the middle of a replay.",
+      "the parts working in the background stop when there's nothing to do, also with the window closed, and start again by themselves."
+    ]
+  },
+  {
     "version": "1.5.2",
     "date": "2026-12-23",
     "changes": [

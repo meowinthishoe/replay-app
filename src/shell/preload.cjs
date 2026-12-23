@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+// (whether anybody can see the window: minimized, or all of it behind another one, they can't)
+document.addEventListener("visibilitychange", () => ipcRenderer.send("seen", !document.hidden));
+
 const ask = (name) => (...args) => ipcRenderer.invoke(name, ...args);
 const hear = (name) => (fn) => ipcRenderer.on(name, (_ev, value) => fn(value));
 contextBridge.exposeInMainWorld("surf", {

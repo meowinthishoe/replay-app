@@ -185,6 +185,21 @@ try {
     if (readFileSync(join(game, "maps/surf_beginner.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
     JSON.parse(readFileSync(join(game, "maps/zones/local/surf_beginner.json"), "utf8"));
   });
+  await step("hidden for a while its page is put away, and comes back where it was", async () => {
+    const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().startsWith("https://")).length);
+    const window = (what) => app.evaluate(({ BrowserWindow }, what) => BrowserWindow.getAllWindows()[0][what](), what);
+    await shell.click("#nav a[data-page=ksf-maps]");
+    await until("the maps", () => page(`location.pathname === "/surf/ksf-maps" && document.documentElement.scrollHeight > innerHeight + 1500`));
+    await page(`scrollTo({ top: 1200, behavior: "instant" })`);
+    await app.evaluate(() => void (process.env.SURF_REST = "2"));
+    await window("hide");
+    await until("no page", async () => (await pages()) === 0, 20000);
+    await app.evaluate(() => void delete process.env.SURF_REST);
+    await window("show");
+    await until("the page, as far down as it was", () => page(`location.pathname === "/surf/ksf-maps" && Math.abs(scrollY - 1200) < 2`), 20000);
+    await page(`history.back()`);
+    await until("the page before it", () => page(`location.pathname !== "/surf/ksf-maps"`));
+  });
   await step("the settings", async () => {
     await shell.click("#settings");
     await shell.waitForFunction(() => /surf \d/.test(document.getElementById("about").textContent));

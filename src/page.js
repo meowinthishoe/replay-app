@@ -2,6 +2,7 @@
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
 import { mirror, start } from "/__app/following-page.js";
 import { linkFor } from "/__app/links.js";
+import "/__app/rest.js";
 import "/__app/viewer.js";
 
 const app = document.documentElement.dataset.app;

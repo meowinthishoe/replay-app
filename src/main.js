@@ -5,7 +5,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell } from "electron";
+import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { Files } from "./files.js";
@@ -27,6 +27,8 @@ const mac = process.platform === "darwin";
 const SIDEBAR = 236, RAIL = 44;
 const OWNER = JSON.parse(readFileSync(here("../site/version.json"), "utf8")).owner; // whose site it is: their Momentum ID
 const REPLAY_FILE = /\.mtv$/i;
+// how long nobody sees the window before its page is put away (tests: SURF_REST=<seconds>), and when it's tried again
+const restAfter = () => Number(process.env.SURF_REST) * 1000 || 5 * 60000, REST_AGAIN = 60000;
 
 // (tests and a second copy side by side: SURF_DATA=<folder>)
 if (process.env.SURF_DATA) app.setPath("userData", process.env.SURF_DATA);
@@ -41,6 +43,10 @@ nativeTheme.themeSource = "dark";
 
 let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null;
 let tray = null; // its icon next to the clock
+let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
+let covered = false; // the window can't be seen, says the sidebar (minimized, or all of it behind another one)
+let resting = null; // the timer until the page is put away
+let saving = 0; // downloads that aren't done
 let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
 let full = false; // the page is showing something in fullscreen
 let panel = null; // what's open over the page: "settings", "news" (what changed) or "ask" (who are you?)
@@ -85,7 +91,7 @@ async function start() {
   ses.setPermissionRequestHandler((_wc, what, done) => done(["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what)));
   ses.setPermissionCheckHandler((_wc, what) => ["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what));
   ses.on("will-download", download);
-  backend = new Backend({ dir: join(dir, "surf"), me: whoAmI() });
+  backend = new Backend({ dir: join(dir, "surf"), me: whoAmI(), fork: (...a) => utilityProcess.fork(...a) });
   updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
   following = new Following({
     settings, find: findMe, steamOf, momentumOf: async (steam) => (await backend.job("steam", { text: steam }))?.me?.id ?? null,
@@ -377,7 +383,25 @@ function createWindow() {
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
-  page = new WebContentsView({ webPreferences: { session: ses, preload: here("page.cjs"), sandbox: true, contextIsolation: true, spellcheck: false, backgroundThrottling: true } });
+  createPage();
+  for (const ev of ["resize", "enter-full-screen", "leave-full-screen", "maximize", "unmaximize"]) win.on(ev, layout);
+  for (const ev of ["minimize", "hide"]) win.on(ev, () => inView(false));
+  for (const ev of ["restore", "show", "focus"]) win.on(ev, () => inView(true));
+  win.on("close", () => settings.set({ window: { ...win.getNormalBounds(), maximized: win.isMaximized() } }));
+  win.on("closed", () => {
+    clearTimeout(resting);
+    page?.webContents?.close();
+    win = page = kept = null;
+    covered = full = false;
+  });
+  layout();
+  load(home());
+  if (!settings.get("me") && !settings.get("asked")) ask("/surf");
+  updates.opened();
+}
+// what's next to the sidebar. back: it was put away, and is opened again
+function createPage(back = null) {
+  page = new WebContentsView({ webPreferences: { session: ses, preload: here("page.cjs"), sandbox: true, contextIsolation: true, spellcheck: false, backgroundThrottling: true, ...(back && { additionalArguments: ["--surf-back"] }) } });
   page.setBackgroundColor("#1b1a1b");
   win.contentView.addChildView(page);
   const wc = page.webContents;
@@ -416,16 +440,35 @@ function createWindow() {
     ];
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
-  for (const ev of ["resize", "enter-full-screen", "leave-full-screen", "maximize", "unmaximize"]) win.on(ev, layout);
-  win.on("close", () => settings.set({ window: { ...win.getNormalBounds(), maximized: win.isMaximized() } }));
-  win.on("closed", () => {
-    page.webContents?.close();
-    win = page = null;
-  });
+}
+
+// ── a page nobody sees ── is most of the app's memory (more with a 3D map in it). After a few minutes it's put away,
+// and opened again, where it was, as soon as the window is back
+function inView(yes) {
+  covered = !yes;
+  clearTimeout(resting);
+  if (yes) wake();
+  else if (page) resting = setTimeout(rest, restAfter());
+}
+async function rest() {
+  const wc = page?.webContents;
+  if (!wc || !covered) return;
+  const busy = full || saving || wc.isLoading() || wc.isDevToolsOpened();
+  const storage = busy ? null : await Promise.race([wc.executeJavaScript("window.appRest?.()"), new Promise((r) => setTimeout(r, 3000))]).catch(() => null);
+  if (page?.webContents !== wc || !covered) return;
+  if (!storage) return void (resting = setTimeout(rest, REST_AGAIN));
+  kept = { entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex(), storage };
+  win.contentView.removeChildView(page);
+  page = null;
+  wc.close();
+}
+function wake() {
+  if (!win || page || !kept) return;
+  const { entries, index } = kept;
+  createPage(kept);
   layout();
-  load(home());
-  if (!settings.get("me") && !settings.get("asked")) ask("/surf");
-  updates.opened();
+  page.webContents.navigationHistory.restore({ entries, index }).catch(() => {}); // (another page asked for meanwhile)
+  if (!panel) page.webContents.focus();
 }
 // after an update: what changed, once. (busy: it was started to open a replay. Then the next time)
 function tellNews(busy) {
@@ -440,11 +483,12 @@ function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
   const left = full ? 0 : settings.get("sidebar") ? SIDEBAR : RAIL;
-  page.setBounds({ x: left, y: 0, width: Math.max(0, width - left), height });
-  page.setVisible(full || !panel);
+  page?.setBounds({ x: left, y: 0, width: Math.max(0, width - left), height });
+  page?.setVisible(full || !panel);
 }
 function show() {
   if (!win) return createWindow();
+  inView(true);
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -531,6 +575,8 @@ async function pickReplay() {
 let foundReplays;
 const replaysFolder = async () => settings.get("replaysFolder") || (foundReplays ??= await momentumReplays());
 function download(_ev, item) {
+  saving++;
+  item.once("done", () => saving--);
   if (porting && item.getURL() === porting.url) return portDone(item);
   const hash = /^https:\/\/(?:www\.)?ibemeowing\.xyz\/api\/surf\?file=([0-9a-f]{40})$/.exec(item.getURL())?.[1];
   const folder = settings.get("replaysFolder") || foundReplays;
@@ -596,12 +642,18 @@ function state() {
     sidebar: settings.get("sidebar"), recent: settings.get("recent"), me, panel, update: updates?.state, unseen: following?.unseen || 0,
   };
 }
-const tellShell = () => win?.webContents.send("state", state());
+// (without its page there's nothing to say: it hears it when that's back)
+const tellShell = () => page && win?.webContents.send("state", state());
 const fromShell = (ev) => win && ev.sender === win.webContents;
 const fromPage = (ev) => page && ev.sender === page.webContents && ev.senderFrame === page.webContents.mainFrame;
 const on = (name, fn) => ipcMain.handle(name, (ev, ...args) => (fromShell(ev) ? fn(...args) : undefined));
 
 on("state", state);
+ipcMain.on("seen", (ev, yes) => fromShell(ev) && inView(yes === true));
+ipcMain.on("kept", (ev) => {
+  ev.returnValue = (fromPage(ev) && kept?.storage) || null;
+  if (fromPage(ev)) kept = null;
+});
 on("go", (path) => typeof path === "string" && pageOf(path.split("?")[0]) && go(path));
 on("search", (text) => search(String(text).slice(0, 500)));
 on("suggest", (text) => suggest(String(text).slice(0, 100), maps));
@@ -672,6 +724,7 @@ function toggleSidebar() {
   tellShell();
 }
 function zoom(by) {
+  if (!page) return;
   const level = by ? Math.max(-4, Math.min(5, page.webContents.getZoomLevel() + by)) : 0;
   page.webContents.setZoomLevel(level);
   settings.set({ zoom: level });

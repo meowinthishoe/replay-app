@@ -56,6 +56,16 @@ test("reload asks again even while an answer is fresh", async () => {
   assert.equal(body(await a.get(q("boards=1"))).n, 2);
 });
 
+test("reload counts after the process was let go in between", async () => {
+  let n = 0;
+  const { a, store, later } = rig({ local: () => good({ n: ++n }), site: down });
+  await a.get(q("boards=1"));
+  later(1);
+  a.renewAll();
+  const again = answers({ store, me: 7, now: store.now, local: async () => good({ n: ++n }), site: down });
+  assert.equal(body(await again.get(q("boards=1"))).n, 2);
+});
+
 test("the site is asked when this computer can't work it out, and the last answer shown when neither can", async () => {
   let up = true;
   const { a, seen, later } = rig({ local: () => good({ error: "Momentum isn't answering" }), site: () => (up ? good({ from: "site" }) : down()) });
