@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Files } from "../src/files.js";
 import { appPage, pageFile } from "../src/pages.js";
-import { libraries, momentumReplays } from "../src/steam.js";
+import { libraries, momentumReplays, replaysIn } from "../src/steam.js";
 import { mapPart } from "../src/maps.js";
 import { replayFiles } from "../src/net.js";
 
@@ -81,6 +81,7 @@ test("steam: the playtest's folder counts too, and one that's really installed g
   assert.equal(await momentumReplays([steam]), join(game("Momentum Mod Playtest"), "replays"));
   mkdirSync(join(game("Momentum Mod Playtest"), "momtv"));
   assert.equal(await momentumReplays([steam]), join(game("Momentum Mod Playtest"), "momtv"));
+  assert.equal(await replaysIn(game("Momentum Mod Playtest")), join(game("Momentum Mod Playtest"), "momtv"));
   mkdirSync(join(game("Momentum Mod Playtest"), "replays"));
   assert.equal(await momentumReplays([steam]), join(game("Momentum Mod Playtest"), "replays"));
 });

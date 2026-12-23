@@ -12,6 +12,11 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url)), OUT = join(ROOT, "te
 const built = process.argv[2];
 const data = mkdtempSync(join(tmpdir(), "surf-smoke-"));
 mkdirSync(OUT, { recursive: true });
+// (a stand-in for the game: where ported maps go)
+const game = join(data, "Momentum Mod Playtest", "momentum");
+mkdirSync(join(game, "momtv"), { recursive: true });
+writeFileSync(join(game, "gameinfo.txt"), "");
+writeFileSync(join(data, "settings.json"), JSON.stringify({ replaysFolder: join(game, "momtv") }));
 const ME = `https://dashboard.momentum-mod.org/profile/${JSON.parse(readFileSync(join(ROOT, "site/version.json"), "utf8")).owner}`;
 const HASH = "dbfff54b875d4d6ddec2b478651a21c16ab4ea69"; // a run on surf_surreal
 
@@ -104,12 +109,15 @@ try {
     await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
     await shoot("file");
   });
-  await step("a ksf map for momentum mod", async () => {
+  await step("a ksf map, straight into momentum mod", async () => {
     await shell.click("#nav a[data-page=port]");
     await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
     await page(`document.querySelector('[data-map="surf_beginner"]').click()`);
     await until("the finished map", () => page(`!document.getElementById("result").hidden && document.getElementById("download").href.startsWith("blob:")`), 120000);
+    await until("it in the game", () => page(`document.getElementById("app-put").textContent === "It’s in Momentum Mod"`));
     await shoot("port");
+    if (readFileSync(join(game, "maps/surf_beginner.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
+    JSON.parse(readFileSync(join(game, "maps/zones/local/surf_beginner.json"), "utf8"));
   });
   await step("the settings", async () => {
     await shell.click("#settings");

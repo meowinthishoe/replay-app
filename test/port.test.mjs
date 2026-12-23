@@ -51,6 +51,11 @@ test("the game's folder, whichever one of it is picked", async () => {
   for (const dir of [root, game, join(game, "replays")]) assert.equal(await gameFolder(dir), game, dir);
   assert.equal(await gameFolder(temp()), null);
   assert.equal(await gameFolder(null), null);
+  // (the playtest: replays in "momtv")
+  const playtest = join(temp(), "Momentum Mod Playtest", "momentum");
+  mkdirSync(join(playtest, "momtv"), { recursive: true });
+  mkdirSync(join(playtest, "maps"));
+  assert.equal(await gameFolder(join(playtest, "momtv")), playtest);
   const other = temp();
   writeFileSync(join(other, "gameinfo.txt"), "");
   assert.equal(await gameFolder(other), other);

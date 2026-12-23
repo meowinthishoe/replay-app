@@ -15,8 +15,14 @@ export const libraries = (vdf) => [...String(vdf).matchAll(/"path"\s+"((?:[^"\\]
 // what Steam calls its folder: the game's own, and the playtest's
 const GAMES = ["Momentum Mod", "Momentum Mod Playtest"];
 
+const is = (path) => stat(path).catch(() => null);
+// where a game keeps its replays (game: its "momentum" folder): newer versions in "momtv", older ones in "replays"
+export async function replaysIn(game) {
+  for (const name of ["replays", "momtv"]) if ((await is(join(game, name)))?.isDirectory()) return join(game, name);
+  return join(game, "replays");
+}
+
 export async function momentumReplays(steams = steamFolders()) {
-  const is = async (path) => stat(path).catch(() => null);
   const there = [];
   for (const steam of steams) {
     const listed = libraries(await readFile(join(steam, "steamapps/libraryfolders.vdf"), "utf8").catch(() => ""));
@@ -30,8 +36,5 @@ export async function momentumReplays(steams = steamFolders()) {
   // (an uninstalled one can leave its maps and replays behind: one that's really there goes first)
   let game = there[0];
   for (const g of there) if (await is(join(g, "gameinfo.txt"))) { game = g; break; }
-  if (!game) return null;
-  // newer versions of the game keep replays in "momtv", older ones in "replays"
-  for (const name of ["replays", "momtv"]) if ((await is(join(game, name)))?.isDirectory()) return join(game, name);
-  return join(game, "replays");
+  return game ? replaysIn(game) : null;
 }

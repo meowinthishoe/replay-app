@@ -37,7 +37,7 @@ if (window === window.top) {
     if (me) ipcRenderer.send("that-is-me", me);
   });
 
-  // Surfport: the finished map can go straight into the game
+  // Surfport: a finished map goes straight into the game, by itself. The button is for when it couldn't
   if (/^\/port\/?$/.test(location.pathname)) addEventListener("DOMContentLoaded", () => {
     const zip = document.getElementById("download"), how = document.querySelector(".install strong"), what = document.querySelector(".install .sub"), command = document.getElementById("command");
     if (!zip || !how || !what || !command) return;
@@ -47,37 +47,54 @@ if (window === window.top) {
     said.setAttribute("role", "status");
     zip.replaceWith(both);
     both.append(put, zip, said);
-    const was = [how.textContent, [...what.childNodes]];
     const fresh = () => {
       put.textContent = "Put it in Momentum Mod";
       put.disabled = false;
       said.textContent = "";
-      how.textContent = was[0];
-      what.replaceChildren(...was[1]);
+      how.textContent = "Not in the game yet";
+      what.textContent = "Press the button, or extract the ZIP into the game folder yourself. Then run this in the console.";
     };
     fresh();
-    // (another map is ready: the page changes the link)
-    new MutationObserver(fresh).observe(zip, { attributes: true, attributeFilter: ["href"] });
-    put.addEventListener("click", async () => {
+    // auto: the app does it, nobody pressed the button (then nothing is asked, and nothing of theirs replaced)
+    const go = async (auto) => {
       const url = zip.href, now = () => zip.href === url;
       put.disabled = true;
       put.textContent = "Putting it there…";
       said.textContent = "";
-      let r = await ipcRenderer.invoke("port-start", url).catch((err) => ({ error: err.message }));
+      let r = await ipcRenderer.invoke("port-start", url, auto).catch((err) => ({ error: err.message }));
       if (r?.ready) {
+        const end = ipcRenderer.invoke("port-result").catch((err) => ({ error: err.message }));
         Object.assign(document.createElement("a"), { href: url, download: zip.download }).click();
-        r = await ipcRenderer.invoke("port-result").catch((err) => ({ error: err.message }));
+        r = await end;
       }
       if (!now()) return;
       if (!r?.map) {
         fresh();
-        said.textContent = r?.error || "";
+        const { map, zones, name } = r?.other || {};
+        if (r?.missing) said.textContent = "Momentum Mod wasn’t found on this computer. Press the button to show where it is.";
+        else if (name) said.textContent = `Your game already has ${map ? `a different ${name}` : `other timer zones for ${name}`}, so nothing was changed. Press the button to replace ${map && zones ? "the map and its zones" : map ? "it" : "them"}.`;
+        else said.textContent = r?.error || "";
         return;
       }
       put.textContent = r.there ? "Already there" : "It’s in Momentum Mod";
       how.textContent = r.there ? "Momentum Mod already has this map" : r.zones ? "The map and its timer zones are in the game" : "The map is in the game, without timer zones";
       what.textContent = "Open the console in game (~) and run this.";
-    });
+    };
+    put.addEventListener("click", () => go(false));
+    // (a map is ready: the page changes the link)
+    new MutationObserver(() => {
+      fresh();
+      if (zip.href.startsWith("blob:")) go(true);
+    }).observe(zip, { attributes: true, attributeFilter: ["href"] });
+
+    // the page's own words are about a ZIP to unpack
+    const intro = document.querySelector(".intro p"), steps = document.querySelectorAll("#guide ol li");
+    if (intro) intro.replaceChildren("Paste a KSF link or map name. The Momentum Mod map", Object.assign(document.createElement("br"), { className: "wide" }), " and its timer zones go straight into your game.");
+    if (steps.length === 4) {
+      steps[0].textContent = "Paste a KSF link or map name and press Get map. The app puts the map and its timer zones into Momentum Mod’s folder by itself.";
+      steps[1].textContent = "If you already have a different version of that map, the app leaves yours alone until you press the button to replace it.";
+      steps[2].textContent = "If the map lists game assets, make sure those games are installed and mounted in Momentum Mod.";
+    }
   });
 
   // (the replay analyzer has a drop box of its own)

@@ -13,7 +13,7 @@ import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
 import { gameFolder, portSource, putPort } from "./port.js";
 import { Settings, withRecent } from "./settings.js";
-import { momentumReplays } from "./steam.js";
+import { momentumReplays, replaysIn } from "./steam.js";
 import { Updates, updaterFor } from "./updates.js";
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -341,37 +341,43 @@ function download(_ev, item) {
   item.once("done", (_e, state) => toast(state === "completed" ? "saved in Momentum's replays folder: press 2 to play it in game" : "couldn't save the replay :("));
 }
 
-// ── Surfport's "put it in Momentum Mod" (page.cjs) ── the page has the finished ZIP: it says so, "downloads" it, which
-// the app takes over, and hears what came of it
-let porting = null; // { url, game, done, result }
-async function portStart(url) {
-  let game = await gameFolder(await replaysFolder());
+// ── Surfport's maps, put into the game (page.cjs) ── the page has the finished ZIP: it says so, "downloads" it, which
+// the app takes over, and hears what came of it. auto: nobody pressed anything, so nothing is asked and nothing replaced
+let porting = null; // { url, game, auto, done, result }
+async function portStart(url, auto) {
+  let game = (await gameFolder(settings.get("replaysFolder"))) || (await gameFolder((foundReplays ??= await momentumReplays())));
   if (!game) {
+    if (auto) return { missing: true };
     const { filePaths } = await dialog.showOpenDialog(win, { title: "Where is Momentum Mod? (in Steam: right-click it → Manage → Browse local files)", properties: ["openDirectory"] });
     if (!filePaths[0]) return { cancelled: true };
     game = await gameFolder(filePaths[0]);
     if (!game) return { error: "that isn't momentum mod's folder. in steam, right-click it and choose Manage → Browse local files to see where it is" };
-    settings.set({ replaysFolder: join(game, "replays") });
+    settings.set({ replaysFolder: await replaysIn(game) });
   }
-  porting = { url, game };
+  porting = { url, game, auto };
   porting.result = new Promise((done) => (porting.done = done));
   return { ready: true };
 }
 function portDone(item) {
-  const { game, done } = porting, zip = join(app.getPath("userData"), "surf", `port-${Date.now()}.zip`);
+  const { game, auto, done } = porting, zip = join(app.getPath("userData"), "surf", `port-${Date.now()}.zip`);
   porting.url = null;
   item.setSavePath(zip);
   item.once("done", async (_ev, how) => {
+    let other = null; // what's there already, when that wasn't asked about
     try {
       if (how !== "completed") throw new Error("the finished map couldn't be saved");
       const put = await putPort(zip, game, { replace: async ({ name, map, zones }) => {
+        if (auto) {
+          other = { name, map, zones };
+          return false;
+        }
         const { response } = await dialog.showMessageBox(win, {
           type: "question", buttons: ["Replace", "Keep mine"], defaultId: 1, cancelId: 1, noLink: true, message: `Momentum Mod already has ${map ? `a different ${name}` : `other timer zones for ${name}`}`,
           detail: [map && "Replacing it takes away the one that's there now.", zones && `The old timer zones are kept next to the new ones, as ${name}.json.old.`].filter(Boolean).join("\n"),
         });
         return response === 0;
       } });
-      done(put ? { ...put, folder: join(game, "maps") } : { cancelled: true });
+      done(put ? { ...put, folder: join(game, "maps") } : other ? { other } : { cancelled: true });
     } catch (err) {
       done({ error: String(err.message || err).slice(0, 200) });
     } finally {
@@ -444,7 +450,7 @@ ipcMain.on("replay-open", (ev, r) => {
   tellShell();
 });
 ipcMain.on("that-is-me", (ev, who) => fromPage(ev) && who && Number.isInteger(who.id) && setMe(who));
-ipcMain.handle("port-start", (ev, url) => (fromPage(ev) && String(url).startsWith(`blob:${SITE}/`) ? portStart(url) : { error: "nothing to put there" }));
+ipcMain.handle("port-start", (ev, url, auto) => (fromPage(ev) && String(url).startsWith(`blob:${SITE}/`) ? portStart(url, auto === true) : { error: "nothing to put there" }));
 ipcMain.handle("port-result", (ev) => (fromPage(ev) ? porting?.result : null));
 ipcMain.on("ask-me", (ev) => fromPage(ev) && ask(state().path));
 ipcMain.on("replay-drop", (ev, path) => fromPage(ev) && typeof path === "string" && REPLAY_FILE.test(path) && openReplayFile(path));

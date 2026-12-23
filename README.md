@@ -20,7 +20,7 @@ Version 1.0.0 also came for macOS and Linux:
 - **Who are you?** It asks the first time: a Steam ID, a name or a profile link. That's whose stats, pbs and maps "mine" are. *Skip* works too: replays, maps and look-ups don't need it, and the pages with your own stats ask again.
 - **The sidebar** has a part for Momentum Mod and one for ksf. Both have your stats, looking up a player, compare, recommend (what to play next), completion, and *in depth*: every map in one table, with your time, place, and which stages and bonuses are done.
 - **Search box** (Ctrl+K): a map (`surreal`), its world record (`surreal wr`), a player, or a pasted link from the site, Momentum Mod, ksf or Steam.
-- **Port to momentum**: ksf maps for Momentum Mod with their timer zones, like [port.ibemeowing.xyz](https://port.ibemeowing.xyz), but it can put them straight into the game. It asks before it replaces a map or zones you already have.
+- **Port to momentum**: ksf maps for Momentum Mod with their timer zones, like [port.ibemeowing.xyz](https://port.ibemeowing.xyz), but they go straight into the game by themselves. A map or zones you already have are only replaced if you say so.
 - **Replay files**: double-click a `.mtv` file, drop it on the window, or use *open replay file* (Ctrl+O).
 - **Save it for the game**, under a replay, puts it straight into Momentum Mod's replays folder.
 - **Settings** (Ctrl+,): whose stats "my stats" are and how much disk space to use.
