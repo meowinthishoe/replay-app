@@ -11,6 +11,10 @@ on:
     tags: ["v*"]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Put the files on this version's release (like v1.5.0), when its own build couldn't. Empty: only make them"
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -101,7 +105,7 @@ jobs:
   # didn't happen can be run again later and adds its own)
   release:
     needs: windows
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -114,14 +118,17 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release || github.ref_name }}
         # (a release already made by hand gets these files, tried on a real Windows, in place of its own)
         run: |
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else gh release create "$GITHUB_REF_NAME" dist/* --title "Surf ${GITHUB_REF_NAME#v}" --generate-notes; fi
+          grep -qx "version: ${TAG#v}" dist/latest.yml || { echo "these files aren't $TAG"; exit 1; }
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" dist/* --clobber
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then gh release create "$TAG" dist/* --title "Surf ${TAG#v}" --generate-notes
+          else echo "there's no release $TAG"; exit 1; fi
 
   release-mac:
     needs: [mac, release]
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -134,4 +141,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          TAG: ${{ inputs.release || github.ref_name }}
+        run: gh release upload "$TAG" dist/* --clobber
