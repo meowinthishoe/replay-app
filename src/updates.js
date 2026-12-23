@@ -1,5 +1,5 @@
-// New versions of the app: looked for on its GitHub releases a moment after the start and every few hours, downloaded in
-// the background, and put in with a restart (or when the app is closed).
+// New versions of the app: looked for on its GitHub releases a moment after its window opens and every few hours,
+// downloaded in the background, and put in with a restart (or when the app is closed).
 import updater from "electron-updater";
 
 const EVERY = 4 * 3600000;
@@ -33,10 +33,15 @@ export class Updates {
     Object.assign(this.state, changes);
     this.changed();
   }
-  start(first = 8000) {
+  start() {
+    if (this.updater) setInterval(() => this.look(), EVERY).unref?.();
+  }
+  // its window was opened: by starting it, or again while it was only next to the clock
+  opened(after = 8000) {
     if (!this.updater) return;
-    setTimeout(() => this.look(), first).unref?.();
-    setInterval(() => this.look(), EVERY).unref?.();
+    clearTimeout(this.soon);
+    this.soon = setTimeout(() => this.look(), after);
+    this.soon.unref?.();
   }
   look() {
     if (!this.updater || ["looking", "loading", "ready"].includes(this.state.step)) return;

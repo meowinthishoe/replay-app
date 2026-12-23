@@ -425,6 +425,7 @@ function createWindow() {
   layout();
   load(home());
   if (!settings.get("me") && !settings.get("asked")) ask("/surf");
+  updates.opened();
 }
 // after an update: what changed, once. (busy: it was started to open a replay. Then the next time)
 function tellNews(busy) {

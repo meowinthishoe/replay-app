@@ -16,7 +16,7 @@ Version 1.0.0 also came for Linux:
 
 - **Ubuntu, Debian, Mint**: `sudo apt install ./Surf-1.0.0-linux-amd64.deb`. **Any other Linux**: `chmod +x` the `.AppImage` and open it.
 
-**Updates**: on Windows, the app looks for a new version by itself (and with *look for updates* in the settings), downloads it, and offers to restart into it. It gets them from this repo's Releases page, which it can only read while the repo is public. Version 1.0.0 can't do this yet: install a newer one over it, it keeps the settings. On a Mac the app can't update itself without that certificate: download the new version and put it over the old one, the settings stay.
+**Updates**: on Windows, the app looks for a new version every time you open it and every few hours (and with *look for updates* in the settings), downloads it, and offers to restart into it. It gets them from this repo's Releases page, which it can only read while the repo is public. Version 1.0.0 can't do this yet: install a newer one over it, it keeps the settings. On a Mac the app can't update itself without that certificate: download the new version and put it over the old one, the settings stay.
 
 ## Using it
 
