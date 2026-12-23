@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { background, gate, kind } from "../src/gate.js";
+
+const at = (what) => `https://api.momentum-mod.org/v1/runs?${what}`;
+
+// a pretend clock and a pretend Momentum that counts like the real one
+function rig({ minute = 200, second = 20, takes = 50 } = {}) {
+  let t = 1e12;
+  const due = [], seen = [], refused = [];
+  const later = (fn, ms) => (due.push({ at: t + ms, fn }), due.at(-1));
+  let start = 0, used = 0, sec = [];
+  const fetch = (url) =>
+    new Promise((resolve) => {
+      if (t - start >= 60000) [start, used] = [t, 0];
+      sec = sec.filter((x) => t - x < 1000);
+      const reset = String(Math.ceil((start + 60000 - t) / 1000));
+      let res;
+      if (used >= minute) res = new Response(null, { status: 429, headers: { "retry-after-long": reset } });
+      else if (sec.length >= second) res = new Response(null, { status: 429, headers: { "retry-after-short": "1" } });
+      else {
+        used++;
+        sec.push(t);
+        seen.push({ url, at: t });
+        res = new Response("{}", { headers: { "x-ratelimit-remaining-long": String(minute - used), "x-ratelimit-reset-long": reset } });
+      }
+      if (res.status === 429) refused.push(url);
+      later(() => resolve(res), takes);
+    });
+  const run = async (until) => {
+    for (let i = 0; i < 20000 && !until(); i++) {
+      await new Promise((r) => setImmediate(r));
+      due.sort((a, b) => a.at - b.at);
+      const next = due.shift();
+      if (!next) continue;
+      t = Math.max(t, next.at);
+      next.fn();
+    }
+    await new Promise((r) => setImmediate(r));
+  };
+  return { ask: gate(fetch, { now: () => t, later }), run, seen, refused, use: (n) => ((start = t), (used = n)), clock: () => t };
+}
+
+test("300 requests at once: all answered, none refused, never too many a second", async () => {
+  const r = rig();
+  let done = 0;
+  for (let i = 0; i < 300; i++) r.ask(at(`u${i}`)).then((res) => res.ok && done++);
+  await r.run(() => done === 300);
+  assert.equal(done, 300);
+  assert.equal(r.refused.length, 0);
+  for (const s of r.seen) assert.ok(r.seen.filter((x) => x.at >= s.at && x.at < s.at + 1000).length <= 20);
+});
+
+test("background work leaves room, and what's on screen goes ahead of it", async () => {
+  const r = rig();
+  let quiet = 0, asked = null;
+  background.run(true, () => {
+    for (let i = 0; i < 180; i++) r.ask(at(`b${i}`)).then(() => quiet++);
+  });
+  await r.run(() => quiet >= 125);
+  const t = r.clock();
+  r.ask(at("screen")).then(() => (asked = r.clock()));
+  await r.run(() => asked);
+  assert.ok(asked - t < 1500, `took ${asked - t} ms`);
+  const first = r.seen[0].at;
+  assert.ok(r.seen.filter((s) => s.url.includes("?b") && s.at < first + 59000).length <= 131);
+  await r.run(() => quiet === 180);
+  assert.equal(quiet, 180);
+});
+
+test("something else used the minute up: waits for the next one and asks again", async () => {
+  const r = rig();
+  r.use(200);
+  let res = null;
+  const t = r.clock();
+  r.ask(at("late")).then((x) => (res = x));
+  await r.run(() => res);
+  assert.equal(res.status, 200);
+  assert.equal(r.refused.length, 1);
+  assert.ok(r.clock() - t >= 59000 && r.clock() - t < 63000);
+});
+
+test("each kind of question has its own allowance", async () => {
+  assert.equal(kind("https://api.momentum-mod.org/v1/maps/5/leaderboard?take=1"), "v1/maps/*/leaderboard");
+  assert.equal(kind("https://api.momentum-mod.org/v1/maps?take=1"), "v1/maps");
+  assert.equal(kind("https://api.momentum-mod.org/v1/maps/surf_x"), kind("https://api.momentum-mod.org/v1/maps/7?expand=stats"));
+  const r = rig({ minute: 1e9 });
+  let done = 0;
+  for (let i = 0; i < 180; i++) for (const what of ["maps", "runs"]) r.ask(`https://api.momentum-mod.org/v1/${what}?${i}`).then(() => done++);
+  const t = r.clock();
+  await r.run(() => done === 360);
+  assert.ok(r.clock() - t < 30000, `took ${r.clock() - t} ms`);
+});
+
+test("answers that don't say what's left don't stop the queue for good", async () => {
+  let t = 1e12, n = 0;
+  const due = [];
+  const ask = gate(async () => new Response("{}"), { now: () => t, later: (fn, ms) => (due.push({ at: t + ms, fn }), due.at(-1)) });
+  for (let i = 0; i < 450; i++) background.run(true, () => ask(at(i)).then(() => n++));
+  for (let i = 0; i < 5000 && n < 450; i++) {
+    await new Promise((r) => setImmediate(r));
+    due.sort((a, b) => a.at - b.at);
+    const next = due.shift();
+    if (next) t = Math.max(t, next.at), next.fn();
+  }
+  assert.equal(n, 450);
+});

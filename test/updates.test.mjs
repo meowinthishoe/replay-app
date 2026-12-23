@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { Updates } from "../src/updates.js";
+
+const rig = (check) => {
+  const u = Object.assign(new EventEmitter(), { looked: 0, checkForUpdates: () => (u.looked++, check(u)), quitAndInstall: (...a) => (u.restarted = a) });
+  const seen = [], up = new Updates({ updater: u, changed: () => seen.push(up.state.step) });
+  return { u, up, seen };
+};
+
+test("updates: found, downloaded, and put in with a restart", async () => {
+  const { u, up, seen } = rig(async (u) => u.emit("update-available", { version: "9.0.0" }));
+  up.restart();
+  assert.equal(u.restarted, undefined); // (nothing to put in yet)
+  await up.look();
+  assert.deepEqual(up.state, { on: true, step: "loading", version: "9.0.0", percent: 0 });
+  u.emit("download-progress", { percent: 41.7 });
+  u.emit("download-progress", { percent: 41.9 });
+  assert.equal(up.state.percent, 41);
+  assert.equal(seen.length, 3);
+  up.look();
+  assert.equal(u.looked, 1); // (not again while it's downloading)
+  u.emit("update-downloaded", { version: "9.0.0" });
+  assert.equal(up.state.step, "ready");
+  up.restart();
+  assert.deepEqual(u.restarted, [true, true]);
+});
+
+test("updates: no connection is said, and the next look tries again", async () => {
+  const { u, up } = rig(async (u) => (u.emit("error", new Error("net::ERR_INTERNET_DISCONNECTED")), Promise.reject(new Error("net"))));
+  const say = console.error;
+  console.error = () => {};
+  await up.look();
+  console.error = say;
+  assert.equal(up.state.step, "failed");
+  up.look();
+  assert.equal(u.looked, 2);
+});
+
+test("updates: an app that wasn't installed doesn't look for any", () => {
+  const up = new Updates({ updater: null });
+  up.start();
+  up.look();
+  up.restart();
+  assert.equal(up.state.on, false);
+});

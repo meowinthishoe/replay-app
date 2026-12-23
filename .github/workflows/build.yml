@@ -1,0 +1,79 @@
+# Windows only. Every push runs the quick checks. The installer is made when asked (Actions → build → Run workflow) or
+# when a version is tagged (git tag v1.1.0 && git push --tags, or a release made on the Releases page), which also puts it
+# on that page: installed apps find it there and update themselves (latest.yml says which version it is, the blockmap which
+# parts of it changed). It's installed and started for real before it counts as made.
+# (in a private repo Windows minutes count twice towards the month's free ones)
+name: build
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      INSTALLER: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - if: env.INSTALLER == 'true'
+        run: npm run dist
+      - name: install and start it
+        if: env.INSTALLER == 'true'
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath (Get-Item dist/Surf-*.exe).FullName -ArgumentList "/S"
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Surf.exe | Select-Object -First 1
+          node test/smoke.mjs $app.FullName
+      - if: always() && env.INSTALLER == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: pictures
+          path: test-output
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: env.INSTALLER == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Surf-Windows
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  release:
+    needs: windows
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: Surf-Windows
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # (a release already made by hand gets these files, tried on a real Windows, in place of its own)
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else gh release create "$GITHUB_REF_NAME" dist/* --title "Surf ${GITHUB_REF_NAME#v}" --generate-notes; fi

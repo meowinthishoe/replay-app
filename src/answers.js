@@ -1,0 +1,234 @@
+// /api/surf's answers: worked out on this computer by the site's own code, kept, and shown again while they're
+// recent. The site is asked when that fails, and for the two things only it has:
+//   - my points history: it saves the totals every hour, the app only while it's open;
+//   - my ranks the first time, while the app works out its own (a few maps every few seconds).
+// For anyone but the site owner, "mine" on the site is another person: never asked. Their ranks come from the site's
+// "find your stats" at first (standIn), like the owner's from the site's own page.
+// Nobody has to say who they are: without a "me", what's about me says how to, and maps come without anyone's runs.
+// With neither (no connection), the last answer is shown however old it is.
+import { gunzipSync, gzipSync } from "node:zlib";
+
+const LISTED = ["ksf-replay", "share", "boards", "board", "mappage", "maps", "run", "completion", "recommend", "recent", "ksf", "ksf-board", "ksf-parses",
+  "ksf-records", "ksf-maps", "closecalls", "goals", "compare", "runs"];
+// my own page: nothing named, or only all / step
+export const isBase = (q) => !LISTED.some((k) => q.has(k));
+// whether the answer depends on who "me" is
+export function isMine(q) {
+  if (isBase(q)) return true;
+  if (q.has("share")) return q.has("cmp") ? ["pb", "times"].includes(q.get("cmp")) : !q.get("user") && !/(?:^|_)wr$/.test(q.get("track") || "pb");
+  if (q.has("compare")) return !q.get("with") && q.get("solo") !== "1" && q.get("all") !== "1" && q.get("step") !== "1";
+  for (const k of ["recommend", "completion", "ksf-parses", "ksf-records"]) if (q.has(k)) return !q.get(k).trim();
+  if (q.has("ksf")) return q.get("vs") === "1";
+  if (q.has("mappage")) return !q.get("player");
+  if (q.has("recent")) return !q.get("vs");
+  if (q.has("closecalls") || q.has("goals") || q.has("runs")) return !q.get("user");
+  return q.has("maps");
+}
+// the same question whatever the order it's asked in, without the parts that only get past a shared copy
+export function answerKey(q) {
+  const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
+  return `/api/surf?${new URLSearchParams(p)}`;
+}
+const SLOW_MS = 4000;
+const seconds = (cache, name) => Number(new RegExp(`(?:^|[\\s,])${name}=(\\d+)`).exec(cache || "")?.[1] || 0);
+
+export const WHO = "say who you are first: press “my stats” on the left";
+// a map or the list of them with nobody's runs on it (the site's copy has its owner's)
+export function nobodys(q, data) {
+  if (q.has("maps")) return { maps: data.maps.map(({ done, group, ...m }) => m), done: 0, level: 1 };
+  if (!q.has("mappage")) return data;
+  return {
+    ...data, me: null, runs: { runs: [], tracks: [] }, wr: data.wr && { ...data.wr, mine: false }, top: (data.top || []).map((r) => ({ ...r, mine: false })),
+    incomplete: data.total == null,
+  };
+}
+
+// what the site says about "me" is about its owner: put right for anyone else
+export function notOwners(data, me) {
+  if (typeof data?.self === "boolean") data.self = me != null && data.user?.id === me;
+  if (Array.isArray(data?.rows)) for (const r of data.rows) if (r?.me) r.me = false;
+  return data;
+}
+
+// the site may be older than the app: it answers a question it doesn't know with its owner's stats, which is no answer
+export const isAnswer = (path, data) => !/[?&]ksf-records=/.test(path) || Array.isArray(data?.maps) || Array.isArray(data?.matches);
+
+// my own question, for the site, where "mine" is its owner's: the same about me by name (null: it has no such question)
+export function namedFor(q, me) {
+  const k = ["completion", "recommend"].find((k) => q.has(k));
+  if (!k || q.get("step") === "1") return null;
+  const p = new URLSearchParams(q);
+  p.set(k, me);
+  return `/api/surf?${p}`;
+}
+
+// both answers know me; the site's points go in when it has the same total (its gains are measured from its
+// hourly saves), else its days go under today's own total
+export function withSitePoints(mine, site) {
+  const put = (part) => {
+    const a = mine?.[part]?.points, b = site?.[part]?.points;
+    if (!a || !b || mine[part].error || site[part].error) return;
+    if (a.total === b.total) mine[part].points = b;
+    else {
+      const days = (x, y) => (Array.isArray(y?.history) && Array.isArray(x?.history) && x.history.length ? [...y.history.filter(([d]) => d < x.history.at(-1)[0]), x.history.at(-1)] : x?.history);
+      if (a.history) a.history = days(a, b);
+      for (const sys of Object.keys(a.by || {})) if (a.by[sys]?.history) a.by[sys].history = days(a.by[sys], b.by?.[sys]);
+    }
+  };
+  put("momentum");
+  put("ksf");
+  return mine;
+}
+
+// store: src/store.js · local(path): the site's code here → { status, headers, body } · quiet(path): the same with
+// nobody waiting for it · site(path): the same from the site · standIn(path): my stats from the site, while the ranks
+// aren't in · owner: whether "me" is the site owner · me: my Momentum ID (or null)
+export function answers({ store, local, quiet = local, site, standIn = site, owner = false, me = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
+  const busy = new Map();
+  let renewed = 0; // "reload" pressed: answers from before then are asked for again
+  const filledKey = `app:filled:${me}`;
+  let filled = me != null && store.run([["GET", filledKey]])[0].result === "1";
+
+  const read = (a) => {
+    let data = null;
+    try {
+      data = JSON.parse(a.body);
+    } catch {}
+    const none = !data || typeof data !== "object";
+    // (stats come in up to two halves, ksf's and Momentum's: failed when every half there is did)
+    const halves = none ? [] : ["ksf", "momentum"].filter((k) => k in data);
+    const failed = halves.length > 0 && halves.every((k) => !data[k] || data[k].error);
+    return { ...a, data, ok: a.status < 400 && !none && !data.error && !failed };
+  };
+  const ask = async (from, path) => {
+    try {
+      const a = read(await from(path));
+      return { ...a, ok: a.ok && isAnswer(path, a.data) };
+    } catch (err) {
+      const data = { error: String(err?.message || err).slice(0, 200) };
+      return { status: 502, headers: {}, data, body: Buffer.from(JSON.stringify(data)), ok: false };
+    }
+  };
+  // the site's copy of my stats, asked for at most every 5 minutes
+  let siteMine = null;
+  const siteBase = async () => {
+    if (!siteMine || now() - siteMine.at > 300000) siteMine = { at: now(), answer: ask(standIn, "/api/surf") };
+    const mine = siteMine, a = await mine.answer;
+    if (!a.ok && siteMine === mine) siteMine = null;
+    return a;
+  };
+
+  // nobody said who they are
+  const told = (data) => ({ status: 200, headers: { "cache-control": "no-store" }, data, ok: true });
+  const cleaned = (q) => (a) => {
+    if (!a.ok) return a;
+    const data = nobodys(q, a.data);
+    return { ...a, data, headers: { ...a.headers, "cache-control": data.incomplete ? "no-store" : `public, s-maxage=${q.has("maps") ? 1800 : 300}, stale-while-revalidate=86400` } };
+  };
+
+  async function work(q) {
+    const path = `/api/surf?${q}`, base = isBase(q), mine = isMine(q);
+    if (mine && me == null) {
+      // (/surf still has ksf's tools under it)
+      if (base) return told({ ksf: { error: WHO } });
+      if (q.has("maps") || q.has("mappage")) return either(path, cleaned(q));
+      return q.has("recent") ? ask(local, path) : told({ error: WHO });
+    }
+    if (base && q.get("all") !== "1") {
+      const theirs = (a) => (q.get("step") === "1" ? { ...a, data: { momentum: a.data.momentum } } : a);
+      if (!filled) {
+        fill();
+        const a = await siteBase();
+        return a.ok ? theirs(a) : ask(local, path);
+      }
+      if (!owner) return ask(local, path);
+      const [here, there] = await Promise.all([ask(local, path), siteBase()]);
+      if (!there.ok) return here;
+      if (!here.ok) return theirs(there);
+      // (one of the two halves didn't load here, like ksf asking for a browser check: the site's)
+      for (const part of ["ksf", "momentum"]) if (here.data[part]?.error && there.data[part] && !there.data[part].error) here.data[part] = there.data[part];
+      return { ...here, data: withSitePoints(here.data, there.data) };
+    }
+    if (base) fill();
+    // (my ranks aren't all in yet: the site has them. ksf's need no working out)
+    if (mine && owner && !filled && ![...q.keys()].some((k) => k.startsWith("ksf"))) {
+      const a = await ask(site, path);
+      return a.ok ? a : ask(local, path);
+    }
+    if (!mine || owner) return either(path);
+    const named = namedFor(q, me);
+    return named ? either(path, undefined, named) : ask(local, path);
+  }
+  // (something big for the first time, like the list of every map: the site is asked as well after a few seconds,
+  // and the first good answer wins. What was read here is kept, so the next time is quick)
+  async function either(path, as = (a) => a, sitePath = path) {
+    const here = ask(local, path).then(as);
+    const first = await Promise.race([here, wait(SLOW_MS)]);
+    if (first?.ok) return first;
+    const there = ask(site, sitePath).then((a) => (owner ? a : { ...a, data: notOwners(a.data, me) })).then(as);
+    const quick = await Promise.race([here.then((a) => (a.ok ? a : there)), there.then((a) => (a.ok ? a : here))]);
+    return quick.ok ? quick : here;
+  }
+
+  // my ranks, worked out a batch at a time until they're all in (the page does it too, but only while it's open)
+  let filling = null;
+  function fill() {
+    if (filled || filling || me == null) return filling;
+    filling = (async () => {
+      for (let errors = 0, i = 0; errors < 8 && i < 2000; i++) {
+        const m = (await ask(quiet, "/api/surf?step=1")).data?.momentum;
+        if (!m || m.error) errors++;
+        else if (!(m.pending > 0 || m.wrPending > 0)) {
+          filled = true;
+          store.run([["SET", filledKey, "1"]]);
+          return;
+        }
+        await wait(!m || m.error ? 30000 : 4500);
+      }
+    })().finally(() => (filling = null));
+    return filling;
+  }
+
+  function renew(key, q) {
+    if (!busy.has(key)) {
+      const job = work(q).then((a) => {
+        const cache = a.headers["cache-control"], body = Buffer.from(JSON.stringify(a.data));
+        const fresh = seconds(cache, "s-maxage") || seconds(cache, "max-age");
+        if (a.ok && !/no-store/.test(cache || "")) store.saveAnswer(key, { at: now(), fresh, stale: seconds(cache, "stale-while-revalidate"), body: gzipSync(body, { level: 1 }) });
+        return { ok: a.ok, status: a.status, body };
+      });
+      busy.set(key, job.finally(() => busy.delete(key)));
+    }
+    return busy.get(key);
+  }
+  const reply = (a, age = 0, extra = {}) => ({ status: a.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", age: String(Math.floor(age)), ...extra }, body: a.body });
+  const savedReply = (row, age, extra) => reply({ status: 200, body: gunzipSync(row.body) }, age, extra);
+
+  return {
+    // → { status, headers, body }
+    async get(q) {
+      const key = answerKey(q);
+      // (the next batch of ranks: never an old answer)
+      if (q.get("step") === "1") return reply(await renew(key, q));
+      const row = store.answer(key), age = row ? Math.max(0, (now() - row.at) / 1000) : Infinity;
+      if (row && row.at >= renewed) {
+        if (age < row.fresh) return savedReply(row, age);
+        if (age < row.fresh + row.stale) {
+          renew(key, q).catch(() => {});
+          return savedReply(row, age);
+        }
+      }
+      const a = await renew(key, q);
+      if (a.ok || !row) return reply(a);
+      return savedReply(row, age, { "x-surf-saved": String(row.at) });
+    },
+    renewAll() {
+      renewed = now();
+      siteMine = null;
+    },
+    fill,
+    get filled() {
+      return filled;
+    },
+  };
+}

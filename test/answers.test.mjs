@@ -1,0 +1,192 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { WHO, answerKey, answers, isBase, isMine, withSitePoints, namedFor } from "../src/answers.js";
+import { Store } from "../src/store.js";
+
+const q = (s) => new URLSearchParams(s);
+const good = (data, cache = "public, s-maxage=60, stale-while-revalidate=600") => ({ status: 200, headers: { "cache-control": cache }, body: Buffer.from(JSON.stringify(data)) });
+const body = (a) => JSON.parse(a.body);
+const rig = ({ local, site, ...more }) => {
+  const seen = { local: [], site: [] };
+  let now = 1e12;
+  const store = new Store(":memory:", { now: () => now });
+  const a = answers({
+    store, me: 7, now: () => now, wait: () => new Promise(() => {}), ...more,
+    local: async (p) => (seen.local.push(p), local(p)), site: async (p) => (seen.site.push(p), site(p)),
+  });
+  return { a, seen, store, later: (s) => (now += s * 1000) };
+};
+const down = () => { throw new Error("net::ERR_INTERNET_DISCONNECTED"); };
+
+test("which questions are about me", () => {
+  for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5"]) assert.equal(isMine(q(s)), true, s);
+  for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc"]) assert.equal(isMine(q(s)), false, s);
+  assert.equal(isBase(q("t=1&all=1")), true);
+  assert.equal(isBase(q("ksf=bob")), false);
+});
+
+test("the same question has one key", () => {
+  assert.equal(answerKey(q("share=a&track=wr&t=99")), answerKey(q("track=wr&share=a")));
+  assert.notEqual(answerKey(q("share=a&track=wr")), answerKey(q("share=a&track=s1")));
+});
+
+test("answers are kept while fresh, then shown while a new one is worked out", async () => {
+  let n = 0;
+  const { a, seen, later } = rig({ local: () => good({ n: ++n }), site: down });
+  assert.equal(body(await a.get(q("boards=1"))).n, 1);
+  later(59);
+  assert.equal(body(await a.get(q("boards=1"))).n, 1);
+  assert.equal(seen.local.length, 1);
+  later(2);
+  const old = await a.get(q("boards=1"));
+  assert.equal(body(old).n, 1);
+  assert.equal(old.headers.age, "61");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(body(await a.get(q("boards=1"))).n, 2);
+  assert.equal(seen.site.length, 0);
+});
+
+test("reload asks again even while an answer is fresh", async () => {
+  let n = 0;
+  const { a, later } = rig({ local: () => good({ n: ++n }), site: down });
+  await a.get(q("boards=1"));
+  later(1);
+  a.renewAll();
+  assert.equal(body(await a.get(q("boards=1"))).n, 2);
+  assert.equal(body(await a.get(q("boards=1"))).n, 2);
+});
+
+test("the site is asked when this computer can't work it out, and the last answer shown when neither can", async () => {
+  let up = true;
+  const { a, seen, later } = rig({ local: () => good({ error: "Momentum isn't answering" }), site: () => (up ? good({ from: "site" }) : down()) });
+  assert.equal(body(await a.get(q("board=surf_x"))).from, "site");
+  up = false;
+  later(1e5);
+  const saved = await a.get(q("board=surf_x"));
+  assert.equal(body(saved).from, "site");
+  assert.ok(saved.headers["x-surf-saved"]);
+  // never answered before: this computer's own error, not the site's
+  assert.match(body(await a.get(q("board=surf_y"))).error, /Momentum/);
+  assert.equal(seen.site.length, 3);
+});
+
+test("someone else's app never gets the site owner's stats", async () => {
+  const { a, seen } = rig({ local: () => good({ error: "down" }), site: () => good({ mine: "the owner's" }), standIn: down, owner: false });
+  for (const s of ["", "maps=1", "share=surf_x", "closecalls=1"]) assert.equal(body(await a.get(q(s))).error, "down", s);
+  assert.equal(seen.site.length, 0);
+});
+
+test("the owner's page: the site's answer until the ranks are in, then this computer's with the site's points", async () => {
+  let pending = 3;
+  const points = (total, v) => ({ total, v, history: [["2026-01-01", v], ["2026-01-02", total]] });
+  let release;
+  const { a, store, later } = rig({
+    owner: true,
+    wait: () => new Promise((r) => (release = r)),
+    local: () => good({ ksf: { error: "browser check" }, momentum: { from: "here", pending, points: points(100, 1) } }),
+    site: () => good({ ksf: { from: "site", points: points(5, 9) }, momentum: { from: "site", pending: 0, points: points(100, 9) } }),
+  });
+  assert.equal(body(await a.get(q(""))).momentum.from, "site");
+  assert.equal(a.filled, false);
+  pending = 0;
+  while (!a.filled) await new Promise((r) => setTimeout(r, 1)), release?.();
+  later(1);
+  a.renewAll();
+  const d = body(await a.get(q("")));
+  assert.equal(d.momentum.from, "here");
+  assert.equal(d.momentum.points.v, 9);
+  assert.equal(d.ksf.from, "site");
+  // remembered for the next start
+  assert.equal(store.run([["GET", "app:filled:7"]])[0].result, "1");
+});
+
+test("a newer total here keeps its own points, over the site's days", () => {
+  const d = withSitePoints(
+    { momentum: { points: { total: 120, gained: "here", history: [["d1", 1], ["d3", 120]] } } },
+    { momentum: { points: { total: 100, gained: "site", history: [["d1", 10], ["d2", 90], ["d3", 100]] } } },
+  );
+  assert.deepEqual(d.momentum.points, { total: 120, gained: "here", history: [["d1", 10], ["d2", 90], ["d3", 120]] });
+});
+
+test("my stats come from the site at once while the ranks are still being worked out here", async () => {
+  const { a } = rig({ owner: true, site: () => good({ momentum: { n: "site" } }), local: () => new Promise(() => {}) });
+  assert.equal(body(await a.get(q(""))).momentum.n, "site");
+});
+
+test("slow here: the site is asked too, and the first good answer wins", async () => {
+  const soon = (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 5)));
+  const slow = rig({ local: () => new Promise(() => {}), site: () => good({ n: "site" }), wait: soon });
+  assert.equal(body(await slow.a.get(q("boards=1"))).n, "site");
+  const back = rig({ local: () => new Promise((r) => setTimeout(() => r(good({ n: "here" })), 15)), site: down, wait: soon });
+  assert.equal(body(await back.a.get(q("boards=1"))).n, "here");
+  // someone else's app never asks the site about "me", however long it takes
+  const other = rig({ local: () => new Promise((r) => setTimeout(() => r(good({ n: "here" })), 15)), site: () => good({ n: "site" }), wait: soon });
+  assert.equal(body(await other.a.get(q("closecalls=1"))).n, "here");
+  assert.equal(other.seen.site.length, 0);
+});
+
+test("someone else's stats: from the site's look-up of them until their ranks are in", async () => {
+  let pending = 2, release;
+  const { a, seen, later } = rig({
+    owner: false, site: () => good({ momentum: { n: "the owner's" } }), standIn: () => good({ ksf: {}, momentum: { n: "looked up" } }),
+    wait: () => new Promise((r) => (release = r)), local: () => good({ ksf: {}, momentum: { n: "here", pending } }),
+  });
+  assert.equal(body(await a.get(q(""))).momentum.n, "looked up");
+  assert.deepEqual(body(await a.get(q("step=1"))), { momentum: { n: "looked up" } });
+  pending = 0;
+  while (!a.filled) await new Promise((r) => setTimeout(r, 1)), release?.();
+  later(1);
+  a.renewAll();
+  assert.equal(body(await a.get(q(""))).momentum.n, "here");
+  assert.equal(seen.site.length, 0);
+});
+
+test("nobody said who they are: what's about me says so, and never comes from anywhere", async () => {
+  const { a, seen } = rig({ me: null, local: () => good({ n: "here" }), site: () => good({ n: "the owner's" }) });
+  for (const s of ["share=surf_x", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf=bob&vs=1", "goals=surf_x", "closecalls=1", "runs=5"]) assert.deepEqual(body(await a.get(q(s))), { error: WHO }, s);
+  assert.deepEqual(body(await a.get(q(""))), { ksf: { error: WHO } });
+  assert.deepEqual([seen.local, seen.site], [[], []]);
+  // look-ups of other people work the same
+  assert.equal(body(await a.get(q("compare=bob&solo=1"))).n, "here");
+  a.fill();
+  assert.equal(seen.local.length, 1);
+});
+
+test("nobody said who they are: maps come without the site owner's runs", async () => {
+  const list = { maps: [{ map: "surf_x", tier: 1, done: true, group: "g1" }, { map: "surf_y", tier: 2 }], done: 1, level: 5 };
+  const map = { map: "surf_x", total: 9, me: { time: "1:00" }, runs: { runs: [1], tracks: [1] }, wr: { by: "a", mine: true }, top: [{ rank: 1, mine: true }, { rank: 2, mine: false }], incomplete: false };
+  const { a } = rig({ me: null, local: down, site: (p) => good(/mappage/.test(p) ? map : list) });
+  assert.deepEqual(body(await a.get(q("maps=1"))), { maps: [{ map: "surf_x", tier: 1 }, { map: "surf_y", tier: 2 }], done: 0, level: 1 });
+  assert.deepEqual(body(await a.get(q("mappage=surf_x"))), { map: "surf_x", total: 9, me: null, runs: { runs: [], tracks: [] }, wr: { by: "a", mine: false }, top: [{ rank: 1, mine: false }, { rank: 2, mine: false }], incomplete: false });
+});
+
+test("the site's answers say who its owner is, not who I am", async () => {
+  const site = (p) => good(/ksf/.test(p) ? { rows: [{ rank: 1, me: true }, { rank: 2 }] } : { user: { id: /me/.test(p) ? 7 : 60 }, self: !/me/.test(p) });
+  const { a } = rig({ local: down, site });
+  assert.equal(body(await a.get(q("completion=owner"))).self, false);
+  assert.equal(body(await a.get(q("completion=me"))).self, true);
+  assert.equal(body(await a.get(q("ksf-board=surf_x"))).rows[0].me, false);
+  const owner = rig({ owner: true, me: 60, local: down, site });
+  assert.equal(body(await owner.a.get(q("completion=owner"))).self, true);
+});
+
+test("something slow about me is asked of the site by name", async () => {
+  assert.equal(namedFor(q("completion="), 7), "/api/surf?completion=7");
+  assert.equal(namedFor(q("recommend=&t=5"), 7), "/api/surf?recommend=7&t=5");
+  for (const s of ["all=1", "step=1", "ksf-parses=", "share=surf_x"]) assert.equal(namedFor(q(s), 7), null, s);
+  const { a, seen } = rig({ local: () => new Promise(() => {}), site: () => ({ status: 200, headers: {}, body: JSON.stringify({ self: false, user: { id: 7 }, maps: [] }) }), wait: async () => {} });
+  assert.equal(JSON.parse((await a.get(q("completion="))).body).self, true);
+  assert.deepEqual(seen.site, ["/api/surf?completion=7"]);
+});
+
+test("a site older than the app: its stats aren't the answer to a new question", async () => {
+  const stats = { status: 200, headers: {}, body: JSON.stringify({ ksf: { stats: {} }, momentum: { stats: {} } }) };
+  const records = { status: 200, headers: {}, body: JSON.stringify({ self: true, maps: [{ map: "surf_x" }] }) };
+  for (const owner of [true, false]) {
+    const { a, seen } = rig({ owner, local: () => records, site: () => stats, wait: async () => {} });
+    assert.equal(body(await a.get(q("ksf-records="))).maps.length, 1);
+    assert.ok(seen.local.includes("/api/surf?ksf-records="));
+    const broken = rig({ owner, local: down, site: () => stats, wait: async () => {} });
+    assert.match(body(await broken.a.get(q("ksf-records=bob"))).error, /DISCONNECTED/);
+  }
+});

@@ -1,0 +1,51 @@
+# How the installer is made (`npm run dist`). Only Windows' is, for now: .github/workflows/build.yml. The Linux and
+# macOS parts below work, but nothing uses them.
+appId: xyz.ibemeowing.surf
+productName: Surf
+directories:
+  buildResources: build
+files:
+  - package.json
+  - src/**
+  - site/**
+electronLanguages: [en-US]
+artifactName: Surf-${version}-${os}-${arch}.${ext}
+toolsets:
+  # (starts without the old libfuse2, and keeps Chromium's sandbox wherever the system lets it)
+  appimage: 1.0.3
+fileAssociations:
+  - ext: mtv
+    name: Momentum Mod replay
+    description: Momentum Mod replay
+    mimeType: application/x-momentum-replay
+    role: Viewer
+linux:
+  target: [AppImage, deb]
+  # (Debian has another program called "surf")
+  executableName: surf-desktop
+  icon: build/icons
+  category: Game
+  synopsis: Surf replays, stats and lookups
+  maintainer: meowinthishoe <meowinthishoe@users.noreply.github.com>
+deb:
+  packageName: surf-desktop
+mac:
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+  category: public.app-category.games
+  # no Apple developer account: signed by nobody, which Apple's own chips need at the least
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+# where the installed app looks for new versions (src/updates.js): the Releases page, which has to be public for that
+publish:
+  provider: github
+  owner: meowinthishoe
+  repo: replay-app
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false

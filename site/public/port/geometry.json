@@ -1,0 +1,254 @@
+{
+ "surf_aqua_fix": {
+  "sha1": "621e49e5be8395f7ce5474058c527a68884d5e19",
+  "geometry": "81d83b1f1e4be2d56b8f7c27595ba6cc985b6ea356faf5a294a7930b58c5f39b"
+ },
+ "surf_ardon_fix": {
+  "sha1": "4967825dc7433367592d2d2c04e211a709c3e9dd",
+  "geometry": "e7d7c8d9b605d1f5ff39fda4d82c1374e5c6447d11a61e2aa477fa8634aa7e29"
+ },
+ "surf_autosave_fix": {
+  "sha1": "6acc2db0a4d37fced3bab404bf9d7a5541802724",
+  "geometry": "669e6ded0198715760658b51f2837fc8f07580668f49d99497de1b4ea8cd3da6"
+ },
+ "surf_benevolent_refix": {
+  "sha1": "5f3486f2ff6eb2d303221ccb626fec5ecfea714d",
+  "geometry": "68b7c9dc63e34fffd4d60db0c3cf63e3ee86178cdec64e069cd2fe2abceba824"
+ },
+ "surf_calycate_ksf": {
+  "sha1": "8a056c4bf993e218dd9a2131da5e2e28ebe075d8",
+  "geometry": "1381ae1ac19012774f67ad4ba71112dba2bc53d1ae687a53674a91b9f82a883d"
+ },
+ "surf_cavemissile_fix": {
+  "sha1": "e5bdafe2a7a643f0a7740b3a0a817fd76ece2972",
+  "geometry": "60b10977047886c65a6003acbecccc1d6eeefa74aad320fbd2c54926bef16774"
+ },
+ "surf_chaos_fix": {
+  "sha1": "b3c39ca2cbd62e33225d78cfd334122f66bd9c47",
+  "geometry": "9d3ba839a4648b39a6d53bb33c87c54a60a0916b8f90c560f1a4462927cc1359"
+ },
+ "surf_chateau_fix": {
+  "sha1": "00f87d95999b7913725fc685b9e94063fc61dcbf",
+  "geometry": "8d540677838cf9399993d3e1dee6b101f385ff1c96a6424ebdc0f743d5016c17"
+ },
+ "surf_cinnamon_fix": {
+  "sha1": "642d5f13c0a05130f19fd0f62dad582888913e67",
+  "geometry": "c7a1ff2ba5755ff197d5d120d0a9ae737358e1a40a6b5e19f596cf44d5a212fb"
+ },
+ "surf_cubic_ksf": {
+  "sha1": "3fb22608f839428e538c8829e209ac03f74a7fe5",
+  "geometry": "e75049378ceae35b95e6a83ade30425ed142f82b9284bfe25f1e688de6acde26"
+ },
+ "surf_cyberwave_ksf": {
+  "sha1": "37109649b0450fdb9232bf2c8f45479b8d9de36c",
+  "geometry": "f10257ee6769d29a353e9ebbb7b3462b4732b8b9fc688daffe7299fe631a376b"
+ },
+ "surf_derpis_ksf": {
+  "sha1": "9732ac6e2fd3659e45c135083df713b7158a36af",
+  "geometry": "c185a754af25aae5c33479d35a000bfe0af587d0ef82044dc309a7e30496a9c2"
+ },
+ "surf_doodles_njv": {
+  "sha1": "30ec500834c538b462c23c5426e3572bdb5c505b",
+  "geometry": "ecc084ded1a8410c455d4a796ae0b5ed2e72df43f22eb530fee1f04ca087957d"
+ },
+ "surf_eon_fix": {
+  "sha1": "5c768fd150aa6102066838f4348d132e190cbbdd",
+  "geometry": "b50f79a00fa5f21abdfacc08433f7cba756dab5fd0faba0bc1dbf532b15c653a"
+ },
+ "surf_eryr2_fix": {
+  "sha1": "b4e619211c8e010e7cdae277529c4b46c7d5a089",
+  "geometry": "13b5bbb2ed13bbe095e30050d234ca1adfca8ae4b4097c5c251296247c769d9c"
+ },
+ "surf_fiellu_ksf": {
+  "sha1": "0a41c2324d9e093d809f24a7bd7ff6206241b227",
+  "geometry": "ff6934c24172c8a9deb6982255efdc2de0bfadaa585cf5f814620a3874e009c0"
+ },
+ "surf_flow_ksf": {
+  "sha1": "0033977766e0d6026f54da3417713793e806fab7",
+  "geometry": "18efbfde309110b7f85dfd19617894fb41e32a0dc250bdd2c83990a293e8aef0"
+ },
+ "surf_flyin_fortress_fix": {
+  "sha1": "083c6c529e3bf25cca2fbcc5e723848d941899e0",
+  "geometry": "720dc671d70290fdb43ada6d73f3fadf24c83dd565c5fcbe8a00e98814d88e6d"
+ },
+ "surf_fortress_ksf": {
+  "sha1": "5ef414eb432926d2dcfb17ff9b6834a33f8dc542",
+  "geometry": "1dfe1e847160d464bb4f7e45b6939c6d83b4ddc059eb1e6afeba1aac488c73ae"
+ },
+ "surf_fortum_fix": {
+  "sha1": "96c3937abec91e9bbe50edc7797fbb47b627ccd1",
+  "geometry": "f79855e079f50804c6c830938f36f88619e86cef2cdc8d2e57c971666955b32c"
+ },
+ "surf_frequency_njv": {
+  "sha1": "30498f1a92494d6e9b6741a998f38abc3d187bcd",
+  "geometry": "7e1d44e9f72e3643f4d25398c1bf02437f195e7517973005af1c93ece8032879"
+ },
+ "surf_glass7_ksf": {
+  "sha1": "c35a14c3f26f607da21eeda090045ab2283dd6e6",
+  "geometry": "a97be4da6416bea1d1ca03d90e445b277752c54efe929d818bbfde467f9b67a8"
+ },
+ "surf_greek_ksf": {
+  "sha1": "d0073c6102e68042bf597376a8fb8d500b6b4ea8",
+  "geometry": "fba831d537ffab0e0d0c4940b7538a47654998e98b9c1e19048918e3b99b1a49"
+ },
+ "surf_grid_ksf": {
+  "sha1": "a70d15c6429b2947fe9ad4c6becc4084ac2f7230",
+  "geometry": "679f1496fd4ebf1ead18afaf489c7535f3ce57ab6675646916fda19adf50efe9"
+ },
+ "surf_harmony_fix": {
+  "sha1": "eb4b4204aa59de6990bdce05dd41393fe8fa90e2",
+  "geometry": "7a52192b8ac78c1c5888aee11b765028ff22d808db52fb91dbbb12a9148e205e"
+ },
+ "surf_heaven_njv": {
+  "sha1": "1e3f070ab5140bccff046266f74b88db9532c4e9",
+  "geometry": "3bc03aff13cf3019269fe53dd5a4e6f2d3077f291e6ea746ac4a15d2775528a8"
+ },
+ "surf_hotwheels_fix": {
+  "sha1": "b852f4c60c953ae704f9fd09655bb0eb6a4b8f8c",
+  "geometry": "c4b8c7c7576b0d57e7a27719a0c5b2e939ff3ea6ea4619d6b2c253b5a3f851a1"
+ },
+ "surf_lament_ksf": {
+  "sha1": "d5a74fb85f74ac83183dba85f87f9377005bcd66",
+  "geometry": "4ebff6e6466ed7699c0e96d1863368bef1cb7f37525af4037de2fbab768daa43"
+ },
+ "surf_leesriize_ksf": {
+  "sha1": "16adceb78e828ff11e44c698face52e4330c3c5c",
+  "geometry": "b51d32581ed39e8e79a6b0fc5aab539e049c2982f58faa9e21a95b096b34c962"
+ },
+ "surf_listless_ksf": {
+  "sha1": "da662b99daa0e76ed5de9a8b8d1e3faaf4b8c85c",
+  "geometry": "093558cf0b8a201f8859cc5315247634b296bc007725cf577e3f77892af33a87"
+ },
+ "surf_medley_fix": {
+  "sha1": "73421f62ae6bfd826e2954d9cb97cbbfb6f942b9",
+  "geometry": "3912818757f910bc1f6a13725c8cd6426cd080b17b63594a99286386550946be"
+ },
+ "surf_mesa_fixed": {
+  "sha1": "f4897c2472b32b33bc22b072ffafef5caa0de8fb",
+  "geometry": "248a9d59a75cc6a7a81e98ec0cbfb5dba08a71cea5036bd5cebcee08734ca1c4"
+ },
+ "surf_minuet_ksf": {
+  "sha1": "e7058cf35dfd545b081d1d8a25df9f2f8190665b",
+  "geometry": "0a05b3073189a591ca162750d9c880094870563d2b2975839cef7fffb4779a2c"
+ },
+ "surf_mom_fix": {
+  "sha1": "b17234515b1b00970cb9fe73b50651f3434dc451",
+  "geometry": "ec02974b77c92a693857a2ca8d6007a93a140f3a474d0bb6c81b415a2f9b1b47"
+ },
+ "surf_monotony_ksf": {
+  "sha1": "c49e8f945828854a3907bfca2f56313d6bdba9dd",
+  "geometry": "0fe85f2b7e945dd8075beab90b2ee0c0d11c7c1a47660d51fe6c8832c9e0912b"
+ },
+ "surf_neoplasma_ksf": {
+  "sha1": "75efa052338356969e152bccaf7f0630f213c52c",
+  "geometry": "808d53c4eeaff0cb8806503eb247a5b13828413f68fc3fe7b73243b725c513db"
+ },
+ "surf_neoteric_retexture": {
+  "sha1": "ce5f1db97b98456e4fa7f4fe29dfece23ffeb25f",
+  "geometry": "9b2f7b1498030f5857560e08c2f37420b3e3484982cebdaec432b9f2bbfc988e"
+ },
+ "surf_not_so_sinister_ksf": {
+  "sha1": "8613a6dd39f51662c8a942eed1fe65d8573ebb80",
+  "geometry": "0bf76a73c60f91ed599780c35ea96cd915cf49952d47126b4fee6b220820a22d"
+ },
+ "surf_pyzire_fix": {
+  "sha1": "17c6d782fc9e356e5e85854424df1f59252dae6d",
+  "geometry": "b3a3212e9c84fb9c8052d2b53b83875e5dfb7813132be78e4f52d0e08f7e49b1"
+ },
+ "surf_pyzire_retexture": {
+  "sha1": "f719cad02e18144269218eff5628d55bd8b5ba17",
+  "geometry": "ca1f8630936a6d08a6de060693b6a8fb3a839dac065455cdd04611fd5889a479"
+ },
+ "surf_quartus_ksf": {
+  "sha1": "d2ba367fa6667f2db62dd3d86cb843fc2dca9182",
+  "geometry": "16fc5ee446a023971d874a74b27bf197770713a9fda9b09f971cefd1e1bbfd64"
+ },
+ "surf_quickie_fix": {
+  "sha1": "c71c9935fb8fa47e7cae3eae5abf98342475b4ed",
+  "geometry": "75b59724e75533d7f36eb51ec7f8e5f167bd7df1c17b08c2a0ef1bad16ebaf71"
+ },
+ "surf_race_final": {
+  "sha1": "7aaf60c61e691facb7f005142c1c6d280494f10c",
+  "geometry": "3680b519480e6750aae500747bd9329449547a4572f1ae0486f2625cdae50b90"
+ },
+ "surf_rebel_scaz_ksf": {
+  "sha1": "6e95e7535ec1af47df2a48b3ba74a50cc51626b9",
+  "geometry": "c16acf85fe4f5a1df8660be864006cc9b3f27e6d061697f3f71eee15de42e1a7"
+ },
+ "surf_rocco_v2": {
+  "sha1": "faf950b7fe57b756fc30e9635c7bf6df535113cc",
+  "geometry": "26e25a8355b7e3835ae7826eac71c9e113689ded47621581b72ad8aaa138f708"
+ },
+ "surf_roman_v2": {
+  "sha1": "674adf6bde5143d6cbfff06fa2bb80a3f0aa893d",
+  "geometry": "d59702776df8b2854e704e86f46c37a7f2b74056f91a2b9126197d2eab221c7c"
+ },
+ "surf_royal_fix": {
+  "sha1": "0c248e69eb965a0f469419ac1865b3bb692d5492",
+  "geometry": "ab3b1ec8a66a124309015f9ec90a68a400773e4cd3266b0494b9338798f9126c"
+ },
+ "surf_salvador_ksf": {
+  "sha1": "33cd7f89c75bf018254811a7c408b69ed7d5abac",
+  "geometry": "a7e89bbe39a500be0b2609af5a435ec380530a884f4d19c25e3af9c4dd0496fb"
+ },
+ "surf_santorini_ksf": {
+  "sha1": "c450ea9167278b9abc0015510558f99814812c10",
+  "geometry": "7c97ca5738fc4cf1de495cc7d303e8884618177226346b731f70c69128224b2a"
+ },
+ "surf_satellite_fix": {
+  "sha1": "df789bd515c9bad7f4d04042f846e12999881a57",
+  "geometry": "447d332fc51eb24eed6e3d76b59388f8e06bc9e31f5363143055f3668d866fe4"
+ },
+ "surf_school_fix": {
+  "sha1": "0d240ce13b7f11e3a2cb2a1fac992a4fd74946c6",
+  "geometry": "54c93e9340c2a6cbce7fac60dc51cd728b2890402890d4a20f8167c39ea285e7"
+ },
+ "surf_seaworld_fix": {
+  "sha1": "2727fbd2a7556118dda2d62544cab6fb92a7a2ae",
+  "geometry": "16b76c08078ba2e4819eaea3a8e5da7dc0f5323658fc9bde99b3c4c043206485"
+ },
+ "surf_sequoia_fix": {
+  "sha1": "ddf89ac165a4c0fc3d61e52470390c5c7cc5f597",
+  "geometry": "5b4f5a32e18be3204c4603916e97f0b00a290b3a1d26a764b610483b75f5a915"
+ },
+ "surf_sinsane_ksf": {
+  "sha1": "c4ecceba7a2620b933946d903cb85cc108430ada",
+  "geometry": "02bc08941afcd25ce7b5c6ac48bc5aaac7824b97daa2df8ae84a3f74da787d2e"
+ },
+ "surf_sofia_fix": {
+  "sha1": "7ec324fd6b545ce1646a573efa4d2093db56e71b",
+  "geometry": "6174982d4c2bc19bd0fccfd98dfd849dfac1e1c4c4ece172266059a432d9c50c"
+ },
+ "surf_tensile_njv": {
+  "sha1": "178b64d7b8c3281eed229d644599ea392cc3037b",
+  "geometry": "81eb1beeb1818967145575449954fdb38d3ef5c3d76f4b40d3244cbfc192cf2c"
+ },
+ "surf_tronic_njv": {
+  "sha1": "e31df0094eb884f4da2a76db015b1224e4b8e484",
+  "geometry": "8c844b64b5f6cd793dfeaaf6f83b865a9034fa16a540734d09599da979c11245"
+ },
+ "surf_tropic_ksf": {
+  "sha1": "4f4c2448c6c9c2e4f042b591f67df2a4e0ea38ba",
+  "geometry": "50723f2da7cfc176f3b0b8703bf8f5a693c3f030bd1d4c58b70a3bbf6868976e"
+ },
+ "surf_tundra_v2": {
+  "sha1": "8cab8e6624c709bcd6cc44252b1d3cb3f2d0b902",
+  "geometry": "ebc4532272ed6b18ee9a2b057009692953cdd1b7c3802212a3b2512a7bda8ca8"
+ },
+ "surf_twilight_njv": {
+  "sha1": "0ca7e70b04c8f552919d4062034730ce306ac2f5",
+  "geometry": "d1a245e47abe15a2cf206c2d73f519b98c933601d5b1d848b64629ccb0d6fd3f"
+ },
+ "surf_tycho_fix": {
+  "sha1": "bfe2187c8dfa222b15c14815e855f203340af2f6",
+  "geometry": "6e1ade1b81a2d1476ffdca6553db63c94aaf65d85aaeeb327b514689347709e0"
+ },
+ "surf_utopia_njv": {
+  "sha1": "50b99557a4b754696ce16e9e920cb1b6072dd4bd",
+  "geometry": "f061cf29a8663ca7478d59a256755477ef4e572c708c16cd1178a2b1299a2099"
+ },
+ "surf_whoknows_ksf": {
+  "sha1": "d4e73cbbf8506a6393d182ad005194bfaa1d3da4",
+  "geometry": "0d997173c194df1eb2e192bc3b040e874c8572ea4789a41830d42e539216ec3f"
+ }
+}

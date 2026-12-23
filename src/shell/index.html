@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:" />
+    <title>Surf</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <aside class="side" id="side">
+      <div class="bar">
+        <button type="button" id="fold" class="icon" aria-label="hide or show the sidebar" title="hide or show the sidebar"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg></button>
+        <span class="gap"></span>
+        <button type="button" id="back" class="icon" aria-label="back" title="back"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg></button>
+        <button type="button" id="forward" class="icon" aria-label="forward" title="forward"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg></button>
+        <button type="button" id="reload" class="icon" aria-label="reload" title="reload, with the newest stats"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" /></svg></button>
+      </div>
+
+      <form class="find" id="find" autocomplete="off" role="search">
+        <input id="q" type="text" maxlength="500" spellcheck="false" placeholder="map, player or link" aria-label="search: a map, a player, or a replay or profile link"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found" />
+        <ul id="found" role="listbox" aria-label="maps" hidden></ul>
+      </form>
+
+      <div class="scroll">
+        <button type="button" class="who" id="who"></button>
+        <nav aria-label="pages" id="nav">
+          <h2>momentum mod</h2>
+          <a href="/surf" data-page="stats">my stats</a>
+          <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
+          <a href="/surf/maps" data-page="maps">all maps</a>
+          <a href="/surf?replay-finder&amp;alone" data-page="finder">replay finder</a>
+          <a href="/replayanalyzer" data-page="analyzer">replay analyzer</a>
+          <a href="/surf?find-your-stats&amp;alone" data-page="player">look up a player</a>
+          <a href="/surf?compare&amp;alone" data-page="compare">compare</a>
+          <a href="/surf?recommend&amp;alone" data-page="recommend">recommend</a>
+          <a href="/surf?completion&amp;alone" data-page="completion">completion</a>
+          <a href="/surf?in-depth&amp;alone" data-page="in-depth">in depth</a>
+          <h2>ksf</h2>
+          <a href="/surf?ksf" data-page="ksf-mine">my stats</a>
+          <a href="/surf?ksf=player&amp;ksf-stats" data-page="ksf-player">look up a player</a>
+          <a href="/surf?ksf=compare&amp;ksf-compare" data-page="ksf-compare">compare</a>
+          <a href="/surf?ksf=recommend&amp;ksf-recommend" data-page="ksf-recommend">recommend</a>
+          <a href="/surf?ksf=completion&amp;ksf-completion" data-page="ksf-completion">completion</a>
+          <a href="/surf?ksf=in-depth&amp;ksf-in-depth" data-page="ksf-in-depth">in depth</a>
+          <a href="/surf?ksf=parses" data-page="ksf-parses">map parses</a>
+          <a href="/port" data-page="port">port to momentum</a>
+        </nav>
+        <section aria-labelledby="recent-title" id="recent" hidden>
+          <h2 id="recent-title">recent replays</h2>
+          <ul id="recent-list"></ul>
+        </section>
+      </div>
+
+      <button type="button" class="update" id="update" title="the new version is downloaded: this closes the app, puts it in and opens it again" hidden></button>
+      <div class="foot">
+        <button type="button" id="open-file">open replay file</button>
+        <button type="button" id="settings" class="icon" aria-label="settings" title="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" /><circle cx="9" cy="4.5" r="1.8" /><circle cx="7" cy="11.5" r="1.8" /></svg></button>
+      </div>
+    </aside>
+
+    <main class="settings ask" id="ask" aria-labelledby="ask-title" hidden>
+      <div class="inner">
+        <header><h1 id="ask-title">who are you?</h1></header>
+        <section>
+          <p>your stats, pbs and ranks are looked up for the player you put in here.</p>
+          <form id="me-form" autocomplete="off">
+            <input id="me-q" type="text" maxlength="200" spellcheck="false" placeholder="steam id, profile link or name" aria-label="steam id, steam or momentum mod profile link, steam custom url or name" aria-describedby="me-hint" />
+            <button type="submit">that's me</button>
+          </form>
+          <p class="hint" id="me-hint">any steam id, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or your momentum mod name.</p>
+          <p class="say" id="me-say" role="status"></p>
+          <ul class="picks" id="me-picks"></ul>
+        </section>
+        <p class="skip"><button type="button" id="skip"></button><span id="skip-note">replays, maps and looking up players work without it. “my stats” asks again.</span></p>
+      </div>
+    </main>
+
+    <main class="settings" id="panel" aria-labelledby="settings-title" hidden>
+      <div class="inner">
+        <header><h1 id="settings-title">settings</h1><button type="button" id="done">done</button></header>
+
+        <section>
+          <h2>whose stats</h2>
+          <p>“my stats” and every “my pb” in the app are this player's.</p>
+          <p class="me" id="me"></p>
+          <div class="row"><button type="button" id="me-change"></button><button type="button" id="me-forget">use it without anyone</button></div>
+        </section>
+
+        <section>
+          <h2>saved on this computer</h2>
+          <p>replays and maps you've opened stay here, so they open right away next time, even offline. <span id="used"></span></p>
+          <div class="row">
+            <label>keep up to <select id="keep"><option value="1">1 GB</option><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option><option value="25">25 GB</option><option value="50">50 GB</option></select></label>
+            <button type="button" id="clear">clear them</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>momentum mod</h2>
+          <p id="game"></p>
+          <button type="button" id="game-pick">choose the replays folder</button>
+        </section>
+
+        <section id="updates" hidden>
+          <h2>updates</h2>
+          <p id="update-say" role="status"></p>
+          <button type="button" id="update-look"></button>
+        </section>
+
+        <p class="about" id="about"></p>
+      </div>
+    </main>
+    <script type="module" src="shell.js"></script>
+  </body>
+</html>

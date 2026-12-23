@@ -1,0 +1,48 @@
+// The site's own pages and files, from the copy that comes with the app (site/public). The page thinks it's on the
+// site (same address), so links it copies work for everyone; it just never has to be downloaded.
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { partOf } from "./links.js";
+
+const PUBLIC = fileURLToPath(new URL("../site/public/", import.meta.url));
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+  ".woff2": "font/woff2", ".json": "application/json", ".txt": "text/plain; charset=utf-8",
+};
+// what's on the site around the surf pages: its page links, music player, footer, page counter
+const LEFT_OUT = ["nav", "music", "footer", "heart", "site", "notice"];
+
+// which page an address shows (the same rewrites as the site's vercel.json), or null: not one of the app's
+export const pageOf = (path) => (/^\/(?:surf|replay)(?:\/|$)/.test(path) ? "surf.html" : /^\/replayanalyzer(?:\/|$)/.test(path) ? "replayanalyzer.html" : /^\/port\/?$/.test(path) ? "port/index.html" : null);
+
+// me: whose app it is ({ id, owner }), or null: nobody said · part: which of /surf's pages (src/links.js partOf)
+export function appPage(html, { me = null, part = "momentum" } = {}) {
+  // (with nobody set, a box left empty can't mean "mine", and there's no "mine" to be like)
+  if (!me) html = html.replace(/put in your name, [^<]* to see your stats next to mine/g, "put in two players (a name, a steam or momentum mod profile link, or any steam id) to see their stats next to each other").replace(/ stats like mine:/g, " stats:").replace(/press (?:show|recommend) to see mine, or put in/g, "put in").replace(/ \(empty(?: for|:) mine\)/g, "").replace(/type a map name \([^)]*\) for my pb, paste/g, "paste");
+  return html
+    .replace(/<html\b/, `<html data-app="${me ? (me.owner ? "owner" : Number(me.id)) : "nobody"}" data-part="${part}"`)
+    .replace(/<nav class="site-links"[\s\S]*?<\/nav>\s*/g, "")
+    .replace(new RegExp(`\\s*<script (?:defer )?src="/(?:${LEFT_OUT.join("|")})\\.js"[^>]*></script>`, "g"), "")
+    .replace(/<\/head>/, '  <link rel="stylesheet" href="/__app/page.css" />\n    <script type="module" src="/__app/page.js"></script>\n</head>');
+}
+
+// → { type, body } or null
+export async function pageFile(path, { me = null, search = "" } = {}) {
+  const own = /^\/__app\/(page\.css|page\.js|links\.js)$/.exec(path)?.[1];
+  if (own) return { type: TYPES[extname(own)], body: await readFile(new URL(own, import.meta.url)) };
+  if (path === "/icon" || path === "/favicon.ico") return { type: TYPES[".png"], body: await readFile(new URL("shell/icon.png", import.meta.url)) };
+  const page = pageOf(path);
+  if (page) return { type: TYPES[".html"], body: appPage(await readFile(join(PUBLIC, page), "utf8"), { me, part: partOf(path + search) }) };
+  const type = TYPES[extname(path).toLowerCase()];
+  if (!type) return null;
+  let file;
+  try {
+    file = join(PUBLIC, normalize(decodeURIComponent(path)));
+  } catch {
+    return null;
+  }
+  if (!file.startsWith(PUBLIC.endsWith(sep) ? PUBLIC : PUBLIC + sep)) return null;
+  const body = await readFile(file).catch(() => null);
+  return body && { type, body };
+}

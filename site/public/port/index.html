@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-track-path="/port">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101118">
+  <meta name="referrer" content="no-referrer">
+  <title>Surfport · KSF to Momentum Mod</title>
+  <!-- link previews (scripts/og.mjs) -->
+  <meta property="og:site_name" content="ibemeowing" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="surfport" />
+  <meta property="og:description" content="Paste a KSF surf map link to get it for Momentum Mod with timer zones, in one ZIP: the approved Momentum port, or the KSF map zoned from its own triggers." />
+  <meta property="og:url" content="https://port.ibemeowing.xyz/" />
+  <meta property="og:image" content="https://ibemeowing.xyz/preview/port" />
+  <meta property="og:image:alt" content="surfport: ksf maps into momentum, zoned" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- /link previews -->
+  <meta name="description" content="Paste a KSF surf map link to get it for Momentum Mod with timer zones, in one ZIP: the approved Momentum port, or the KSF map zoned from its own triggers.">
+  <link rel="canonical" href="https://port.ibemeowing.xyz/">
+  <link rel="icon" href="/port/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="/port/barlow-condensed.woff2" crossorigin>
+  <link rel="stylesheet" href="/port/style.css">
+  <script type="module" src="/port/app.js"></script>
+  <script defer src="/site.js"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-guide" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14q5-2 10 1 5-3 10-1V5c-4-1-7-1-10 1v14"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-3-3 2-2a4.95 4.95 0 0 1 7 7l-3 3a5 5 0 0 1-6 1M13 8a5 5 0 0 0-6 1l-3 3a4.95 4.95 0 0 0 7 7l2-2"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M7 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2"/><rect x="8" y="8" width="13" height="13" rx="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-6-6 6 6 6-6M4 16v4h16v-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/></symbol>
+  </svg>
+  <header>
+    <a class="wordmark" href="/" aria-label="Surfport home"><img src="/port/mark.svg" width="36" height="30" alt="">Surfport</a>
+    <button class="quiet guide"><svg><use href="#i-guide"/></svg>Install guide</button>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div class="art" aria-hidden="true"></div>
+      <h1 id="title">KSF <span class="arrow" aria-label="to">→</span> Momentum</h1>
+      <p>Paste a KSF link or map name to get the Momentum Mod map<br class="wide"> and its timer zones in one ZIP.</p>
+    </section>
+    <form id="search" novalidate>
+      <div class="field">
+        <svg aria-hidden="true"><use href="#i-link"/></svg>
+        <input id="url" aria-label="KSF map URL or map name" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://ksf.surf/maps/surf_…" required>
+        <button class="quiet clear" type="button" id="clear" aria-label="Clear map" hidden><svg><use href="#i-x"/></svg></button>
+      </div>
+      <button class="primary" id="submit" type="submit">Get map <svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    </form>
+    <noscript><p class="box">This importer needs JavaScript. Enable it and reload this page.</p></noscript>
+    <section id="progress" class="box" hidden aria-live="polite">
+      <div class="row"><span class="loader"></span><strong id="step"></strong><span id="bytes"></span></div>
+      <progress id="meter" aria-label="Transfer progress"></progress>
+      <p class="sub">Checking the map and zones on your device. Large KSF maps can take a minute to unpack.</p>
+    </section>
+    <div id="problem" class="box" role="alert" hidden>
+      <svg aria-hidden="true"><use href="#i-info"/></svg>
+      <div><strong id="issue"></strong><p id="reason"></p></div>
+    </div>
+    <section id="result" class="box" hidden aria-label="Your map">
+      <div class="summary">
+        <div class="preview"><img id="shot" alt=""><span class="version" id="version"></span></div>
+        <div class="meta">
+          <div class="ready"><svg><use href="#i-check"/></svg><span id="ready">Map &amp; zones verified</span></div>
+          <h2><a id="name" target="_blank" rel="noopener noreferrer"></a></h2>
+          <p id="origin" class="sub"></p>
+          <div id="stats"></div>
+        </div>
+        <a class="primary" id="download"><svg><use href="#i-down"/></svg>Download ZIP <span id="size"></span></a>
+      </div>
+      <p class="assets" id="note" hidden></p>
+      <p class="assets" id="assets" hidden></p>
+      <div class="install">
+        <div><strong>Extract into the game folder</strong>
+        <p class="sub">Merge the <code>momentum</code> folder, then run this in the console.</p></div>
+        <button class="command" id="copy" title="Copy console command"><code id="command"></code><svg><use href="#i-copy"/></svg></button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <details><summary>File details</summary><div id="files"></div></details>
+    </section>
+    <section class="samples" id="examples" aria-label="Examples">
+      <h2>Try a map</h2>
+      <div class="choices">
+        <button data-map="surf_pyzire_retexture">
+          <img src="https://cdn.momentum-mod.org/img/e34104b2-2741-4744-a693-5f4d82dcb6c5-medium.jpg" alt="">
+          <span>surf_pyzire_retexture</span><svg><use href="#i-next"/></svg>
+        </button>
+        <button data-map="surf_beginner">
+          <img src="https://cdn.momentum-mod.org/img/7864e401-5f7c-4396-bea6-94fef78ced4b-medium.jpg" alt="">
+          <span>surf_beginner</span><svg><use href="#i-next"/></svg>
+        </button>
+        <button data-map="surf_kitsune">
+          <img src="https://cdn.momentum-mod.org/img/1545bc12-835d-4b1d-972c-347b6740ea47-medium.jpg" alt="">
+          <span>surf_kitsune</span><svg><use href="#i-next"/></svg>
+        </button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>Approved Momentum ports come with Momentum’s zones. For other maps, Surfport checks mapper triggers and shared server zones. If neither fits, it can estimate the main route from a KSF replay.</p>
+    <nav aria-label="Map sources">
+      <a href="https://ksf.surf/maps" rel="noopener noreferrer" target="_blank">KSF <svg><use href="#i-external"/></svg></a>
+      <a href="https://dashboard.momentum-mod.org/maps" rel="noopener noreferrer" target="_blank">Momentum <svg><use href="#i-external"/></svg></a>
+      <a href="https://ibemeowing.xyz/">ibemeowing</a>
+    </nav>
+  </footer>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <div class="row"><h2 id="guideTitle">Install your map</h2><button class="quiet" id="close" aria-label="Close guide"><svg><use href="#i-x"/></svg></button></div>
+    <ol>
+      <li>Download the ZIP. Check the listed game assets and make sure those games are installed and mounted in Momentum Mod.</li>
+      <li>In Steam, right-click <b>Momentum Mod</b> and choose <b>Manage → Browse local files</b>.</li>
+      <li>Extract the ZIP into the folder Steam opened. Merge the existing <code>momentum</code> folder. Back up any same-name files before replacing them.</li>
+      <li>Open Momentum Mod, press <kbd>~</kbd> to open the developer console and enter <code id="guideCommand">map surf_pyzire</code>. Use the command shown with your download.</li>
+    </ol>
+    <p class="sub">Surfport uses the KSF mirror index to find the approved Momentum edition. A different name requires matching compiled geometry; those zones come from Momentum. A map without a matching port comes straight from the KSF mirror, zoned from the start, end, stage and bonus triggers its mapper named, or from zones surf servers share (wrldspawn’s surf-zones, wayne3288’s Momentum zones, and SurfTimer data by Demented Gaming, jonisj, Sayt123, the SurfTimer projects, z4lab and ckSurf) when they fit that exact file; the result says where they differ from ksf.surf’s layout. Its boosters get Momentum’s cooldown fix. Local play doesn’t guarantee leaderboard eligibility.</p>
+    <a class="textlink" target="_blank" rel="noopener noreferrer" href="https://docs.momentum-mod.org/guide/map_submission/map_zoning/">Momentum zoning guide <svg><use href="#i-external"/></svg></a>
+  </dialog>
+</body>
+</html>

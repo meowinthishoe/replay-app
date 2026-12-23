@@ -1,0 +1,118 @@
+// Starts the real app and checks the things that matter on every system: the first start's question, my stats, a 3D
+// replay, a replay file from the computer, the search box, porting a map. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
+// Needs a connection. Pictures of what it saw go to test-output/.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { _electron } from "playwright-core";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url)), OUT = join(ROOT, "test-output");
+const built = process.argv[2];
+const data = mkdtempSync(join(tmpdir(), "surf-smoke-"));
+mkdirSync(OUT, { recursive: true });
+const ME = `https://dashboard.momentum-mod.org/profile/${JSON.parse(readFileSync(join(ROOT, "site/version.json"), "utf8")).owner}`;
+const HASH = "dbfff54b875d4d6ddec2b478651a21c16ab4ea69"; // a run on surf_surreal
+
+// (Chromium won't start as root with its sandbox on. swiftshader: 3D without a graphics card)
+const args = [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), "--enable-unsafe-swiftshader"];
+const env = { ...process.env, SURF_DATA: data };
+delete env.NODE_OPTIONS;
+const app = await _electron.launch({ executablePath: built || createRequire(import.meta.url)("electron"), args: built ? args : [ROOT, ...args], env, timeout: 60000 });
+app.process().stderr.on("data", (d) => /couldn't|Error:/.test(d) && !/dbus|gpu/i.test(d) && console.log("  app:", String(d).trim().slice(0, 300)));
+
+const started = Date.now();
+const step = async (name, fn) => {
+  const t = Date.now();
+  await fn();
+  console.log(`✓ ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+};
+const until = async (what, fn, ms = 60000) => {
+  for (const end = Date.now() + ms; ; ) {
+    const v = await fn().catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`waited ${ms / 1000} s for ${what}`);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+};
+const page = async (code) => app.windows().find((w) => w.url().startsWith("https://")).evaluate(code);
+const shoot = async (name) => {
+  const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getURL().startsWith("https://")).capturePage()).toPNG().toString("base64"));
+  writeFileSync(join(OUT, `${name}.png`), Buffer.from(png, "base64"));
+};
+let failed = null;
+try {
+  // (the page in the window counts as a window of its own, and either can be first)
+  const shell = await until("the sidebar", async () => app.windows().find((w) => w.url().startsWith("file:")));
+  await step("the window opens and asks who you are", async () => {
+    await shell.waitForSelector("#ask:not([hidden])");
+    await shell.screenshot({ path: join(OUT, "who.png") });
+  });
+  await step("skipped: the maps, with nobody's runs on them", async () => {
+    await shell.click("#skip");
+    await until("the maps", () => page(`location.pathname === "/surf/maps" && document.querySelectorAll(".mb-new li").length > 3`));
+    if (await page(`!!document.querySelector(".mb-count")?.textContent.includes("by me")`)) throw new Error("the maps say what somebody finished");
+    await shoot("maps");
+  });
+  await step("my stats ask who you are, then show", async () => {
+    await shell.click("#nav a[data-page=stats]");
+    await shell.waitForSelector("#ask:not([hidden])");
+    await shell.fill("#me-q", ME);
+    await shell.press("#me-q", "Enter");
+    await until("my stats", () => page(`!!document.querySelector("#momentum-numbers")?.children.length && !document.querySelector("#momentum").hidden`));
+    await shoot("stats");
+  });
+  await step("ksf's recommend and in depth, about me", async () => {
+    await shell.click("#nav a[data-page=ksf-recommend]");
+    await until("recommend's page", () => page(`!document.querySelector("#tool-ksf-recommend").hidden && document.querySelector("#momentum").offsetHeight === 0`));
+    await page(`document.querySelector("#ksf-recommend-form button").click()`);
+    await until("what to play next", () => page(`document.querySelectorAll("#ksf-recommend-out .surf-sub").length > 3`));
+    await shell.click("#nav a[data-page=ksf-in-depth]");
+    await until("in depth's page", () => page(`!document.querySelector("#tool-ksf-in-depth").hidden`));
+    await page(`document.querySelector("#ksf-in-depth-form button").click()`);
+    await until("every map", () => page(`document.querySelectorAll("#ksf-in-depth-out .dp-table tbody tr").length > 10`));
+    await shoot("in-depth");
+  });
+  await step("a 3D replay, from the search box", async () => {
+    await shell.fill("#q", "surreal wr");
+    await shell.press("#q", "Enter");
+    await until("the replay's address", () => page(`location.pathname === "/replay/surf_surreal_wr"`));
+    await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
+    await until("it in the recent list", () => shell.locator("#recent-list a").count().then((n) => n === 1));
+    await shoot("replay");
+  });
+  await step("a replay file from this computer", async () => {
+    const run = await app.evaluate(async ({ net }, url) => Buffer.from(await (await net.fetch(url)).arrayBuffer()).toString("base64"), `https://cdn.momentum-mod.org/runs/${HASH}`);
+    const file = join(data, "my run.mtv");
+    writeFileSync(file, Buffer.from(run, "base64"));
+    // (what a double click on it does)
+    await app.evaluate(({ app }, path) => void app.emit("second-instance", {}, ["surf", path]), file);
+    await until("its page", () => page(`location.pathname + location.search === "/replay/surf_surreal?run=${HASH}"`));
+    await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
+    await shoot("file");
+  });
+  await step("a ksf map for momentum mod", async () => {
+    await shell.click("#nav a[data-page=port]");
+    await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
+    await page(`document.querySelector('[data-map="surf_beginner"]').click()`);
+    await until("the finished map", () => page(`!document.getElementById("result").hidden && document.getElementById("download").href.startsWith("blob:")`), 120000);
+    await shoot("port");
+  });
+  await step("the settings", async () => {
+    await shell.click("#settings");
+    await shell.waitForFunction(() => /surf \d/.test(document.getElementById("about").textContent));
+    await shell.screenshot({ path: join(OUT, "settings.png") });
+    await shell.click("#done");
+  });
+} catch (err) {
+  failed = err;
+  await shoot("failed").catch(() => {});
+}
+await app.close().catch(() => {});
+rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+if (failed) {
+  console.error(`✗ ${failed.message}`);
+  process.exit(1);
+}
+console.log(`all good in ${((Date.now() - started) / 1000).toFixed(0)} s`);

@@ -1,0 +1,36 @@
+{
+  "name": "surf",
+  "productName": "Surf",
+  "version": "1.2.2",
+  "description": "ibemeowing.xyz/surf as a desktop app: 3D replays, stats and lookups, worked out on your computer",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "author": "meowinthishoe",
+  "homepage": "https://www.ibemeowing.xyz/surf",
+  "scripts": {
+    "start": "electron .",
+    "sync": "node scripts/sync.mjs",
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node test/smoke.mjs",
+    "dist": "electron-builder --win --publish never"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "^1.56.0"
+  },
+  "desktopName": "surf-desktop.desktop",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  }
+}

@@ -1,0 +1,516 @@
+// The app's window: a sidebar (src/shell) next to the site's surf pages. Those come from the copy in site/ and are
+// answered on this computer (src/backend.js), at the site's own address, so their links work anywhere.
+import { createReadStream, mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdir, readFile, rm } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
+import { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeTheme, screen, session, shell } from "electron";
+import { Backend } from "./backend.js";
+import { Files } from "./files.js";
+import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { SITE } from "./net.js";
+import { pageFile, pageOf } from "./pages.js";
+import { gameFolder, portSource, putPort } from "./port.js";
+import { Settings, withRecent } from "./settings.js";
+import { momentumReplays } from "./steam.js";
+import { Updates, updaterFor } from "./updates.js";
+
+const here = (file) => fileURLToPath(new URL(file, import.meta.url));
+const mac = process.platform === "darwin";
+const SIDEBAR = 236, RAIL = 44;
+const OWNER = JSON.parse(readFileSync(here("../site/version.json"), "utf8")).owner; // whose site it is: their Momentum ID
+const REPLAY_FILE = /\.mtv$/i;
+
+// (tests and a second copy side by side: SURF_DATA=<folder>)
+if (process.env.SURF_DATA) app.setPath("userData", process.env.SURF_DATA);
+app.setName("Surf");
+// the 3D view on the faster of two graphics cards
+app.commandLine.appendSwitch("force_high_performance_gpu");
+// (nothing of Chromium's own is downloaded in the background: the app doesn't use those parts)
+app.commandLine.appendSwitch("disable-component-update");
+nativeTheme.themeSource = "dark";
+
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null;
+let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
+let full = false; // the page is showing something in fullscreen
+let panel = null; // what's open over the page: "settings", or "ask" (who are you?)
+let asking = null; // the page to go to once that's answered
+let askedIn = null; // what was open when it was asked: back to it when it's skipped
+const waiting = []; // files and links to open once the window is there
+
+// ── one app, however often it's started: the second start hands over its file ──
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", (_ev, argv) => {
+    show();
+    openArgs(argv.slice(1));
+  });
+  app.on("open-file", (ev, path) => {
+    ev.preventDefault();
+    open(path);
+  });
+  app.whenReady().then(start).catch((err) => {
+    console.error(err);
+    dialog.showErrorBox("Surf couldn't start", String(err?.stack || err));
+    app.exit(1);
+  });
+}
+app.on("window-all-closed", () => app.quit());
+app.on("quit", () => backend?.stop());
+
+async function start() {
+  const dir = app.getPath("userData");
+  settings = new Settings(join(dir, "settings.json"));
+  files = new Files(join(dir, "surf", "files"));
+  ses = session.fromPartition("persist:surf");
+  for (const s of [ses, session.defaultSession]) s.setSpellCheckerEnabled(false);
+  await ses.protocol.handle("https", answer);
+  ses.setPermissionRequestHandler((_wc, what, done) => done(["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what)));
+  ses.setPermissionCheckHandler((_wc, what) => ["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what));
+  ses.on("will-download", download);
+  backend = new Backend({ dir: join(dir, "surf"), me: whoAmI() });
+  updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
+  Menu.setApplicationMenu(menu());
+  createWindow();
+  app.on("activate", () => (win ? show() : createWindow()));
+  openArgs(process.argv.slice(app.isPackaged ? 1 : 2));
+  for (const x of waiting.splice(0)) open(x);
+  loadMaps().catch(() => {});
+  replaysFolder();
+  updates.start();
+  setTimeout(() => files.prune(settings.get("keepGB") * 1e9).catch(() => {}), 60000).unref();
+}
+
+// ── who "my stats" are ──
+const outside = (url, init) => ses.fetch(url, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(12000), ...init });
+async function steamOf(id) {
+  const res = await outside(`https://api.momentum-mod.org/v1/users/${id}`);
+  const steam = res.ok ? (await res.json()).steamID : null;
+  return /^\d{17}$/.test(String(steam)) ? String(steam) : null;
+}
+async function whoAmI() {
+  const me = settings.get("me");
+  if (!me) return { id: null, steam: null, owner: false };
+  // (their Steam ID, which ksf goes by, couldn't be looked up when they said who they are)
+  if (!me.steam) {
+    const steam = await steamOf(me.id).catch(() => null);
+    if (steam && settings.get("me")?.id === me.id) settings.set({ me: { ...me, steam } });
+    me.steam = steam;
+  }
+  return { id: me.id, steam: me.steam, owner: me.id === OWNER };
+}
+// what's typed under "who are you?" → { me } or { matches } (a name several players have) or { error }
+async function findMe(typed) {
+  const text = String(typed || "").trim().slice(0, 200);
+  if (!text) return { error: "put in your steam id, a link to your profile, or your name" };
+  const exact = await backend.job("steam", { text });
+  if (exact) return exact;
+  const { body } = await backend.request({ method: "GET", url: `${SITE}/api/surf?compare=${encodeURIComponent(text)}&solo=1`, headers: {} });
+  const d = JSON.parse(Buffer.from(body).toString());
+  if (d.error) return { error: d.error };
+  // (several with that name: told apart by when they joined)
+  const about = (m) => [/^name/.test(m.how || "name") ? "" : m.how, m.country?.toLowerCase(), m.joined && `joined ${new Date(m.joined).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toLowerCase()}`].filter(Boolean).join(" · ");
+  if (d.matches) return { matches: d.matches.slice(0, 12).map((m) => ({ id: m.id, alias: m.alias, avatar: m.avatar, about: about(m) })) };
+  return { me: { id: d.user.id, alias: d.user.alias, avatar: d.user.avatar, steam: await steamOf(d.user.id) } };
+}
+async function setMe(who) {
+  const me = who && Number.isInteger(who.id) ? { id: who.id, alias: String(who.alias || "").slice(0, 64), avatar: who.avatar || null, steam: who.steam ?? null } : null;
+  const to = asking || "/surf";
+  settings.set({ me, asked: true });
+  backend.setMe(whoAmI());
+  if (me) return go(to);
+  load(home());
+  tellShell();
+}
+// "who are you?", then on to the page that needed to know. It can be skipped: only my stats need it
+function ask(path) {
+  asking = path;
+  if (panel !== "ask") askedIn = panel;
+  setPanel("ask");
+}
+
+// ── what the page asks for ──
+async function answer(request) {
+  const url = new URL(request.url);
+  // (Response.error: the page sees a failed request, like in a browser)
+  if (!isSite(url.hostname)) return ses.fetch(request, { bypassCustomProtocolHandlers: true }).catch(() => Response.error());
+  const path = url.pathname;
+  try {
+    if (path === "/api/surf" || path === "/api/replay-proxy" || path.startsWith("/surf-runs/")) {
+      const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
+      const inner = path === "/api/replay-proxy" ? `${SITE}/api/surf?proxy=1&${url.searchParams}` : request.url;
+      return toResponse(await backend.request({ method: request.method, url: inner, headers: { "content-type": request.headers.get("content-type") || "" }, body }));
+    }
+    // (the site's page counter: what's opened in the app isn't a visit)
+    if (path === "/api/hit") return new Response(null, { status: 204 });
+    const from = portSource(path);
+    if (from) {
+      const res = await ses.fetch(from, { bypassCustomProtocolHandlers: true, signal: request.signal });
+      // (what was unpacked on the way isn't as long as it says)
+      const headers = [...res.headers].filter(([k]) => ["content-type", "retry-after", ...(res.headers.has("content-encoding") ? [] : ["content-length"])].includes(k));
+      return new Response(res.body, { status: res.status, headers });
+    }
+    const me = settings.get("me"), file = await pageFile(path, { search: url.search, me: me && { id: me.id, owner: me.id === OWNER } });
+    if (file) return new Response(file.body, { headers: { "Content-Type": file.type, "Cache-Control": "no-cache" } });
+    return await ses.fetch(request, { bypassCustomProtocolHandlers: true });
+  } catch (err) {
+    console.error(path, err.message);
+    return Response.json({ error: String(err.message || err) }, { status: 502 });
+  }
+}
+function toResponse({ status, headers, body, file }) {
+  if (!file) return new Response([204, 304].includes(status) ? null : body, { status, headers });
+  return new Response(Readable.toWeb(createReadStream(file)), { status, headers: { ...headers, "content-length": String(statSync(file).size) } });
+}
+
+// (the list that comes with the app, brought up to date)
+async function loadMaps() {
+  const { body } = await backend.request({ method: "GET", url: `${SITE}/api/surf?boards=1`, headers: {}, quiet: true }).catch(() => ({}));
+  const list = body && JSON.parse(Buffer.from(body).toString());
+  const found = (Array.isArray(list) ? list : list?.maps || []).map((m) => m.map).filter(Boolean);
+  if (found.length) maps = found;
+}
+
+// ── the window ──
+function createWindow() {
+  const was = settings.get("window");
+  // (where it was last time, if that's still on a screen)
+  const seen = was && screen.getAllDisplays().some(({ workArea: a }) => was.x < a.x + a.width - 80 && was.x + was.width > a.x + 80 && was.y >= a.y - 20 && was.y < a.y + a.height - 80);
+  win = new BrowserWindow({
+    width: was?.width || 1280, height: was?.height || 860, ...(seen && { x: was.x, y: was.y }), minWidth: 640, minHeight: 480,
+    title: "Surf", backgroundColor: "#1b1a1b", autoHideMenuBar: true, show: false, ...(!mac && { icon: here("shell/icon.png") }),
+    webPreferences: { preload: here("shell/preload.cjs"), sandbox: true, contextIsolation: true, spellcheck: false },
+  });
+  if (was?.maximized) win.maximize();
+  win.once("ready-to-show", () => win.show());
+  win.loadFile(here("shell/index.html"));
+  win.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
+  page = new WebContentsView({ webPreferences: { session: ses, preload: here("page.cjs"), sandbox: true, contextIsolation: true, spellcheck: false, backgroundThrottling: true } });
+  page.setBackgroundColor("#1b1a1b");
+  win.contentView.addChildView(page);
+  const wc = page.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    follow(url);
+    return { action: "deny" };
+  });
+  wc.on("will-navigate", (ev) => {
+    const u = new URL(ev.url), path = u.pathname + u.search, me = !!settings.get("me");
+    if (isSite(u.hostname) && isAppPath(path) && (me || !needsMe(path)) && placed(path, me) === path) return;
+    ev.preventDefault();
+    follow(ev.url);
+  });
+  wc.on("did-navigate", tellShell);
+  wc.on("did-navigate-in-page", (_ev, url, main) => {
+    // (a replay closed: the page under it is my stats)
+    const { pathname, search } = new URL(url);
+    if (main && !settings.get("me") && needsMe(pathname + search)) return search ? ask(pathname + search) : load(home());
+    tellShell();
+  });
+  wc.on("page-title-updated", tellShell);
+  wc.on("did-finish-load", () => wc.setZoomLevel(settings.get("zoom")));
+  wc.on("enter-html-full-screen", () => {
+    full = true;
+    layout();
+  });
+  wc.on("leave-html-full-screen", () => {
+    full = false;
+    layout();
+  });
+  wc.on("render-process-gone", (_ev, { reason }) => reason !== "clean-exit" && wc.reload());
+  wc.on("context-menu", (_ev, p) => {
+    const items = [
+      ...(p.linkURL ? [{ label: "Copy link", click: () => clipboard.writeText(p.linkURL) }] : []),
+      ...(p.isEditable ? [{ role: "cut" }, { role: "copy" }, { role: "paste" }] : p.selectionText ? [{ role: "copy" }] : []),
+    ];
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
+  for (const ev of ["resize", "enter-full-screen", "leave-full-screen", "maximize", "unmaximize"]) win.on(ev, layout);
+  win.on("close", () => settings.set({ window: { ...win.getNormalBounds(), maximized: win.isMaximized() } }));
+  win.on("closed", () => {
+    page.webContents?.close();
+    win = page = null;
+  });
+  layout();
+  load(home());
+  if (!settings.get("me") && !settings.get("asked")) ask("/surf");
+}
+function layout() {
+  if (!win) return;
+  const { width, height } = win.getContentBounds();
+  const left = full ? 0 : settings.get("sidebar") ? SIDEBAR : RAIL;
+  page.setBounds({ x: left, y: 0, width: Math.max(0, width - left), height });
+  page.setVisible(full || !panel);
+}
+function show() {
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+function setPanel(name) {
+  if (panel === name) return;
+  panel = name;
+  layout();
+  (name ? win : page)?.webContents.focus();
+  tellShell();
+}
+
+// ── going places ──
+const home = () => (settings.get("me") ? "/surf" : "/surf/maps");
+function load(path) {
+  page?.webContents.loadURL(SITE + placed(path, !!settings.get("me"))).catch(() => {}); // (another page asked for meanwhile)
+}
+function go(path) {
+  if (!page) return;
+  if (!settings.get("me") && needsMe(path)) return ask(path);
+  asking = null;
+  setPanel(null);
+  load(path);
+}
+// a link: a page of the app's here, the rest in the browser (and steam:// to Steam)
+function follow(link) {
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    return;
+  }
+  if (isSite(url.hostname) && isAppPath(url.pathname) && url.protocol === "https:") return go(url.pathname + url.search);
+  if (isPort(url.hostname)) return go(portPath(url));
+  // (a replay file's own link: downloaded, to a folder of your choice)
+  if (/^https:\/\/cdn\.momentum-mod\.org\/runs\/[0-9a-f]{40}$/.test(url.href)) return page.webContents.downloadURL(`${SITE}/api/surf?file=${url.pathname.slice(6)}&ask=1`);
+  if (["https:", "http:", "steam:"].includes(url.protocol)) shell.openExternal(url.href);
+}
+const toast = (text) => page?.webContents.send("toast", text);
+async function openHash(hash) {
+  try {
+    const { map } = await backend.job("lookup", { hash });
+    go(`/replay/${encodeURIComponent(map)}?run=${hash}`);
+  } catch (err) {
+    toast(`couldn't open that replay :( ${err.message}`);
+  }
+}
+async function openReplayFile(path) {
+  try {
+    const { hash, map } = await backend.job("replay", { bytes: await readFile(path) });
+    go(`/replay/${encodeURIComponent(map)}?run=${hash}`);
+  } catch (err) {
+    toast(`couldn't open ${basename(path)} :( ${err.message}`);
+  }
+}
+// a file or a link given to the app
+function open(what) {
+  if (!backend || !win) return void waiting.push(what);
+  show();
+  if (REPLAY_FILE.test(what) && !/^https?:/i.test(what)) return openReplayFile(what);
+  return search(what);
+}
+function openArgs(argv) {
+  const what = argv.find((a) => !a.startsWith("-") && (REPLAY_FILE.test(a) || /^https:\/\//i.test(a)));
+  // (Linux file managers give the file as a link)
+  if (what) open(/^file:\/\//i.test(what) ? fileURLToPath(what) : what);
+}
+function search(typed) {
+  const to = destination(typed, maps);
+  if (!to) return;
+  if (to.hash) openHash(to.hash);
+  else if (to.open) follow(to.open);
+  // (a link to a run that names nobody: the site's owner's, wherever it's opened)
+  else go(settings.get("me")?.id !== OWNER && isOwnRun(to.path) ? withPlayer(to.path, OWNER) : to.path);
+}
+async function pickReplay() {
+  const { filePaths } = await dialog.showOpenDialog(win, { title: "Open a replay", properties: ["openFile"], filters: [{ name: "Momentum Mod replays", extensions: ["mtv"] }], defaultPath: (await replaysFolder()) || undefined });
+  if (filePaths[0]) openReplayFile(filePaths[0]);
+}
+
+// ── downloads: a replay "saved for the game" goes straight into the game's replays folder ──
+let foundReplays;
+const replaysFolder = async () => settings.get("replaysFolder") || (foundReplays ??= await momentumReplays());
+function download(_ev, item) {
+  if (porting && item.getURL() === porting.url) return portDone(item);
+  const hash = /^https:\/\/(?:www\.)?ibemeowing\.xyz\/api\/surf\?file=([0-9a-f]{40})$/.exec(item.getURL())?.[1];
+  const folder = settings.get("replaysFolder") || foundReplays;
+  if (!hash || !folder) return; // (asks where to save it)
+  try {
+    mkdirSync(folder, { recursive: true });
+  } catch {} // (then the download says it couldn't)
+  item.setSavePath(join(folder, `${hash}.mtv`));
+  item.once("done", (_e, state) => toast(state === "completed" ? "saved in Momentum's replays folder: press 2 to play it in game" : "couldn't save the replay :("));
+}
+
+// ── Surfport's "put it in Momentum Mod" (page.cjs) ── the page has the finished ZIP: it says so, "downloads" it, which
+// the app takes over, and hears what came of it
+let porting = null; // { url, game, done, result }
+async function portStart(url) {
+  let game = await gameFolder(await replaysFolder());
+  if (!game) {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: "Where is Momentum Mod? (in Steam: right-click it → Manage → Browse local files)", properties: ["openDirectory"] });
+    if (!filePaths[0]) return { cancelled: true };
+    game = await gameFolder(filePaths[0]);
+    if (!game) return { error: "that isn't momentum mod's folder. in steam, right-click it and choose Manage → Browse local files to see where it is" };
+    settings.set({ replaysFolder: join(game, "replays") });
+  }
+  porting = { url, game };
+  porting.result = new Promise((done) => (porting.done = done));
+  return { ready: true };
+}
+function portDone(item) {
+  const { game, done } = porting, zip = join(app.getPath("userData"), "surf", `port-${Date.now()}.zip`);
+  porting.url = null;
+  item.setSavePath(zip);
+  item.once("done", async (_ev, how) => {
+    try {
+      if (how !== "completed") throw new Error("the finished map couldn't be saved");
+      const put = await putPort(zip, game, { replace: async ({ name, map, zones }) => {
+        const { response } = await dialog.showMessageBox(win, {
+          type: "question", buttons: ["Replace", "Keep mine"], defaultId: 1, cancelId: 1, noLink: true, message: `Momentum Mod already has ${map ? `a different ${name}` : `other timer zones for ${name}`}`,
+          detail: [map && "Replacing it takes away the one that's there now.", zones && `The old timer zones are kept next to the new ones, as ${name}.json.old.`].filter(Boolean).join("\n"),
+        });
+        return response === 0;
+      } });
+      done(put ? { ...put, folder: join(game, "maps") } : { cancelled: true });
+    } catch (err) {
+      done({ error: String(err.message || err).slice(0, 200) });
+    } finally {
+      await rm(zip, { force: true }).catch(() => {});
+    }
+  });
+}
+
+// ── the sidebar ──
+function state() {
+  const wc = page?.webContents, url = wc?.getURL() || "", me = settings.get("me"), path = url.startsWith(SITE) ? url.slice(SITE.length) : "";
+  return {
+    path: isOwnRun(path) ? withPlayer(path, me?.id) : path,
+    back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
+    sidebar: settings.get("sidebar"), recent: settings.get("recent"), me, panel, update: updates?.state,
+  };
+}
+const tellShell = () => win?.webContents.send("state", state());
+const fromShell = (ev) => win && ev.sender === win.webContents;
+const fromPage = (ev) => page && ev.sender === page.webContents && ev.senderFrame === page.webContents.mainFrame;
+const on = (name, fn) => ipcMain.handle(name, (ev, ...args) => (fromShell(ev) ? fn(...args) : undefined));
+
+on("state", state);
+on("go", (path) => typeof path === "string" && pageOf(path.split("?")[0]) && go(path));
+on("search", (text) => search(String(text).slice(0, 500)));
+on("suggest", (text) => suggest(String(text).slice(0, 100), maps));
+on("back", () => page.webContents.navigationHistory.goBack());
+on("forward", () => page.webContents.navigationHistory.goForward());
+on("reload", reload);
+on("open-file", pickReplay);
+on("sidebar", toggleSidebar);
+on("panel", (name) => setPanel(name === "settings" ? name : null));
+on("change-me", () => ask("/surf"));
+on("skip", () => {
+  settings.set({ asked: true });
+  asking = null;
+  setPanel(askedIn);
+});
+on("look-for-update", () => updates.look());
+on("restart", () => updates.restart());
+on("forget", (path) => {
+  settings.set({ recent: path == null ? [] : settings.get("recent").filter((r) => r.path !== path) });
+  tellShell();
+});
+on("find-me", findMe);
+on("set-me", setMe);
+on("settings", async () => ({
+  keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
+  version: app.getVersion(),
+}));
+on("set", async (changes) => {
+  if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
+    settings.set({ keepGB: changes.keepGB });
+    await files.prune(changes.keepGB * 1e9);
+  }
+});
+on("clear-files", () => files.clear());
+on("pick-replays-folder", async () => {
+  const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory", "createDirectory"] });
+  if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
+  return replaysFolder();
+});
+// (from the page: a replay opened, or a replay file dropped on it)
+ipcMain.on("replay-open", (ev, r) => {
+  if (!fromPage(ev) || !/^\/replay\/[^?]/.test(r?.path || "")) return;
+  let path = r.path.replace(/[?&](?:t|s|a|b)=[^&]*/g, "").replace(/^([^?&]*)&/, "$1?").slice(0, 300);
+  // (my own run: still mine when someone else uses the app later)
+  if (isOwnRun(path)) path = withPlayer(path, settings.get("me")?.id);
+  settings.set({ recent: withRecent(settings.get("recent"), { path, map: String(r.map).slice(0, 64), about: String(r.about).slice(0, 140), at: Date.now() }) });
+  tellShell();
+});
+ipcMain.on("that-is-me", (ev, who) => fromPage(ev) && who && Number.isInteger(who.id) && setMe(who));
+ipcMain.handle("port-start", (ev, url) => (fromPage(ev) && String(url).startsWith(`blob:${SITE}/`) ? portStart(url) : { error: "nothing to put there" }));
+ipcMain.handle("port-result", (ev) => (fromPage(ev) ? porting?.result : null));
+ipcMain.on("ask-me", (ev) => fromPage(ev) && ask(state().path));
+ipcMain.on("replay-drop", (ev, path) => fromPage(ev) && typeof path === "string" && REPLAY_FILE.test(path) && openReplayFile(path));
+
+async function reload() {
+  await backend.job("reload").catch(() => {});
+  page?.webContents.reload();
+}
+function toggleSidebar() {
+  settings.set({ sidebar: !settings.get("sidebar") });
+  layout();
+  tellShell();
+}
+function zoom(by) {
+  const level = by ? Math.max(-4, Math.min(5, page.webContents.getZoomLevel() + by)) : 0;
+  page.webContents.setZoomLevel(level);
+  settings.set({ zoom: level });
+}
+function openSettings() {
+  show();
+  setPanel("settings");
+}
+function focusSearch() {
+  show();
+  if (!settings.get("sidebar")) toggleSidebar();
+  win.webContents.focus();
+  win.webContents.send("focus-search");
+}
+
+function menu() {
+  const settingsItem = { label: "Settings…", accelerator: "CmdOrCtrl+,", click: openSettings };
+  return Menu.buildFromTemplate([
+    ...(mac ? [{ label: "Surf", submenu: [{ role: "about" }, { type: "separator" }, settingsItem, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] }] : []),
+    {
+      label: "File",
+      submenu: [
+        { label: "Search…", accelerator: "CmdOrCtrl+K", click: focusSearch },
+        { label: "Open replay file…", accelerator: "CmdOrCtrl+O", click: pickReplay },
+        ...(mac ? [{ type: "separator" }, { role: "close" }] : [{ type: "separator" }, settingsItem, { type: "separator" }, { role: "quit" }]),
+      ],
+    },
+    { role: "editMenu" },
+    {
+      label: "View",
+      submenu: [
+        { label: "Back", accelerator: mac ? "Cmd+[" : "Alt+Left", click: () => page?.webContents.navigationHistory.goBack() },
+        { label: "Forward", accelerator: mac ? "Cmd+]" : "Alt+Right", click: () => page?.webContents.navigationHistory.goForward() },
+        { label: "Reload", accelerator: "CmdOrCtrl+R", click: reload },
+        { type: "separator" },
+        { label: "Sidebar", accelerator: "CmdOrCtrl+B", click: toggleSidebar },
+        { label: "Zoom in", accelerator: "CmdOrCtrl+Plus", click: () => zoom(0.5) },
+        { label: "Zoom in", accelerator: "CmdOrCtrl+=", visible: false, acceleratorWorksWhenHidden: true, click: () => zoom(0.5) },
+        { label: "Zoom out", accelerator: "CmdOrCtrl+-", click: () => zoom(-0.5) },
+        { label: "Normal size", accelerator: "CmdOrCtrl+0", click: () => zoom(0) },
+        { role: "togglefullscreen" },
+        { type: "separator" },
+        { label: "Developer tools", accelerator: mac ? "Alt+Cmd+I" : "Ctrl+Shift+I", click: () => page?.webContents.toggleDevTools() },
+      ],
+    },
+    {
+      role: "help",
+      submenu: [
+        { label: "This page on the site", click: () => page && shell.openExternal(page.webContents.getURL()) },
+        ...(updates?.state.on ? [{ label: "Look for an update", click: () => (openSettings(), updates.look()) }] : []),
+        { label: "The app's files", click: async () => (await mkdir(app.getPath("userData"), { recursive: true }), shell.openPath(app.getPath("userData"))) },
+      ],
+    },
+  ]);
+}

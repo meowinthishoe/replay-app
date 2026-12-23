@@ -1,0 +1,23 @@
+/* on top of the site's own styles, inside the app: the sidebar does what these links did */
+.home-nav, .site-links, .back-link { display: none !important; }
+html { scrollbar-color: #4a4547 transparent; }
+main.wrap { padding-top: 28px; }
+main.container { padding-top: 24px; }
+
+/* /surf in two: momentum mod's half, and ksf's (its tools have a page each). src/links.js partOf says which */
+html:not(.mp-open, .surf-alone) :is(main.surf > .title, #surf-subtitle, #surf-summary) { display: none; }
+main.surf > .surf-section { margin-top: 0; }
+[data-part="momentum"] #ksf, html:not([data-part="momentum"]) #momentum { display: none; }
+html:not([data-part="momentum"], [data-part="mine"]) { #surf-loading, #ksf > :not(.heading) { display: none; } #ksf[hidden] { display: block; } }
+html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf > #ksf-tools, [data-part="parses"] #ksf > #ksf-parses { display: block; }
+
+/* Surfport: "put it in Momentum Mod" over its download */
+.app-get { display: grid; gap: 8px; max-width: 250px; }
+.app-get #app-put { font-size: 15px; padding: 0 17px; }
+.app-get #download { min-height: 40px; color: inherit; background: #ffffff0f; font-weight: 550; font-size: 14px; }
+.app-get #size { border-color: #ffffff30; }
+.app-get p { font-size: 13px; color: #ffbd7b; }
+.app-get p:empty { display: none; }
+
+/* nobody said who they are: without what would say "mine" (the ranks, filters and links of nobody) */
+[data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine) { display: none; }

@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>surf stats · ibemeowing</title>
+    <!-- link previews (scripts/og.mjs) -->
+    <meta property="og:site_name" content="ibemeowing" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="surf" />
+    <meta property="og:description" content="my surf stats from momentum mod and ksf.surf." />
+    <meta property="og:url" content="https://ibemeowing.xyz/surf" />
+    <meta property="og:image" content="https://ibemeowing.xyz/preview/surf" />
+    <meta property="og:image:alt" content="surf: i surf" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- /link previews -->
+    <meta name="description" content="my surf stats from momentum mod and ksf.surf." />
+    <meta name="theme-color" content="#1b1a1b" />
+    <link rel="icon" href="/icon" />
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script>
+      // /surf/compare[/<who>[/<who2>]], /surf/stats[/<who>[/<map>]], /surf/recommend[/<who>], /surf/completion[/<who>],
+      // /surf/in-depth[/<who>],
+      // /surf/search, /surf/analyzer,
+      // /surf/replays[/<map>[/<player>]] (and /surf/map/<map>, a map's page, and /surf/maps, the map browser, left as
+      // they are) (vercel.json serves /surf/... as this page): turned into the ?compare / ?stats / ... links the page
+      // reads, before anything reads the address
+      (() => {
+        const m = location.pathname.match(/^\/surf\/+([^/]+)\/*(.*?)\/*$/i);
+        if (!m) return;
+        // a map's page, /surf/map/<map>, and the map browser, /surf/maps: stay as they are (public/surf.js opens them)
+        if (/^maps?$/i.test(m[1])) return;
+        const tab = { compare: "compare", vs: "compare", stats: "stats", "find-your-stats": "stats", pb: "stats",
+          search: "search-my-maps", "search-my-maps": "search-my-maps", find: "search-my-maps",
+          analyzer: "replay-analyzer", "replay-analyzer": "replay-analyzer",
+          replays: "replay-finder", "replay-finder": "replay-finder", finder: "replay-finder",
+          recommend: "recommend", recommendations: "recommend", rec: "recommend",
+          completion: "completion", completions: "completion", complete: "completion", progress: "completion",
+          "in-depth": "in-depth", depth: "in-depth", records: "in-depth" }[m[1].toLowerCase()];
+        const q = new URLSearchParams(location.search);
+        let rest = "";
+        try { rest = decodeURIComponent(m[2]); } catch { rest = m[2]; }
+        // a map at the end of a stats link: /surf/stats/<who>/surf_surreal
+        const map = tab === "stats" && rest.match(/^(.+?)\/+(surf_[\w.-]+)$/i);
+        if (map) { rest = map[1]; q.set("map", map[2]); }
+        // the replay finder: /surf/replays/<map>[/<player>]
+        if (tab === "replay-finder") {
+          const [, mapName, who] = rest.match(/^([^/]*)\/*(.*)$/);
+          if (mapName && !q.has(tab)) q.set(tab, mapName);
+          else if (!q.has(tab)) q.set(tab, "");
+          if (who && !q.has("player")) q.set("player", who.replace(/^(https?:)\/(?!\/)/i, "$1//"));
+          rest = "";
+        }
+        // two players: /surf/compare/<a>/<b> (not a profile link, which has slashes of its own)
+        const two = tab === "compare" && !/^(https?:|www\.|steamcommunity\.|s\.team\/|[\w.-]*momentum-mod\.org)/i.test(rest) && rest.match(/^([^/]+)\/+([^/]+)$/);
+        if (two) rest = two[1];
+        // a steam profile link loses one of its slashes on the way: put it back
+        rest = rest.replace(/^(https?:)\/(?!\/)/i, "$1//");
+        if (tab === "compare" || tab === "stats" || tab === "recommend" || tab === "completion" || tab === "in-depth") {
+          if (rest) q.set(tab, rest);
+          else if (!q.has(tab)) q.set(tab === "stats" ? "find-your-stats" : tab, "");
+        } else if (tab && !q.has(tab)) q.set(tab, "");
+        if (two && !q.has("with")) q.set("with", two[2]);
+        const search = q.toString().replace(/=(?=&|$)/g, "");
+        history.replaceState(null, "", "/surf" + (search ? "?" + search : "") + location.hash);
+      })();
+    </script>
+  </head>
+  <body>
+    <nav aria-label="back" class="home-nav"><a class="home-link" href="/">← home</a><span id="surf-up" hidden> · <a class="home-link" href="/surf">surf</a></span></nav>
+    <main class="wrap surf">
+      <h1 class="title">surf</h1>
+      <p class="subtitle" id="surf-subtitle">my stats from momentum mod and ksf :3</p>
+      <!-- momentum and ksf in one line, each half filled in as its section loads (public/surf.js drawSummary) -->
+      <div class="surf-summary" id="surf-summary" role="group" aria-label="my stats at a glance" hidden></div>
+
+      <p class="surf-loading" id="surf-loading">loading…</p>
+
+      <section class="surf-section" id="momentum" hidden>
+        <h2 class="heading">momentum mod</h2>
+        <div class="ksf-stats mm-stats" id="momentum-stats" hidden>
+          <div class="ksf-numbers" id="momentum-numbers"></div>
+          <!-- how much of surf i've finished: maps / stages / bonuses, like ksf's (public/surf.js loadMomentumBars) -->
+          <div class="ksf-bars mm-bars" id="momentum-bars" hidden></div>
+          <div class="mm-top-maps" id="momentum-top-maps" hidden>
+            <div class="mm-top-head">
+              <p class="surf-all-note"></p>
+              <button type="button" class="more mm-top-hide">[hide]</button>
+            </div>
+            <div class="surf-scroll"><ol class="surf-list" id="momentum-top-list"></ol></div>
+          </div>
+          <div class="mm-places" id="momentum-places" hidden></div>
+          <!-- my points over time (public/surf.js pointsChart) -->
+          <div class="mm-chart" id="momentum-chart" hidden></div>
+        </div>
+
+        <!-- [all surf maps] (the map browser, /surf/maps) and, for me, [random map for me] (public/surf.js) -->
+        <div class="mb-links" id="mb-links"></div>
+        <!-- my goals: only in my own browser (public/surf.js goalsBox) -->
+        <div class="surf-goals" id="momentum-goals" hidden></div>
+
+        <div class="surf-block" id="momentum-best-block">
+        <h3 class="surf-sub" id="momentum-best-title" hidden>best records</h3>
+        <p class="surf-all-note" id="momentum-best-note" hidden></p>
+        <div class="surf-sort" id="momentum-best-sort" role="group" aria-label="sort best records by" hidden>
+          <button type="button" class="more" data-sort="top" aria-pressed="true">top %</button>
+          <button type="button" class="more" data-sort="group" aria-pressed="false">best group</button>
+          <button type="button" class="more" data-sort="rank" aria-pressed="false">best rank</button>
+          <button type="button" class="more" data-sort="tier" aria-pressed="false" title="highest tier first; click again for lowest tier first">highest tier</button>
+          <button type="button" class="more" data-sort="points" aria-pressed="false" title="highest points first; click again for lowest points first">highest points</button>
+        </div>
+        <ol class="surf-list" id="momentum-best"></ol>
+        </div>
+
+        <!-- the maps i'm closest to the next group or rank on (public/surf.js loadCloseCalls) -->
+        <div class="surf-block mm-close" id="momentum-close-block" hidden>
+          <h3 class="surf-sub">close calls</h3>
+          <p class="surf-all-note" id="momentum-close-note"></p>
+          <ol class="surf-list" id="momentum-close-list"></ol>
+        </div>
+
+        <div class="surf-block" id="momentum-recent-block">
+        <h3 class="surf-sub" id="momentum-recent-title" hidden>activity</h3>
+        <p class="surf-all-note" id="momentum-recent-note" hidden>the last 8 maps i got a new pb on</p>
+        <ol class="surf-list" id="momentum-recent"></ol>
+        <button type="button" class="more" id="momentum-all-btn" hidden>[show all maps i've completed]</button>
+        <div class="surf-all" id="momentum-all" hidden>
+          <p class="surf-all-note" id="momentum-all-note"></p>
+          <div class="surf-scroll"><ol class="surf-list" id="momentum-all-list"></ol></div>
+        </div>
+        </div>
+
+        <p class="surf-error" id="momentum-error" hidden></p>
+
+        <!-- the players followed in this browser and their new pbs (public/surf.js drawFollowing) -->
+        <div class="surf-follow" id="surf-follow" hidden></div>
+
+        <!-- search my maps / compare / find your stats / recommend / completion / in depth / replay finder / replay analyzer: one box with tabs -->
+        <div class="surf-tools" id="surf-tools">
+          <div class="surf-tabs">
+            <!-- (only tabs may be in a tab list: "copy link" is next to it, not in it. display: contents, so they still line up as one row) -->
+            <div class="surf-tablist" role="tablist" aria-label="tools">
+              <button type="button" class="surf-tab" role="tab" id="mm-find-title" data-tab="find" aria-controls="tool-find" aria-selected="true">search my maps</button>
+              <button type="button" class="surf-tab" role="tab" id="mm-vs-title" data-tab="compare" aria-controls="tool-compare" aria-selected="false" tabindex="-1">compare</button>
+              <button type="button" class="surf-tab" role="tab" id="mm-pb-title" data-tab="stats" aria-controls="tool-stats" aria-selected="false" tabindex="-1">find your stats</button>
+              <button type="button" class="surf-tab" role="tab" id="mm-rec-title" data-tab="recommend" aria-controls="tool-recommend" aria-selected="false" tabindex="-1">recommend</button>
+              <button type="button" class="surf-tab" role="tab" id="mm-comp-title" data-tab="completion" aria-controls="tool-completion" aria-selected="false" tabindex="-1">completion</button>
+              <button type="button" class="surf-tab" role="tab" id="mm-depth-title" data-tab="depth" aria-controls="tool-depth" aria-selected="false" tabindex="-1">in depth</button>
+              <button type="button" class="surf-tab" role="tab" id="replay-finder" data-tab="replays" aria-controls="tool-replays" aria-selected="false" tabindex="-1">replay finder</button>
+              <button type="button" class="surf-tab" role="tab" id="replay-analyzer" data-tab="analyzer" aria-controls="tool-analyzer" aria-selected="false" tabindex="-1">replay analyzer</button>
+            </div>
+            <button type="button" class="surf-copy-link surf-tabs-link" id="surf-tools-link">copy link</button>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-find" aria-labelledby="mm-find-title">
+            <p class="surf-all-note">start typing a map's name (like surr for surf_surreal) and pick it to see my stats, pbs and replays on it</p>
+            <div id="mm-find"></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-compare" aria-labelledby="mm-vs-title" hidden>
+            <p class="surf-all-note">put in your name, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or any steam id to see your stats next to mine</p>
+            <form class="mm-vs-form" id="mm-vs-form" autocomplete="off">
+              <input class="mm-vs-input" id="mm-vs-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="name, link or steam id" aria-label="name, steam or momentum mod profile link, steam custom url or steam id" />
+              <!-- the second player, in my place ("[compare two other players]" under the box, public/surf.js) -->
+              <span class="mm-vs-and" id="mm-vs-and" aria-hidden="true" hidden>vs</span>
+              <input class="mm-vs-input mm-vs-with" id="mm-vs-with" type="text" inputmode="text" maxlength="200" spellcheck="false" hidden
+                placeholder="second player" aria-label="second player, compared instead of me: name, steam or momentum mod profile link, steam custom url or steam id" />
+              <button type="submit" class="mm-vs-go">compare</button>
+            </form>
+            <div class="mm-vs-out" id="mm-vs-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-stats" aria-labelledby="mm-pb-title" hidden>
+            <p class="surf-all-note">put in your name, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or any steam id to see all your stats like mine: level, ranks, groups, best records, activity, and every map you've completed with your pbs and replays</p>
+            <form class="mm-vs-form" id="mm-pb-form" autocomplete="off">
+              <input class="mm-vs-input" id="mm-pb-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="name, link or steam id" aria-label="name, steam or momentum mod profile link, steam custom url or steam id" />
+              <button type="submit" class="mm-vs-go">find</button>
+            </form>
+            <div class="mm-vs-out" id="mm-pb-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-recommend" aria-labelledby="mm-rec-title" hidden>
+            <p class="surf-all-note">press recommend to see mine, or put in your name, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or any steam id: it finds maps where you're closest to a better group (or more points), and maps you haven't finished yet that fit how good you are</p>
+            <form class="mm-vs-form" id="mm-rec-form" autocomplete="off">
+              <input class="mm-vs-input" id="mm-rec-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="name, link or steam id (empty: mine)" aria-label="name, steam or momentum mod profile link, steam custom url or steam id (empty for mine)" />
+              <button type="submit" class="mm-vs-go">recommend</button>
+            </form>
+            <div class="mm-vs-out" id="mm-rec-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-completion" aria-labelledby="mm-comp-title" hidden>
+            <p class="surf-all-note">how many surf maps, stages and bonuses are finished (ranked, unranked and beta), tier by tier. press show to see mine, or put in your name, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or any steam id to see yours</p>
+            <form class="mm-vs-form" id="mm-comp-form" autocomplete="off">
+              <input class="mm-vs-input" id="mm-comp-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="name, steam or momentum mod profile link, steam custom url or steam id (empty for mine)" />
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="mm-vs-out comp-out" id="mm-comp-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-depth" aria-labelledby="mm-depth-title" hidden>
+            <p class="surf-all-note">every surf map in one table: time, how far behind the wr, place, points, stages and bonuses, to search, narrow down and sort, and places by tier. press show to see mine, or put in your name, a steam or momentum mod profile link, your steam custom url (meow for steamcommunity.com/id/meow) or any steam id to see yours</p>
+            <form class="mm-vs-form" id="mm-depth-form" autocomplete="off">
+              <input class="mm-vs-input" id="mm-depth-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="name, steam or momentum mod profile link, steam custom url or steam id (empty for mine)" />
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="mm-vs-out dp-out" id="mm-depth-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-replays" aria-labelledby="replay-finder" hidden>
+            <p class="surf-all-note">pick any map to see its leaderboard and watch anyone's run on it. put in a player too (their name, a steam or momentum mod link, steam custom url or steam id) to go straight to their run</p>
+            <form class="rf-form" id="rf-form" autocomplete="off">
+              <div class="mm-find-field rf-map-field">
+                <input class="mm-vs-input mm-find-input" id="rf-map" type="search" maxlength="64" spellcheck="false"
+                  placeholder="map (e.g. surf_ethereal)" aria-label="map" role="combobox" aria-autocomplete="list"
+                  aria-expanded="false" aria-controls="rf-map-list" />
+                <ul class="mm-find-sug" id="rf-map-list" role="listbox" hidden></ul>
+              </div>
+              <input class="mm-vs-input rf-who" id="rf-who" type="search" maxlength="200" spellcheck="false"
+                placeholder="player (optional)" aria-label="player (optional): name, steam or momentum mod profile link, steam custom url or steam id" />
+              <button type="submit" class="mm-vs-go">find</button>
+            </form>
+            <div class="rf-out" id="rf-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-analyzer" aria-labelledby="replay-analyzer" hidden>
+            <p class="surf-all-note">type a map name (like surreal or surf_surreal) for my pb, paste a replay link (like ibemeowing.xyz/replay/surf_surreal) or drop a .mtv file to see where a run gains or loses time against the world record</p>
+            <!-- src set when the tab is first opened (public/surf.js): loading it in the background steals the focus from the other tabs' boxes -->
+            <iframe class="replay-analyzer-frame" data-src="/replayanalyzer?embed=1" title="replay analyzer"></iframe>
+            <p class="surf-all-note"><a class="replay-analyzer-open" href="/replayanalyzer">open the replay analyzer on its own page →</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="surf-section" id="ksf" hidden>
+        <h2 class="heading">ksf</h2>
+
+        <div class="ksf-stats" id="ksf-stats" hidden>
+          <div class="ksf-numbers" id="ksf-numbers"></div>
+          <div class="ksf-side">
+            <div class="ksf-bars" id="ksf-bars"></div>
+            <div class="ksf-counts" id="ksf-counts"></div>
+          </div>
+          <div class="mm-places" id="ksf-places" hidden></div>
+        </div>
+
+        <!-- best records / recently played: which one comes first is picked in /dashboard (public/surf.js) -->
+        <div class="surf-block" id="ksf-best-block">
+        <h3 class="surf-sub">best records</h3>
+        <ol class="surf-list" id="ksf-best"></ol>
+        </div>
+
+        <div class="surf-block" id="ksf-recent-block">
+        <h3 class="surf-sub">recently played</h3>
+        <ol class="surf-list" id="ksf-recent"></ol>
+        <button type="button" class="more" id="ksf-all-btn">[show all maps i've completed]</button>
+        <div class="surf-all" id="ksf-all" hidden>
+          <p class="surf-all-note" id="ksf-all-note"></p>
+          <div class="surf-scroll"><ol class="surf-list" id="ksf-all-list"></ol></div>
+        </div>
+        </div>
+        <p class="surf-error" id="ksf-error" hidden></p>
+
+        <!-- find your stats / compare / recommend / completion / in depth, for anyone on ksf: one box with tabs (public/surf.js ksfTool, public/surf-ksf.js) -->
+        <div class="surf-tools ksf-tools" id="ksf-tools">
+          <div class="surf-tabs">
+            <div class="surf-tablist" role="tablist" aria-label="ksf tools">
+              <button type="button" class="surf-tab" role="tab" id="ksf-stats-title" data-tab="stats" aria-controls="tool-ksf-stats" aria-selected="true">find your stats</button>
+              <button type="button" class="surf-tab" role="tab" id="ksf-compare-title" data-tab="compare" aria-controls="tool-ksf-compare" aria-selected="false" tabindex="-1">compare</button>
+              <button type="button" class="surf-tab" role="tab" id="ksf-recommend-title" data-tab="recommend" aria-controls="tool-ksf-recommend" aria-selected="false" tabindex="-1">recommend</button>
+              <button type="button" class="surf-tab" role="tab" id="ksf-completion-title" data-tab="completion" aria-controls="tool-ksf-completion" aria-selected="false" tabindex="-1">completion</button>
+              <button type="button" class="surf-tab" role="tab" id="ksf-in-depth-title" data-tab="in-depth" aria-controls="tool-ksf-in-depth" aria-selected="false" tabindex="-1">in depth</button>
+            </div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-stats" aria-labelledby="ksf-stats-title">
+            <p class="surf-all-note">put in a steam profile link, your steam custom url (meow for steamcommunity.com/id/meow), any steam id, a ksf.surf profile link or your momentum mod name to see all your ksf stats like mine: ranks, points, completion, best records, recently played and every map you've completed</p>
+            <form class="mm-vs-form" id="ksf-stats-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-stats-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="name, link or steam id" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name" />
+              <button type="submit" class="mm-vs-go">find</button>
+            </form>
+            <div class="mm-vs-out" id="ksf-stats-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-compare" aria-labelledby="ksf-compare-title" hidden>
+            <p class="surf-all-note">put in a steam profile link, your steam custom url, any steam id, a ksf.surf profile link or your momentum mod name to see every ksf map we've both finished: who's faster on how many, and the gap on each one</p>
+            <form class="mm-vs-form" id="ksf-compare-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-compare-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="name, link or steam id" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name" />
+              <button type="submit" class="mm-vs-go">compare</button>
+            </form>
+            <div class="mm-vs-out" id="ksf-compare-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-recommend" aria-labelledby="ksf-recommend-title" hidden>
+            <p class="surf-all-note">press recommend to see mine, or put in a steam profile link, your steam custom url, any steam id, a ksf.surf profile link or your momentum mod name: ksf maps where you're closest to the top 10, a better group or a record, what you've almost finished, and maps to play next at your level</p>
+            <form class="mm-vs-form" id="ksf-recommend-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-recommend-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name (empty for mine)" />
+              <button type="submit" class="mm-vs-go">recommend</button>
+            </form>
+            <div class="mm-vs-out" id="ksf-recommend-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-completion" aria-labelledby="ksf-completion-title" hidden>
+            <p class="surf-all-note">how many ksf maps, stages and bonuses are finished, tier by tier. press show to see mine, or put in a steam profile link, your steam custom url, any steam id, a ksf.surf profile link or your momentum mod name to see yours</p>
+            <form class="mm-vs-form" id="ksf-completion-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-completion-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name (empty for mine)" />
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="mm-vs-out comp-out" id="ksf-completion-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-in-depth" aria-labelledby="ksf-in-depth-title" hidden>
+            <p class="surf-all-note">every ksf map in one table, like ksf.surf's own records page: time, how far behind the wr, place, points, stages and bonuses, to search, narrow down and sort, and places by tier. press show to see mine, or put in a steam profile link, your steam custom url, any steam id, a ksf.surf profile link or your momentum mod name to see yours</p>
+            <form class="mm-vs-form" id="ksf-in-depth-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-in-depth-input" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name (empty for mine)" />
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="mm-vs-out dp-out" id="ksf-in-depth-out" hidden></div>
+          </div>
+        </div>
+
+        <!-- map parses: a map's fastest runs scored, and a player over all their maps (public/surf-parses.js, loaded on first use) -->
+        <div class="surf-tools ksf-tools ksf-parses" id="ksf-parses">
+          <h3 class="surf-sub">map parses</h3>
+          <div class="surf-tabs">
+            <div class="surf-tablist" role="tablist" aria-label="map parses">
+              <button type="button" class="surf-tab" role="tab" id="ksf-parses-map-title" data-tab="map" aria-controls="tool-ksf-parses-map" aria-selected="true">map rankings</button>
+              <button type="button" class="surf-tab" role="tab" id="ksf-parses-player-title" data-tab="player" aria-controls="tool-ksf-parses-player" aria-selected="false" tabindex="-1">player</button>
+            </div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-parses-map" aria-labelledby="ksf-parses-map-title">
+            <p class="surf-all-note">pick a ksf map to see how good its fastest runs are: their parse (how much of the map's players they beat) and how they're surfed, read from their replays</p>
+            <form class="mm-vs-form" id="ksf-parses-map-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-parses-map" type="text" inputmode="text" maxlength="120" spellcheck="false" list="ksf-parses-maps"
+                placeholder="map (e.g. surf_ferros)" aria-label="ksf map" />
+              <datalist id="ksf-parses-maps"></datalist>
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="kp-picks" id="ksf-parses-picks" hidden></div>
+            <div class="mm-vs-out" id="ksf-parses-map-out" hidden></div>
+          </div>
+
+          <div class="surf-tool" role="tabpanel" id="tool-ksf-parses-player" aria-labelledby="ksf-parses-player-title" hidden>
+            <p class="surf-all-note">press show to see mine, or put in a steam profile link, a steam custom url, any steam id, a ksf.surf profile link or a momentum mod name: average parse, best maps, strengths and what to work on</p>
+            <form class="mm-vs-form" id="ksf-parses-player-form" autocomplete="off">
+              <input class="mm-vs-input" id="ksf-parses-who" type="text" inputmode="text" maxlength="200" spellcheck="false"
+                placeholder="player (empty: mine)" aria-label="steam profile link, steam custom url, steam id, ksf.surf profile link or momentum mod name (empty for mine)" />
+              <button type="submit" class="mm-vs-go">show</button>
+            </form>
+            <div class="mm-vs-out" id="ksf-parses-player-out" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <nav class="site-links" aria-label="pages">
+        <a href="/music">music</a>
+        <a href="/meow">meow</a>
+        <a href="/surf" aria-current="page">surf</a>
+        <a href="/dbd">dbd</a>
+        <a href="/fortnite">fortnite</a>
+        <a href="/movies">movies</a>
+        <a href="/minigames">minigames</a>
+        <a href="/songsearch">songsearch</a>
+      </nav>
+      <script src="/nav.js"></script>
+    </main>
+
+    <script src="/time-toggle.js" defer></script>
+    <script src="/surf.js" defer></script>
+    <script src="/replay-analyzer/embed.js" defer></script>
+    <script src="/music.js" defer></script>
+    <script src="/footer.js" defer></script>
+    <script src="/heart.js" defer></script>
+    <script src="/site.js" defer></script>
+    <script src="/notice.js" defer></script>
+  </body>
+</html>

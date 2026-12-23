@@ -1,0 +1,44 @@
+# Surf
+
+[ibemeowing.xyz/surf](https://www.ibemeowing.xyz/surf) as a desktop app for Windows: watch replays in 3D, see your stats, look up maps and players, port ksf maps to Momentum Mod.
+
+It works things out on your own computer: it reads the replays, asks Momentum Mod and ksf for the stats itself, and keeps everything it has opened, so that works without a connection too. The site is only used for what it alone has (the points saved every hour), and when something doesn't load or is slow here. 3D maps are always made on your computer, from Momentum Mod's own files.
+
+## Install
+
+Run `Surf-…-win-x64.exe` (on the repo's Releases page, or under a finished run in Actions → build). Windows says it doesn't know the app: **More info → Run anyway**. That's because it isn't signed, which takes a paid certificate.
+
+Version 1.0.0 also came for macOS and Linux:
+
+- **macOS** (13 or newer): unzip `Surf-1.0.0-mac-arm64.zip` (M1 and newer) or `-x64.zip` (Intel), drag Surf to Applications and open it. macOS blocks it the first time: **System Settings → Privacy & Security → Open Anyway**.
+- **Ubuntu, Debian, Mint**: `sudo apt install ./Surf-1.0.0-linux-amd64.deb`. **Any other Linux**: `chmod +x` the `.AppImage` and open it.
+
+**Updates**: the app looks for a new version by itself (and with *look for updates* in the settings), downloads it, and offers to restart into it. It gets them from this repo's Releases page, which it can only read while the repo is public. Version 1.0.0 can't do this yet: install a newer one over it, it keeps the settings.
+
+## Using it
+
+- **Who are you?** It asks the first time: a Steam ID, a name or a profile link. That's whose stats, pbs and maps "mine" are. *Skip* works too: replays, maps and look-ups don't need it, and the pages with your own stats ask again.
+- **The sidebar** has a part for Momentum Mod and one for ksf. Both have your stats, looking up a player, compare, recommend (what to play next), completion, and *in depth*: every map in one table, with your time, place, and which stages and bonuses are done.
+- **Search box** (Ctrl+K): a map (`surreal`), its world record (`surreal wr`), a player, or a pasted link from the site, Momentum Mod, ksf or Steam.
+- **Port to momentum**: ksf maps for Momentum Mod with their timer zones, like [port.ibemeowing.xyz](https://port.ibemeowing.xyz), but it can put them straight into the game. It asks before it replaces a map or zones you already have.
+- **Replay files**: double-click a `.mtv` file, drop it on the window, or use *open replay file* (Ctrl+O).
+- **Save it for the game**, under a replay, puts it straight into Momentum Mod's replays folder.
+- **Settings** (Ctrl+,): whose stats "my stats" are and how much disk space to use.
+
+The first time, the app works out every rank by itself in the background, which takes a while with it open (Momentum allows 200 questions a minute; it carries on where it was if you close it). Until then it asks the site as well.
+
+## Working on it
+
+```
+npm ci
+npm start          # the app, straight from this folder
+npm test           # quick checks
+npm run smoke      # starts the real app and tries the main things (needs a connection)
+npm run dist       # makes the installer, in dist/
+```
+
+- `site/` is made from the surf parts of the site's own repo (musicsite, private) by `npm run sync`. Only what the app uses comes along, put together and without comments; the rest of the site stays out, and `scripts/stand-ins/` has small replacements for the few things the surf code uses of it. The sync stops, and `npm test` fails, if a key, a login, an address of an account or one of the site's settings is in it (`scripts/private.mjs`). Never edit it here: change the site, then run `npm run sync` (it expects musicsite next to this folder, or takes its path) and make a new version.
+- `src/main.js` is the window, `src/worker.js` the background processes, `src/answers.js` decides between this computer and the site, `src/gate.js` keeps to Momentum's limit, `src/port.js` puts ported maps into the game, `src/shell/` is the sidebar.
+- **Trying the updates** without installing: `SURF_UPDATES=<a .yml file saying where to look> npm start` (see `src/updates.js`).
+- **A new version**: raise `version` in `package.json`, commit, then `git tag v1.2.1 && git push --tags`. GitHub makes and tries the installer and puts it on the Releases page. By hand, a release needs the `.exe`, its `.blockmap` and `latest.yml`: without that last one the app doesn't see it.
+- Only the Windows version is made after 1.0.0. The code runs on all three, and `electron-builder.yml` still has the Linux and macOS settings, for if they're wanted later.

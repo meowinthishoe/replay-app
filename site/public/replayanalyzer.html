@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" data-music-key="m" data-music-help="brief">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#1b1a1b" />
+  <meta name="description" content="compare a surf replay against the world record or a closer time: where it loses speed, how smooth the line is, and a better route." />
+  <title>replay analyzer</title>
+  <!-- link previews (scripts/og.mjs) -->
+  <meta property="og:site_name" content="ibemeowing" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="replay analyzer" />
+  <meta property="og:description" content="compare a surf replay against the world record or a closer time: where it loses speed, how smooth the line is, and a better route." />
+  <meta property="og:url" content="https://ibemeowing.xyz/replayanalyzer" />
+  <meta property="og:image" content="https://ibemeowing.xyz/preview/replayanalyzer" />
+  <meta property="og:image:alt" content="replay analyzer: where a surf run loses speed" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <!-- /link previews -->
+  <link rel="icon" href="/icon" />
+  <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+  <link rel="stylesheet" href="/replay-analyzer/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <a class="back-link" href="/surf">← surf</a>
+    <header class="page-header">
+      <h1>replay analyzer</h1>
+      <p class="subtitle">your surf run next to the world record (or a closer time): where it loses speed and how to fix it</p>
+    </header>
+
+    <section class="panel input-panel">
+      <!-- the other surf tools, like the tabs on their own pages (/surf?compare&alone, ...): each one opens
+           that tool's page. Their order and a hidden completion tab follow /dashboard, as on /surf (script below).
+           Not inside /surf's frame (?embed=1), which has /surf's own tabs above it. -->
+      <nav class="ra-tools" id="ra-tools" aria-label="surf tools">
+        <a class="ra-tool" data-tab="find" href="/surf?search-my-maps&amp;alone">search my maps</a>
+        <a class="ra-tool" data-tab="compare" href="/surf?compare&amp;alone">compare</a>
+        <a class="ra-tool" data-tab="stats" href="/surf?find-your-stats&amp;alone">find your stats</a>
+        <a class="ra-tool" data-tab="recommend" href="/surf?recommend&amp;alone">recommend</a>
+        <a class="ra-tool" data-tab="completion" href="/surf?completion&amp;alone">completion</a>
+        <a class="ra-tool" data-tab="depth" href="/surf?in-depth&amp;alone">in depth</a>
+        <a class="ra-tool" data-tab="replays" href="/surf?replay-finder&amp;alone">replay finder</a>
+        <a class="ra-tool" data-tab="analyzer" href="/replayanalyzer" aria-current="page">replay analyzer</a>
+        <button type="button" class="ra-copy-link" id="ra-copy-link">copy link</button>
+      </nav>
+      <p class="ra-tools-note">type a map name (like surreal or surf_surreal) for my pb, paste a replay link (like ibemeowing.xyz/replay/surf_surreal) or drop a .mtv file to see where a run gains or loses time against the world record</p>
+
+      <div class="input-row">
+        <div class="field grow">
+          <label for="player-url">map name, replay link or hash</label>
+          <input
+            id="player-url"
+            type="text"
+            placeholder="surreal, surf_surreal wr, ibemeowing.xyz/replay/surf_surreal or cdn.momentum-mod.org/runs/..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field">
+          <label for="compare-mode">compare against</label>
+          <select id="compare-mode">
+            <option value="wr" selected>auto world record (_wr / #1)</option>
+            <option value="close">close target time (~5% faster)</option>
+            <optgroup label="group cutoff runs (slowest run still in the group)">
+              <option value="g1">group 1 (g1)</option>
+              <option value="g2">group 2 (g2)</option>
+              <option value="g3">group 3 (g3)</option>
+              <option value="g4">group 4 (g4)</option>
+              <option value="g5">group 5 (g5)</option>
+              <option value="g6">group 6 (g6)</option>
+            </optgroup>
+            <option value="custom">custom replay link / file</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="custom-ref-group" class="input-row hidden">
+        <div class="field grow">
+          <label for="ref-url">comparison replay link or hash</label>
+          <input
+            id="ref-url"
+            type="text"
+            placeholder="https://www.ibemeowing.xyz/replay/surf_surreal_wr"
+            autocomplete="off"
+          />
+        </div>
+        <div class="field">
+          <label for="ref-file">or upload comparison .mtv / .json</label>
+          <input id="ref-file" type="file" accept=".mtv,.mrf,.json" />
+          <span id="ref-file-name" class="file-hint"></span>
+        </div>
+      </div>
+
+      <div class="drop-row">
+        <div id="player-drop" class="drop-zone" role="button" tabindex="0">
+          <span>drop a local <code>.mtv</code> or <code>.json</code> replay file here, or click to browse</span>
+          <input id="player-file" type="file" accept=".mtv,.mrf,.json" class="hidden" />
+          <span id="player-file-name" class="file-hint"></span>
+        </div>
+
+        <div class="actions">
+          <button id="analyze-btn" class="btn primary">analyze run</button>
+          <button id="demo-btn" class="btn secondary">load 3d demo</button>
+        </div>
+      </div>
+
+      <div id="status-bar" class="status-bar hidden"></div>
+    </section>
+
+    <section id="results" class="results hidden">
+      <ul id="compat-notice" class="compat-notice hidden"></ul>
+      <!-- Header + Overall Grade -->
+      <div class="panel summary-panel">
+        <div class="summary-left">
+          <div id="overall-grade" class="grade-badge">a</div>
+          <div>
+            <h2 id="run-header-map">surf_surreal</h2>
+            <div id="run-header-meta" class="muted"></div>
+            <div id="overall-score" class="overall-score">88 / 100</div>
+          </div>
+        </div>
+
+        <div class="summary-stats">
+          <div class="stat-box">
+            <span class="stat-label">your time</span>
+            <span id="stat-player-time" class="stat-value mono">0:00.00</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">reference time</span>
+            <span id="stat-ref-time" class="stat-value mono">0:00.00</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">time delta</span>
+            <span id="stat-delta" class="stat-value mono">+0.00s</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">pace vs ref</span>
+            <span id="stat-pace" class="stat-value mono">100%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- The few biggest losses first, each with its fix in a line (app.js renderTopFixes) -->
+      <div id="top-fixes" class="panel top-fixes hidden">
+        <h3>fix these first</h3>
+        <p id="top-fixes-note" class="muted small"></p>
+        <ol id="top-fixes-list" class="top-fixes-list"></ol>
+      </div>
+
+      <!-- Leaderboard: my time vs WR / G1..G6, and nearby runs -->
+      <div id="board-panel" class="panel board-panel hidden">
+        <h3>leaderboard comparison</h3>
+        <p id="board-summary" class="muted small"></p>
+        <div class="table-wrap">
+          <table class="board-table">
+            <thead><tr><th>target</th><th>ranks</th><th>time</th><th>you vs it</th><th></th></tr></thead>
+            <tbody id="board-body"></tbody>
+          </table>
+        </div>
+        <details class="board-near-box">
+          <summary>closest runs to yours (not the wr or yours)</summary>
+          <div class="table-wrap">
+            <table class="board-table">
+              <thead><tr><th>rank</th><th>player</th><th>time</th><th>you vs it</th><th></th></tr></thead>
+              <tbody id="board-near"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+      <!-- 4 Score Pillars -->
+      <div id="pillar-grid" class="pillar-grid"></div>
+
+      <!-- Visual Replay & Ghost Route Comparator -->
+      <div class="panel comparator-panel">
+        <div class="comparator-top">
+          <div class="view-tabs" id="view-tabs" role="tablist">
+            <button class="tab-btn active" data-view="sidebyside" role="tab">side-by-side replays</button>
+            <button class="tab-btn" data-view="ghost" role="tab">ghost route</button>
+            <button class="tab-btn" data-view="split" role="tab">both (split view)</button>
+          </div>
+
+          <div class="comparator-options">
+            <div class="seg-group" id="sync-mode-group" title="compare runs at the exact same clock time or matched to the same ramp/stage">
+              <button class="seg-btn active" data-sync="spot">same spot sync</button>
+              <button class="seg-btn" data-sync="race">real-time race</button>
+            </div>
+
+            <div class="seg-group hidden" id="camera-mode-group">
+              <button class="seg-btn active" data-cam="3d">3d orbit</button>
+              <button class="seg-btn" data-cam="top">top-down</button>
+              <button class="seg-btn" data-cam="side">elevation</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Strip -->
+        <div class="live-hud">
+          <div class="hud-chip">
+            <span class="hud-label">your time</span>
+            <strong id="hud-player-time" class="mono">0:00.00</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">ref time</span>
+            <strong id="hud-ref-time" class="mono">0:00.00</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">live speed</span>
+            <strong id="hud-speed" class="mono">-</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">live delta</span>
+            <strong id="hud-delta" class="mono">-</strong>
+          </div>
+          <div class="hud-chip grow">
+            <span class="hud-label">line vs reference</span>
+            <strong id="hud-guidance">press play or click a mistake pin to inspect</strong>
+          </div>
+        </div>
+
+        <!-- Side-by-Side Embedded Replays -->
+        <div id="sidebyside-stage" class="sidebyside-stage">
+          <div class="replay-frame-card">
+            <div class="frame-head">
+              <span class="leg-item"><i class="dot blue"></i><strong id="sbs-player-title">your replay</strong></span>
+              <div class="frame-actions">
+                <span id="sbs-player-ts" class="mono muted small">0:00.00</span>
+                <a id="sbs-player-open" class="mini-link hidden" target="_blank" rel="noopener">open ↗</a>
+              </div>
+            </div>
+            <div class="iframe-wrap">
+              <iframe id="player-iframe" title="your replay viewer" allowfullscreen></iframe>
+              <div id="player-iframe-placeholder" class="iframe-placeholder">
+                <p>no live replay page url loaded for your run.</p>
+                <p class="muted small">paste a page link like <code>https://www.ibemeowing.xyz/replay/surf_surreal</code> to embed both runs side-by-side.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="replay-frame-card">
+            <div class="frame-head">
+              <span class="leg-item"><i class="dot green"></i><strong id="sbs-ref-title">reference / wr replay</strong></span>
+              <div class="frame-actions">
+                <span id="sbs-ref-ts" class="mono muted small">0:00.00</span>
+                <a id="sbs-ref-open" class="mini-link hidden" target="_blank" rel="noopener">open ↗</a>
+              </div>
+            </div>
+            <div class="iframe-wrap">
+              <iframe id="ref-iframe" title="reference replay viewer" allowfullscreen></iframe>
+              <div id="ref-iframe-placeholder" class="iframe-placeholder">
+                <p>no live replay page url loaded for the reference run.</p>
+                <p class="muted small">wr links like <code>https://www.ibemeowing.xyz/replay/surf_surreal_wr</code> auto-embed here.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive 3D / 2D Ghost Route Canvas -->
+        <div id="ghost-stage" class="ghost-stage hidden">
+          <div class="ghost-overlay-top">
+            <div class="legend">
+              <span class="leg-item"><i class="dot blue"></i>you</span>
+              <span class="leg-item"><i class="dot green"></i><span id="ghost-ref-legend">reference ghost</span></span>
+              <span class="leg-item"><i class="dot yellow"></i>where to go</span>
+              <span class="leg-item"><i class="dot red"></i>mistake zone</span>
+            </div>
+            <span id="ghost-mode-badge" class="mode-badge">3d ghost telemetry</span>
+          </div>
+          <canvas id="ghost-canvas"></canvas>
+          <div class="ghost-overlay-bottom">
+            <span id="ghost-hint" class="muted small">drag to orbit • scroll to zoom • click any red pin on the route to inspect</span>
+            <button id="ghost-reset-cam" class="chip small-chip" type="button">reset camera</button>
+          </div>
+        </div>
+
+        <!-- Unified Playback & Mistake Scrubber -->
+        <div class="playback-bar">
+          <div class="playback-left">
+            <button id="play-btn" class="btn primary small-btn" type="button">▶ play</button>
+            <button id="restart-btn" class="btn secondary small-btn" type="button" title="restart">↺</button>
+            <select id="playback-rate" class="rate-select" aria-label="playback speed">
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.5">1.5x</option>
+            </select>
+          </div>
+
+          <div class="scrubber-wrap">
+            <div id="scrubber-pins" class="scrubber-pins"></div>
+            <input id="time-scrubber" type="range" min="0" max="100" step="0.01" value="0" aria-label="run timeline scrubber" />
+          </div>
+
+          <div class="walkthrough-nav">
+            <button id="prev-mistake-btn" class="btn secondary small-btn" type="button">◀ prev mistake</button>
+            <span id="mistake-counter" class="mono small muted">0 / 0</span>
+            <button id="next-mistake-btn" class="btn primary small-btn" type="button">next mistake ▶</button>
+          </div>
+        </div>
+
+        <p class="shortcut-hint muted small">
+          <kbd>space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> previous / next mistake · <kbd>c</kbd> play its clip<span class="music-key"> · <kbd>m</kbd> pause the music</span>
+        </p>
+
+        <!-- Active Mistake Fix Callout Banner -->
+        <div id="active-callout" class="active-callout hidden">
+          <div class="callout-header">
+            <div class="callout-badges">
+              <span id="callout-time" class="ts-pill">0:00.00</span>
+              <span id="callout-ref-time" class="ts-pill ref-pill">wr 0:00.00</span>
+              <span id="callout-stage" class="cat-tag">stage 1</span>
+              <span id="callout-impact" class="impact-tag">+0.00s</span>
+            </div>
+            <span class="callout-actions">
+              <span id="callout-direction" class="direction-badge"></span>
+              <button type="button" id="callout-play" class="jump-btn">▶ play clip</button>
+            </span>
+          </div>
+          <h4 id="callout-title"></h4>
+          <div class="callout-columns">
+            <div class="callout-col">
+              <span id="callout-what-label" class="col-label bad-label">what went wrong</span>
+              <div id="callout-what" class="rich"></div>
+            </div>
+            <div class="callout-col">
+              <span id="callout-fix-label" class="col-label good-label">where to go / how to fix</span>
+              <div id="callout-fix" class="rich"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timestamped Mistakes & Fixes (Promoted right beneath visual comparator) -->
+      <div class="panel">
+        <div class="card-head">
+          <div>
+            <h3>clear timestamps: where you messed up &amp; how to fix it</h3>
+            <span class="muted small">click any mistake to jump the replays straight to that spot, or ▶ play clip to watch it</span>
+          </div>
+          <div id="critique-filters" class="filter-bar">
+            <button class="chip active" data-filter="all">all</button>
+            <button class="chip" data-filter="critical">biggest losses</button>
+            <button class="chip" data-filter="speed">speed</button>
+            <button class="chip" data-filter="route">route / line</button>
+            <button class="chip" data-filter="smoothness">smoothness</button>
+            <button class="chip" data-filter="angle">angles</button>
+            <button class="chip hidden" data-filter="small" title="mistakes worth under 0.15s each, left out of the walkthrough and the markers">small</button>
+          </div>
+        </div>
+        <div id="critique-list" class="critique-list"></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="panel chart-card">
+          <div class="card-head">
+            <div>
+              <h3>speed timeline &amp; mistake markers</h3>
+              <span class="muted small">click a marker or anywhere on the line to watch that moment</span>
+            </div>
+            <div class="legend">
+              <span class="leg-item"><i class="dot blue"></i>you</span>
+              <span class="leg-item"><i class="dot green"></i>reference</span>
+              <span class="leg-item"><i class="dot red"></i>mistake</span>
+            </div>
+          </div>
+          <canvas id="speed-chart"></canvas>
+        </div>
+
+        <div class="panel chart-card">
+          <div class="card-head">
+            <div>
+              <h3 id="secondary-chart-title">stage time delta vs reference</h3>
+              <span class="muted small">click a stage to watch it</span>
+            </div>
+          </div>
+          <canvas id="secondary-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Faster & Smoother + Better Route Coaching -->
+      <div class="coaching-grid">
+        <div class="panel coach-card">
+          <h3>how to go faster</h3>
+          <ul id="faster-list" class="coach-list"></ul>
+        </div>
+
+        <div class="panel coach-card">
+          <h3>how to be smoother &amp; cleaner angles</h3>
+          <ul id="smoother-list" class="coach-list"></ul>
+        </div>
+
+        <div class="panel coach-card">
+          <h3>better route &amp; line opportunities</h3>
+          <ul id="route-list" class="coach-list"></ul>
+        </div>
+      </div>
+
+      <!-- Stage Splits Breakdown -->
+      <div class="panel">
+        <div class="card-head">
+          <h3>stage / checkpoint breakdown</h3>
+          <span class="muted small">click any row to jump the viewer and charts to that stage</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>stage</th>
+                <th>your split</th>
+                <th>ref split</th>
+                <th>delta</th>
+                <th id="stage-speed-head" title="average horizontal speed through the part (with the top speed under it when both runs' movement is in)">speed</th>
+                <th>strafes</th>
+                <th title="how long your path was against the reference's, and how far off its line you were">route vs ref</th>
+                <th>grade</th>
+              </tr>
+            </thead>
+            <tbody id="stage-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <nav class="site-links" aria-label="pages">
+      <a href="/music">music</a>
+      <a href="/meow">meow</a>
+      <a href="/surf">surf</a>
+      <a href="/dbd">dbd</a>
+      <a href="/fortnite">fortnite</a>
+      <a href="/movies">movies</a>
+      <a href="/minigames">minigames</a>
+      <a href="/songsearch">songsearch</a>
+    </nav>
+  </main>
+
+  <script src="/replay-analyzer/embed.js"></script>
+  <script>
+    // the surf tools' tabs: in the order picked in /dashboard (kept by /surf in this browser), without
+    // completion if it's hidden there; "copy link" copies the address, which follows the run shown
+    (() => {
+      const nav = document.getElementById("ra-tools");
+      if (!nav || document.documentElement.classList.contains("embed")) return;
+      const tabs = [...nav.querySelectorAll(".ra-tool")];
+      try {
+        const order = JSON.parse(localStorage.getItem("surf-layout") || "null")?.tools;
+        if (Array.isArray(order)) {
+          const at = (t) => (order.includes(t.dataset.tab) ? order.indexOf(t.dataset.tab) : order.length);
+          tabs.sort((a, b) => at(a) - at(b));
+          nav.prepend(...tabs);
+        }
+        if (JSON.parse(localStorage.getItem("surf-completion-settings") || "{}")?.hidden) nav.querySelector('[data-tab="completion"]').hidden = true;
+      } catch {}
+      const b = document.getElementById("ra-copy-link");
+      b.addEventListener("pointerenter", () => (b.title = `copy a link straight to this page: ${location.href}`));
+      b.addEventListener("click", async () => {
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(location.href);
+          ok = true;
+        } catch {}
+        if (!ok) prompt("copy this link:", location.href);
+        b.textContent = ok ? "copied ✓" : "copy link";
+        setTimeout(() => (b.textContent = "copy link"), 1600);
+      });
+    })();
+  </script>
+  <script>
+    // the page links, footer, tab heart and visit stats (time on page, clicks, script errors), like
+    // the site's other pages (not inside /surf's frame, where /surf has its own)
+    if (!document.documentElement.classList.contains("embed")) {
+      for (const src of ["/nav.js", "/footer.js", "/heart.js", "/site.js"]) {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = false;
+        document.body.append(s);
+      }
+    }
+  </script>
+  <script type="module" src="/replay-analyzer/js/app.js"></script>
+  <script src="/music.js" defer></script>
+  <script src="/notice.js" defer></script>
+</body>
+</html>

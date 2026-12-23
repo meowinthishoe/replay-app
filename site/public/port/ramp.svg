@@ -1,0 +1,68 @@
+<svg width="800" height="360" viewBox="0 0 800 360" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <radialGradient id="sky">
+   <stop stop-color="#696899" stop-opacity=".83"/><stop offset=".5" stop-color="#383756" stop-opacity=".78"/><stop offset="1" stop-color="#101118" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="sun" x2="0" y2="1">
+   <stop stop-color="#dfff99"/><stop offset="1" stop-color="#bcfd5e" stop-opacity=".38"/>
+  </linearGradient>
+  <linearGradient id="light" x1=".1" x2=".85" y1=".8" y2="0">
+    <stop stop-color="#24223c"/><stop offset="1" stop-color="#9b93f6"/>
+  </linearGradient>
+  <linearGradient id="dark" x1="0" x2=".8" y1=".2" y2="1">
+    <stop stop-color="#302f51"/><stop offset=".7" stop-color="#1b1a2f"/><stop offset="1" stop-color="#101118"/>
+  </linearGradient>
+  <linearGradient id="ice" x1="0" x2="1" y1="0" y2=".5">
+   <stop stop-color="#5e6090"/><stop offset=".7" stop-color="#908aea"/><stop offset="1" stop-color="#3b3b60"/>
+  </linearGradient>
+  <clipPath id="disk"><circle cx="516" cy="147" r="87"/></clipPath>
+  <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse">
+   <path stroke="#292d45" stroke-width="1.4" d="M0 0h5"/>
+  </pattern>
+  <pattern id="stars" width="266" height="127" patternUnits="userSpaceOnUse">
+    <path fill="#d4d4ee" d="M8 35h1v1H8zM36 84h2v2h-2zM118 35h1v1h-1zM183 74h1v1h-1zM99 100h1v1h-1zM244 11h1v1h-1z"/>
+  </pattern>
+ </defs>
+ <ellipse cx="501" cy="179" rx="390" ry="196" fill="url(#sky)"/>
+ <path fill="url(#stars)" opacity=".7" d="M215 24h526v179H215z"/>
+ <g clip-path="url(#disk)">
+  <path fill="url(#sun)" d="M400 50h222v188H400z"/>
+  <path fill="url(#lines)" opacity=".64" d="M420 136h195v100H420z"/>
+ </g>
+ <g fill="none" stroke="#afb2e9" stroke-width=".8">
+   <path opacity=".54" d="M353 61h8m-4-4v8m306 32h9m-4.5-4.5v9M389 115h4m-2-2v4M601 37h5m-2.5-2.5v5"/>
+   <path opacity=".3" d="M183 130 423 50M196 139 374 80M528 38 390 91M705 61 603 99M706 65 658 83"/>
+ </g>
+ <path fill="#393954" d="m0 242 197-71 22 22 59-30 16 11 70-54 73 63 43-13 29 23 13-6 109-74 51 43 55-32 63 80v150H0Z"/>
+ <path fill="#26263e" d="m0 244 181-42 38 7 87-38 66 35 69-19 12 4 57-36 62 37 76-40 53 24 99-55v240H0Z"/>
+ <path fill="#504f78" d="m382 222 52-37 37-8 39-22-22 32Zm169-58 80-51-23 38-32 17-12 16Zm-292 32 105-76-25 53Z"/>
+ <path fill="#171824" d="M0 253 284 208l11 8 28-4 92 20 102-12 42-22 49 13 192-95v244H0Z"/>
+ <!-- Distant ramp -->
+ <path fill="url(#ice)" d="m363 225 37-45 70 21-22 29Z"/>
+ <path fill="#171827" d="m400 180 64 55 30-8-24-26Z"/>
+ <path stroke="#c1ff6b" fill="none" stroke-width="1.6" d="m400 180 70 21"/>
+ <!-- Left bank -->
+ <path fill="url(#light)" d="m82 319 208-164 118 62-128 122Z"/>
+ <path fill="url(#dark)" d="m290 155 70 164 113-40-65-62Z"/>
+ <g fill="none" stroke="#d2d3ff" opacity=".24" stroke-width=".8">
+  <path d="m268 172 122 62m-150-40 129 61m-163-34 135 61m-183-22 151 52M156 322 332 177M219 335 369 197"/>
+  <path d="m298 173 123 56m-113-33 129 49m-115-16 132 33M336 179l76 122m-37-101 72 89"/>
+ </g>
+ <path fill="none" stroke="#b9b5fe" stroke-width="2" d="m91 313 199-158 118 62 65 62"/>
+ <!-- Right bank and grid -->
+ <path fill="url(#ice)" d="M464 257 524 196 781 62 573 356Z"/>
+ <path fill="url(#dark)" d="M524 196 781 62l95 148-258 88Z"/>
+ <path fill="#353458" d="m464 257 60-61 94 102-45 58Z"/>
+ <g stroke="#26253e" fill="none" opacity=".46">
+  <path d="m539 188-70 74m88-84-80 91m104-103-94 112m126-129L500 290m157-164L517 305m205-212L542 327"/>
+  <path d="m503 218 222-77M483 238l169 5"/>
+ </g>
+ <path stroke="#bab7ff" opacity=".23" fill="none" d="m539 188 96 104m-78-114 99 108m-75-120 103 111m-71-128 108 116m-64-139 114 123m-49-156 124 129M557 232l253-124M590 267l255-104"/>
+ <path fill="none" stroke="#c3fb5f" stroke-width="3.2" d="m524 196 257-134"/>
+ <path fill="none" stroke="#c9c8ff" stroke-width="1.5" d="m464 257 60-61 94 102"/>
+ <g fill="none" stroke-linecap="round">
+   <path d="M160 321Q510 289 739 53" stroke="#c3fb5f" stroke-width="2"/>
+   <path d="M175 329Q543 281 685 108" stroke="#f4ffe2" opacity=".65"/>
+   <path d="M516 220Q634 167 706 92" stroke="#d9ff78" opacity=".6"/>
+ </g>
+</svg>
