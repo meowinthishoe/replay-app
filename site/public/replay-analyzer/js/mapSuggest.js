@@ -1,3 +1,4 @@
+import { otherName } from "../../port/map-names.js";
 const MOST = 8;
 const short = (name) => String(name || "").toLowerCase().replace(/^surf_/, "").trim();
 let names = null;
@@ -21,9 +22,11 @@ export function typedMap(value) {
 export function fitting(maps, typed) {
   const key = short(typed);
   if (!key) return [];
-  const starts = maps.filter((n) => short(n).startsWith(key));
-  starts.sort((a, b) => (short(b) === key) - (short(a) === key) || short(a).localeCompare(short(b)));
-  return [...starts, ...maps.filter((n) => !short(n).startsWith(key) && short(n).includes(key))].slice(0, MOST);
+  const exact = (n) => short(n) === key || otherName(short(n)) === key;
+  const first = (n) => short(n).startsWith(key) || exact(n);
+  const starts = maps.filter(first);
+  starts.sort((a, b) => exact(b) - exact(a) || short(a).localeCompare(short(b)));
+  return [...starts, ...maps.filter((n) => !first(n) && (short(n).includes(key) || otherName(short(n))?.includes(key)))].slice(0, MOST);
 }
 export function suggestMaps(input, list) {
   let shown = [];

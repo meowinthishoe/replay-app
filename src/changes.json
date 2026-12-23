@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-23",
+    "changes": [
+      "a map's pbs show every stage and bonus. the ones without a time yet say “not finished”, instead of being left out.",
+      "bonuses show their tier, like “t7 · S tier”: the tier number and ksf's letter one.",
+      "tap the time on a ksf map to see the time, rank and gap to the record on every stage and bonus, for you and for players you look up.",
+      "momentum v1 points count bonuses: the harder the bonus, the more points.",
+      "momentum's bonuses go by ksf's tiers. only bonuses ksf doesn't have keep momentum's own.",
+      "maps with another name on ksf, like surf_sofia_fix (surf_sofia on momentum), are found by either name wherever you type a map, the porter included. links to a map on either site work there too.",
+      "tap most played again for least played, and newest again for oldest.",
+      "ksf has a points over time chart too, and both charts have 7 days next to 30 days, 90 days and all."
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-23",
     "changes": [

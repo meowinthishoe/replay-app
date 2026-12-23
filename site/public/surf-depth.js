@@ -1,3 +1,4 @@
+import { mapHas } from "./port/map-names.js";
 export const PLACES = ["wr", "top 10", "g1", "g2", "g3", "g4", "g5", "g6", "no group"];
 export const placeOf = (label) => !label ? null : label === "wr" || label === "rank 1" ? "wr" : /^(rank \d+|top 10)$/.test(label) ? "top 10" : PLACES.includes(label) ? label : null;
 export const orderOf = (label) => {
@@ -20,7 +21,7 @@ export function pick(rows, { q = "", show = "all", tier = "all", place = "all", 
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const test = SHOW.find((s) => s[0] === show)[2];
   const val = SORTS[sort].val;
-  return rows.filter((r) => words.every((w) => r.map.includes(w)) && test(r) && (tier === "all" || String(r.tier ?? "none") === tier) && (place === "all" || r.done && (placeOf(r.label) || "none") === place) && (type === "all" || r.type === type)).sort((a, b) => {
+  return rows.filter((r) => words.every((w) => mapHas(r.map, w)) && test(r) && (tier === "all" || String(r.tier ?? "none") === tier) && (place === "all" || r.done && (placeOf(r.label) || "none") === place) && (type === "all" || r.type === type)).sort((a, b) => {
     const x = val(a), y = val(b);
     if (x == null || y == null) return (x == null) - (y == null) || !a.done - !b.done || a.map.localeCompare(b.map);
     return (typeof x === "string" ? x.localeCompare(y) : x - y) * (down ? -1 : 1) || !a.done - !b.done || a.map.localeCompare(b.map);

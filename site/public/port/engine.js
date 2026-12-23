@@ -1,9 +1,10 @@
 import { lzmaDecode } from "../lzma.js";
+import { toKsf, toMomentum } from "./map-names.js";
 export const MIB = 1024 ** 2;
 export const MAX_MAP = 512 * MIB;
 export const MIRROR = "https://main.fastdl.me";
 const NAME = /^surf_[a-z0-9_-]{1,75}$/;
-const LINK = /^(?:(?:https?:\/\/)?(?:www\.)?ksf\.surf\/maps\/)?(surf_[a-z0-9_-]{1,75})\/?(?:[?#][^\s\\]*)?$/i;
+const LINK = /^(?:(?:https?:\/\/)?(?:(?:www\.)?ksf\.surf|(?:[\w-]+\.)?momentum-mod\.org)\/maps\/)?(surf_[a-z0-9_-]{1,75})\/?(?:[?#][^\s\\]*)?$/i;
 const SHORT = /^(?!surf_)[a-z0-9][a-z0-9_-]{0,69}$/i;
 const OTHER = /^(?:bhop|kz|kzpro|xc|climb|trikz|deathrun|dr|jump|rj|jb|ba|mg|ze|zm|zs|ttt|de|cs|ar|aim|awp|fy|gg|dm|ctf|cp|pl|koth|mvm|tr|tricksurf|conc|df)_/i;
 const HASH = /^[0-9a-f]{40}$/;
@@ -986,9 +987,11 @@ export async function release(name, { urls = DIRECT, signal } = {}) {
 }
 export async function build(input, { urls = DIRECT, catalog, proofs, zoneSets, report = () => {
 }, signal, ksfMap = ksfMapHere }) {
-  const name = parseName(input);
+  let name = parseName(input);
   report("lookup", "Checking the KSF map index");
-  const entry = (await catalog()).get(name);
+  const index = await catalog();
+  if (!index.has(name)) name = toKsf(name);
+  const entry = index.get(name);
   if (!entry) throw new Problem("unknown", "This name isn’t in the KSF mirror index. Check the link. Newly added maps can take time to appear.");
   const [hash, size, packed] = entry;
   let ksfP = null;
@@ -1004,7 +1007,7 @@ export async function build(input, { urls = DIRECT, catalog, proofs, zoneSets, r
   report("lookup", "Looking for an approved Momentum port");
   let meta = await release(name, { urls, signal });
   if (!meta) {
-    const base = name.replace(EDITION, "");
+    const known = toMomentum(name), base = known !== name ? known : name.replace(EDITION, "");
     if (base !== name && NAME.test(base)) meta = await release(base, { urls, signal });
   }
   if (!meta) return fromKsf(name, hash, await ksf(), { report, why: "none", zoneSets });

@@ -1,5 +1,6 @@
 // What's typed (or pasted) in the app's search box → where it goes:
 //   { path }  a page of the app      { hash }  a replay file, by its hash      { open }  a link for the browser
+import { mapHas, otherName, toMomentum } from "../site/public/port/map-names.js";
 const MAP = /^[\w.-]{1,64}$/;
 const seg = (s) => encodeURIComponent(s);
 export const mapPath = (map) => `/surf/map/${seg(map.toLowerCase())}`;
@@ -95,7 +96,10 @@ export function destination(typed, maps = []) {
   const wr = /^([\w.-]{1,60})(?:\s+|_)wr$/i.exec(text);
   const known = (name) => {
     const low = name.toLowerCase();
-    return maps.find((m) => m.toLowerCase() === low) || maps.find((m) => m.toLowerCase() === `surf_${low}`) || (/^surf_[\w.-]+$/.test(low) && MAP.test(low) ? low : null);
+    return maps.find((m) => m.toLowerCase() === low) || maps.find((m) => m.toLowerCase() === `surf_${low}`)
+      // (ksf's name for a map of momentum's: sofia_fix is surf_sofia)
+      || maps.find((m) => otherName(m) === low || otherName(m) === `surf_${low}`)
+      || (/^surf_[\w.-]+$/.test(low) && MAP.test(low) ? toMomentum(low) : null);
   };
   if (wr && known(wr[1])) return { path: `/replay/${seg(known(wr[1]).toLowerCase())}_wr` };
   const map = known(text);
@@ -107,5 +111,5 @@ export function suggest(typed, maps, max = 8) {
   const low = String(typed || "").trim().toLowerCase().replace(/^surf_/, "");
   if (low.length < 2 || /[/:]/.test(low)) return [];
   const bare = (m) => m.toLowerCase().replace(/^surf_/, "");
-  return maps.filter((m) => bare(m).includes(low)).sort((a, b) => (bare(b).startsWith(low) - bare(a).startsWith(low)) || (a < b ? -1 : 1)).slice(0, max);
+  return maps.filter((m) => bare(m).includes(low) || mapHas(bare(m), low)).sort((a, b) => (bare(b).startsWith(low) - bare(a).startsWith(low)) || (a < b ? -1 : 1)).slice(0, max);
 }

@@ -19,7 +19,7 @@ const rig = ({ local, site, ...more }) => {
 const down = () => { throw new Error("net::ERR_INTERNET_DISCONNECTED"); };
 
 test("which questions are about me", () => {
-  for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5"]) assert.equal(isMine(q(s)), true, s);
+  for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5"]) assert.equal(isMine(q(s)), true, s);
   for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc"]) assert.equal(isMine(q(s)), false, s);
   assert.equal(isBase(q("t=1&all=1")), true);
   assert.equal(isBase(q("ksf=bob")), false);
@@ -140,6 +140,14 @@ test("a newer total here keeps its own points, over the site's days", () => {
   assert.deepEqual(d.momentum.points, { total: 120, gained: "here", history: [["d1", 10], ["d2", 90], ["d3", 120]] });
 });
 
+test("the points chart's days: the site's with where they're estimated, this computer's when the site has none", () => {
+  const here = () => ({ ksf: { points: { total: 120, history: [["d2", 60], ["d3", 120]], estUntil: "d2" } } });
+  const old = withSitePoints(here(), { ksf: { points: { total: 120 } } });
+  assert.deepEqual(old.ksf.points, here().ksf.points);
+  const days = withSitePoints(here(), { ksf: { points: { total: 100, history: [["d1", 10], ["d2", 90]], estUntil: "d1" } } });
+  assert.deepEqual(days.ksf.points, { total: 120, history: [["d1", 10], ["d2", 90], ["d3", 120]], estUntil: "d1" });
+});
+
 test("my stats come from the site at once while the ranks are still being worked out here", async () => {
   const { a } = rig({ owner: true, site: () => good({ momentum: { n: "site" } }), local: () => new Promise(() => {}) });
   assert.equal(body(await a.get(q(""))).momentum.n, "site");
@@ -175,7 +183,7 @@ test("someone else's stats: from the site's look-up of them until their ranks ar
 
 test("nobody said who they are: what's about me says so, and never comes from anywhere", async () => {
   const { a, seen } = rig({ me: null, local: () => good({ n: "here" }), site: () => good({ n: "the owner's" }) });
-  for (const s of ["share=surf_x", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf=bob&vs=1", "goals=surf_x", "closecalls=1", "runs=5"]) assert.deepEqual(body(await a.get(q(s))), { error: WHO }, s);
+  for (const s of ["share=surf_x", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "goals=surf_x", "closecalls=1", "runs=5"]) assert.deepEqual(body(await a.get(q(s))), { error: WHO }, s);
   assert.deepEqual(body(await a.get(q(""))), { ksf: { error: WHO } });
   assert.deepEqual([seen.local, seen.site], [[], []]);
   // look-ups of other people work the same
