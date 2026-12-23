@@ -27,6 +27,37 @@ export function pick(rows, { q = "", show = "all", tier = "all", place = "all", 
     return (typeof x === "string" ? x.localeCompare(y) : x - y) * (down ? -1 : 1) || !a.done - !b.done || a.map.localeCompare(b.map);
   });
 }
+const zonesOf = /* @__PURE__ */ new WeakMap();
+export const zoneBonus = ([num, tier, , letter]) => ({ text: `bonus ${num}`, tier: letter && letter !== "?" ? letter : tier != null ? `t${tier}` : null });
+let tip = null, tipOn = null;
+function hideTip() {
+  tipOn?.classList.remove("at");
+  tipOn = null;
+  if (tip) tip.hidden = true;
+}
+function showTip(el, box, { text, tier }) {
+  if (box === tipOn) return;
+  hideTip();
+  if (!tip) {
+    tip = el("div", "dp-tip");
+    tip.setAttribute("aria-hidden", "true");
+    addEventListener("scroll", hideTip, { capture: true, passive: true });
+    addEventListener("pointerdown", hideTip, { capture: true, passive: true });
+  }
+  if (!tip.isConnected) document.body.append(tip);
+  tip.replaceChildren(text);
+  if (tier) {
+    const b = el("b", "", tier);
+    b.dataset.tier = tier;
+    tip.append(b);
+  }
+  tip.hidden = false;
+  tipOn = box;
+  box.classList.add("at");
+  const at = box.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.max(4, Math.min(document.documentElement.clientWidth - w - 4, at.left + at.width / 2 - w / 2))}px`;
+  tip.style.top = `${at.top - h - 6 < 4 ? at.bottom + 6 : at.top - h - 6}px`;
+}
 const SIZES = [50, 100];
 const SIZE_KEY = "surf-depth-page";
 const savedSize = () => {
@@ -205,8 +236,7 @@ export function depth(h, rows, o = {}) {
     const z = el("span", "dp-zones");
     z.setAttribute("role", "img");
     z.setAttribute("aria-label", `${say}${missing.length ? `, left: ${missing.join(", ")}` : ""}`);
-    z.title = `${say}${missing.length ? `
-left: ${missing.join(", ")}` : ""}`;
+    zonesOf.set(z, r);
     for (const part of [r.stages, r.bonus.map((b) => b[2])]) {
       if (!part.length) continue;
       const line2 = el("span", "dp-line");
@@ -216,6 +246,21 @@ left: ${missing.join(", ")}` : ""}`;
     td.append(z);
     return td;
   };
+  const point = (ev) => {
+    const z = ev.target.closest?.(".dp-zones");
+    if (!z) return hideTip();
+    const lines = [...z.children];
+    const near = (nodes, at, from, to) => nodes.reduce((best, n) => {
+      const b = n.getBoundingClientRect(), d = Math.max(b[from] - at, at - b[to], 0);
+      return !best || d < best[1] ? [n, d] : best;
+    }, null)[0];
+    const row = near(lines, ev.clientY, "top", "bottom"), box2 = near([...row.children], ev.clientX, "left", "right");
+    const i = [...row.children].indexOf(box2), r = zonesOf.get(z);
+    showTip(el, box2, r.stages.length && row === lines[0] ? { text: `stage ${i + 1}` } : zoneBonus(r.bonus[i]));
+  };
+  list.addEventListener("pointermove", point);
+  list.addEventListener("click", point);
+  list.addEventListener("pointerleave", hideTip);
   const line = (r) => {
     const tr = el("tr", r.done ? "" : "dp-left");
     const name = el("td", "left");
@@ -241,6 +286,7 @@ left: ${missing.join(", ")}` : ""}`;
     return tr;
   };
   function draw() {
+    hideTip();
     const got = pick(rows, f);
     pages = Math.max(1, Math.ceil(got.length / size));
     f.page = Math.max(0, Math.min(pages - 1, f.page));
@@ -279,6 +325,6 @@ export function momentumRows(completion, maps, { points, href }) {
   return completion.maps.filter((m) => m.main).map((m) => {
     const r = best.get(m.map);
     const wr = r?.rank === 1;
-    return { map: m.map, href: href(m.map), tier: m.main[0], done: !!(m.main[2] || r), time: r?.time ?? null, secs: secsOf(r?.time), behind: wr ? 0 : secsOf(r?.wrDiff), label: !r?.rank ? null : wr ? "wr" : r.rank <= 10 ? `rank ${r.rank}` : r.group || null, rank: r?.rank ?? null, total: r?.total ?? null, points: r ? points(r) : null, runs: null, date: r?.date ?? null, type: m.stages.length ? "staged" : "linear", kind: ["", "unranked", "beta"][m.main[1]] || "", stages: m.stages.map((s) => s[1]), bonus: m.bonus.map(([n, t, , d]) => [n, t, d]) };
+    return { map: m.map, href: href(m.map), tier: m.main[0], done: !!(m.main[2] || r), time: r?.time ?? null, secs: secsOf(r?.time), behind: wr ? 0 : secsOf(r?.wrDiff), label: !r?.rank ? null : wr ? "wr" : r.rank <= 10 ? `rank ${r.rank}` : r.group || null, rank: r?.rank ?? null, total: r?.total ?? null, points: r ? points(r) : null, runs: null, date: r?.date ?? null, type: m.stages.length ? "staged" : "linear", kind: ["", "unranked", "beta"][m.main[1]] || "", stages: m.stages.map((s) => s[1]), bonus: m.bonus.map(([n, t, , d, letter]) => [n, t, d, letter]) };
   });
 }

@@ -1,19 +1,22 @@
 # Surf
 
-[ibemeowing.xyz/surf](https://www.ibemeowing.xyz/surf) as a desktop app for Windows: watch replays in 3D, see your stats, look up maps and players, port ksf maps to Momentum Mod.
+[ibemeowing.xyz/surf](https://www.ibemeowing.xyz/surf) as a desktop app for Windows and macOS: watch replays in 3D, see your stats, look up maps and players, port ksf maps to Momentum Mod.
 
 It works things out on your own computer: it reads the replays, asks Momentum Mod and ksf for the stats itself, and keeps everything it has opened, so that works without a connection too. The site is only used for what it alone has (the points saved every hour), and when something doesn't load or is slow here. 3D maps are always made on your computer, from Momentum Mod's own files.
 
 ## Install
 
-Run `Surf-…-win-x64.exe` (on the repo's Releases page, or under a finished run in Actions → build). Windows says it doesn't know the app: **More info → Run anyway**. That's because it isn't signed, which takes a paid certificate.
+The files are on the repo's Releases page, or under a finished run in Actions → build.
 
-Version 1.0.0 also came for macOS and Linux:
+**Windows**: run `Surf-…-win-x64.exe`. Windows says it doesn't know the app: **More info → Run anyway**. That's because it isn't signed, which takes a paid certificate.
 
-- **macOS** (13 or newer): unzip `Surf-1.0.0-mac-arm64.zip` (M1 and newer) or `-x64.zip` (Intel), drag Surf to Applications and open it. macOS blocks it the first time: **System Settings → Privacy & Security → Open Anyway**.
+**macOS** (13 or newer): open `Surf-…-mac-arm64.dmg` (M1 and newer) or `-x64.dmg` (Intel), drag Surf to Applications and open it. macOS blocks it the first time, for the same reason: **System Settings → Privacy & Security → Open Anyway**.
+
+Version 1.0.0 also came for Linux:
+
 - **Ubuntu, Debian, Mint**: `sudo apt install ./Surf-1.0.0-linux-amd64.deb`. **Any other Linux**: `chmod +x` the `.AppImage` and open it.
 
-**Updates**: the app looks for a new version by itself (and with *look for updates* in the settings), downloads it, and offers to restart into it. It gets them from this repo's Releases page, which it can only read while the repo is public. Version 1.0.0 can't do this yet: install a newer one over it, it keeps the settings.
+**Updates**: on Windows, the app looks for a new version by itself (and with *look for updates* in the settings), downloads it, and offers to restart into it. It gets them from this repo's Releases page, which it can only read while the repo is public. Version 1.0.0 can't do this yet: install a newer one over it, it keeps the settings. On a Mac the app can't update itself without that certificate: download the new version and put it over the old one, the settings stay.
 
 ## Using it
 
@@ -36,11 +39,12 @@ npm ci
 npm start          # the app, straight from this folder
 npm test           # quick checks
 npm run smoke      # starts the real app and tries the main things (needs a connection)
-npm run dist       # makes the installer, in dist/
+npm run dist       # makes the Windows installer, in dist/
+npm run dist:mac   # makes the macOS ones, on a Mac
 ```
 
 - `site/` is made from the surf parts of the site's own repo (musicsite, private) by `npm run sync`. Only what the app uses comes along, put together and without comments; the rest of the site stays out, and `scripts/stand-ins/` has small replacements for the few things the surf code uses of it. The sync stops, and `npm test` fails, if a key, a login, an address of an account or one of the site's settings is in it (`scripts/private.mjs`). Never edit it here: change the site, then run `npm run sync` (it expects musicsite next to this folder, or takes its path) and make a new version. What should differ only in the app is a line in `EDITS` in `scripts/sync.mjs`; the sync stops when one no longer fits.
 - `src/main.js` is the window, `src/worker.js` the background processes, `src/answers.js` decides between this computer and the site, `src/gate.js` keeps to Momentum's limit, `src/port.js` puts ported maps into the game, `src/following.js` looks for new pbs of the players followed (`src/following-page.js` shows them), `src/shell/` is the sidebar.
 - **Trying the updates** without installing: `SURF_UPDATES=<a .yml file saying where to look> npm start` (see `src/updates.js`).
-- **A new version**: raise `version` in `package.json`, write what changed at the top of `src/changes.json` (the app shows it after the update; `npm test` fails without it), commit, then tag it (`v` and the version) and push the tag, or make the release on the Releases page. GitHub makes and tries the installer and puts it on the Releases page. By hand, a release needs the `.exe`, its `.blockmap` and `latest.yml`: without that last one the app doesn't see it.
-- Only the Windows version is made after 1.0.0. The code runs on all three, and `electron-builder.yml` still has the Linux and macOS settings, for if they're wanted later.
+- **A new version**: raise `version` in `package.json`, write what changed at the top of `src/changes.json` (the app shows it after the update; `npm test` fails without it), commit, then tag it (`v` and the version) and push the tag, or make the release on the Releases page. GitHub makes and tries the Windows installer and the macOS app and puts them on the Releases page. By hand, a release needs the `.exe`, its `.blockmap` and `latest.yml`: without that last one the app doesn't see it.
+- The Linux version isn't made after 1.0.0. The code still runs there, and `electron-builder.yml` has its settings, for if it's wanted later.

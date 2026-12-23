@@ -1,5 +1,5 @@
-# How the installer is made (`npm run dist`). Only Windows' is, for now: .github/workflows/build.yml. The Linux and
-# macOS parts below work, but nothing uses them.
+# How the installers are made: Windows' (`npm run dist`) and macOS's (`npm run dist:mac`, on a Mac), both by
+# .github/workflows/build.yml. The Linux parts below work, but nothing uses them.
 appId: xyz.ibemeowing.surf
 productName: Surf
 directories:

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.4.2",
+    "date": "2026-12-23",
+    "changes": [
+      "in depth, for momentum mod and ksf: point at a box under stages / bonuses and it says which one it is, like on ksf: “stage 1”, or “bonus 2” with its letter tier.",
+      "the app is made for macs again, with apple's own chips or intel."
+    ]
+  },
+  {
     "version": "1.4.1",
     "date": "2026-12-23",
     "changes": [

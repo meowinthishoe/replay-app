@@ -2246,7 +2246,7 @@ async function getKsfRecords(env = {}, raw = "") {
   const maps = list.map((r) => {
     const about = all.get(r.mapName);
     const done = r.time != null;
-    return { map: r.mapName, tier: r.tier ?? about?.tier ?? null, linear: !!r.isLinear, time: done ? fmtTime(r.time) : null, label: done ? ksfRankLabel(String(r.rank ?? "")) : null, points: done && typeof r.points === "number" ? Math.round(r.points) : null, runs: r.count ?? null, date: r.date ? r.date * 1e3 : null, stages: (r.stages || []).map(flag), bonus: (r.bonuses || []).map((b) => [b.zoneID - 30, b.tier ?? null, flag(b)]), fin: about?.fin ?? null, wr: about?.wr ?? null, r10: about?.r10 ?? null, rating: about?.rating ?? null };
+    return { map: r.mapName, tier: r.tier ?? about?.tier ?? null, linear: !!r.isLinear, time: done ? fmtTime(r.time) : null, label: done ? ksfRankLabel(String(r.rank ?? "")) : null, points: done && typeof r.points === "number" ? Math.round(r.points) : null, runs: r.count ?? null, date: r.date ? r.date * 1e3 : null, stages: (r.stages || []).map(flag), bonus: (r.bonuses || []).map((b) => [b.zoneID - 30, b.tier ?? null, flag(b), letterOf(r.mapName, b.zoneID - 30, b.tier)]), fin: about?.fin ?? null, wr: about?.wr ?? null, r10: about?.r10 ?? null, rating: about?.rating ?? null };
   });
   if (!maps.some((m) => m.time || m.stages.includes(1) || m.bonus.some((b) => b[2]))) throw new Error(`${self ? "I" : who.via || "That Steam account"} ${self ? "haven't" : "hasn't"} played on ksf.`);
   return { player: { name: name.name || ids.steam2, avatar: name.avatar, url: self ? null : `${KSF}/players/${ids.steam2}`, steam: self ? null : ids.steam2 }, self, finish, maps };
@@ -2287,7 +2287,7 @@ function demoKsfRecords(raw) {
     const label = done ? labels[i * 5 % labels.length] : null;
     const place = labels.indexOf(label);
     const linear = i % 3 === 0;
-    return { map: `surf_demo_${String(i + 1).padStart(3, "0")}${i % 7 === 0 ? "_a_much_longer_name" : ""}`, tier, linear, time: done ? fmtTime(wr * (1 + [0, 4e-3, 9e-3, 0.016, 0.02, 0.04, 0.06, 0.1, 0.25, 0.8, 2.5][place])) : null, label, points: done ? [1e4, 7e3, 1900, 250, 250, 150, 80, 40, 20, 10, 0][place] : null, runs: done ? 1 + i % 9 : null, date: done ? Date.now() - i * 3 * DAY2 : null, stages: linear ? [] : Array.from({ length: 2 + i % 6 }, (_2, k) => done || i % 4 === 1 && k > 0 ? 1 : 0), bonus: Array.from({ length: i % 4 }, (_2, k) => [k + 1, 1 + (i + k) % 7, done && k === 0 ? 1 : 0]), fin: 60 + i * 97 % 4e3, wr, r10: Math.round(wr * 1010) / 1e3, rating: 2.5 + i % 25 / 10 };
+    return { map: `surf_demo_${String(i + 1).padStart(3, "0")}${i % 7 === 0 ? "_a_much_longer_name" : ""}`, tier, linear, time: done ? fmtTime(wr * (1 + [0, 4e-3, 9e-3, 0.016, 0.02, 0.04, 0.06, 0.1, 0.25, 0.8, 2.5][place])) : null, label, points: done ? [1e4, 7e3, 1900, 250, 250, 150, 80, 40, 20, 10, 0][place] : null, runs: done ? 1 + i % 9 : null, date: done ? Date.now() - i * 3 * DAY2 : null, stages: linear ? [] : Array.from({ length: 2 + i % 6 }, (_2, k) => done || i % 4 === 1 && k > 0 ? 1 : 0), bonus: Array.from({ length: i % 4 }, (_2, k) => [k + 1, 1 + (i + k) % 7, done && k === 0 ? 1 : 0, letterOf("", k + 1, 1 + (i + k) % 7)]), fin: 60 + i * 97 % 4e3, wr, r10: Math.round(wr * 1010) / 1e3, rating: 2.5 + i % 25 / 10 };
   });
   return { player: { name: s || "demo surfer", avatar: null, url: s ? `${KSF}/players/STEAM_0:1:12345` : null, steam: s ? "STEAM_0:1:12345" : null }, self: !s, maps };
 }
@@ -3344,7 +3344,7 @@ async function getCompletion(env = {}, raw = "") {
     const has = (t, n) => flag(done.has(`${m.id}:${t}:${n}`));
     const main = m.lb.find((l) => l[0] === 0 && l[1] === 1);
     const of = (type) => main ? kind(main[2]) : kind(type);
-    return { map: m.map, main: main ? [main[3], kind(main[2]), has(0, 1)] : null, stages: m.lb.filter((l) => l[0] === 1).sort((a, b) => a[1] - b[1]).map((l) => [of(l[2]), has(1, l[1])]), bonus: m.lb.filter((l) => l[0] === 2).sort((a, b) => a[1] - b[1]).map((l) => [l[1], bonusTier(m.map, l[1], l[3]), of(l[2]), has(2, l[1])]) };
+    return { map: m.map, main: main ? [main[3], kind(main[2]), has(0, 1)] : null, stages: m.lb.filter((l) => l[0] === 1).sort((a, b) => a[1] - b[1]).map((l) => [of(l[2]), has(1, l[1])]), bonus: m.lb.filter((l) => l[0] === 2).sort((a, b) => a[1] - b[1]).map((l) => [l[1], bonusTier(m.map, l[1], l[3]), of(l[2]), has(2, l[1]), bonusLetter(m.map, l[1], l[3])]) };
   }) };
 }
 function demoCompletion(raw = "") {
@@ -3353,7 +3353,7 @@ function demoCompletion(raw = "") {
     const tier = 1 + (i % 10 < 4 ? i % 3 : i % 10);
     const done = i * 7 % 10 < 10 - tier;
     const kind = i % 40 === 7 ? 1 : i % 15 === 4 ? 2 : 0;
-    maps.push({ map: `surf_demo_${String(i + 1).padStart(3, "0")}_${["long_map_name_here", "x", "classic"][i % 3]}`, main: [tier, kind, flag(done)], stages: Array.from({ length: i % 4 === 0 ? 0 : 2 + i % 5 }, (_, k) => [kind, flag(done && k < 3)]), bonus: Array.from({ length: i % 3 }, (_, k) => [k + 1, i % 9 === 0 ? null : Math.min(10, tier + k), i % 5 === 0 ? 1 : kind, flag(done && k === 0 && i % 2 === 0)]) });
+    maps.push({ map: `surf_demo_${String(i + 1).padStart(3, "0")}_${["long_map_name_here", "x", "classic"][i % 3]}`, main: [tier, kind, flag(done)], stages: Array.from({ length: i % 4 === 0 ? 0 : 2 + i % 5 }, (_, k) => [kind, flag(done && k < 3)]), bonus: Array.from({ length: i % 3 }, (_, k) => [k + 1, i % 9 === 0 ? null : Math.min(10, tier + k), i % 5 === 0 ? 1 : kind, flag(done && k === 0 && i % 2 === 0), letterOf("", k + 1, i % 9 === 0 ? null : tier + k)]) });
   }
   return { user: { id: 0, alias: raw ? "demo friend" : "demo surfer", avatar: null, country: null, url: null }, self: !raw, complete: true, maps };
   function flag(b) {

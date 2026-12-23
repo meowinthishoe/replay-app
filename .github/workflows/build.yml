@@ -1,7 +1,8 @@
-# Windows only. Every push runs the quick checks. The installer is made when asked (Actions → build → Run workflow) or
+# Windows and macOS. Every push runs the quick checks. The installers are made when asked (Actions → build → Run workflow) or
 # when a version is tagged (git tag v1.1.0 && git push --tags, or a release made on the Releases page), which also puts it
 # on that page: installed apps find it there and update themselves (latest.yml says which version it is, the blockmap which
-# parts of it changed). It's installed and started for real before it counts as made.
+# parts of it changed). The Mac app doesn't update itself: that takes Apple's paid certificate.
+# Each is installed and started for real before it counts as made.
 # (in a private repo Windows minutes count twice towards the month's free ones)
 name: build
 on:
@@ -58,8 +59,46 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+  mac:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:mac
+      # (this Mac has one of Apple's own chips: that one is started, Intel's is only looked at)
+      - name: install and start it
+        run: |
+          for arch in x64 arm64; do
+            hdiutil attach dist/Surf-*-mac-$arch.dmg -nobrowse -mountpoint "$RUNNER_TEMP/$arch"
+            codesign --verify --deep --strict "$RUNNER_TEMP/$arch/Surf.app"
+            lipo -archs "$RUNNER_TEMP/$arch/Surf.app/Contents/MacOS/Surf"
+          done
+          cp -R "$RUNNER_TEMP/arm64/Surf.app" /Applications/
+          node test/smoke.mjs /Applications/Surf.app/Contents/MacOS/Surf
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pictures-mac
+          path: test-output
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Surf-macOS
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
   release:
-    needs: windows
+    needs: [windows, mac]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -68,7 +107,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: Surf-Windows
+          pattern: Surf-*
+          merge-multiple: true
           path: dist
       - env:
           GH_TOKEN: ${{ github.token }}
