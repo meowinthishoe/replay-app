@@ -25,6 +25,10 @@ export function session(runs, pbs, now = Date.now()) {
     maps: [...maps.values()].sort((a, b) => b.pbs - a.pbs || b.runs - a.runs), points: { momentum: points("momentum"), ksf: points("ksf") },
   };
 }
+// the last session on each game (null: none there). The replays in the game's folder are momentum's
+export const sessions = (runs, pbs, now = Date.now()) => ({
+  momentum: session(runs, pbs.filter((p) => p.game === "momentum"), now), ksf: session([], pbs.filter((p) => p.game === "ksf"), now),
+});
 export const isTonight = (s, now = Date.now()) => !!s && now - s.to < 12 * 3600000;
 export function long(ms) {
   const m = Math.max(1, Math.round(ms / 60000));
@@ -46,6 +50,19 @@ export function pick({ goals = [], almost = [], improve = [], next = [] }, turn 
         break;
       }
     });
+  }
+  return out;
+}
+// the list from one game's maps or from both ({ momentum: kinds, ksf: kinds }, as pick() takes them): with both they take
+// turns, and one that has too few leaves its places to the other
+export function pickFrom(games, turn = 0, most = 5) {
+  const lists = Object.values(games).map((kinds) => pick(kinds, turn, most)), taken = new Set(), out = [];
+  for (let i = 0; i < most; i++) {
+    for (const x of lists.map((l) => l[i])) {
+      if (!x || out.length >= most || taken.has(x.map.toLowerCase())) continue;
+      taken.add(x.map.toLowerCase());
+      out.push(x);
+    }
   }
   return out;
 }
