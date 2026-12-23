@@ -101,6 +101,16 @@ try {
     await until("in depth's page", () => page(`!document.querySelector("#tool-ksf-in-depth").hidden`));
     await page(`document.querySelector("#ksf-in-depth-form button").click()`);
     await until("every map", () => page(`document.querySelectorAll("#ksf-in-depth-out .dp-table tbody tr").length > 10`));
+    // (what a stage's or bonus's box is, when it's pointed at)
+    const said = (css) => until("a box's label", () => page(`(() => {
+      const box = document.querySelector("#ksf-in-depth-out ${css}");
+      box.scrollIntoView({ block: "center" });
+      const at = box.getBoundingClientRect();
+      box.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: at.left + 1, clientY: at.top + 1 }));
+      return document.querySelector(".dp-tip:not([hidden])")?.textContent;
+    })()`));
+    const bonus = await said(".dp-line + .dp-line i"), stage = await said(".dp-zones:has(.dp-line + .dp-line) i");
+    if (!/^bonus 1([A-FSXY]|t\d+)?$/.test(bonus) || stage !== "stage 1") throw new Error(`the labels say "${bonus}" and "${stage}"`);
     await shoot("in-depth");
   });
   await step("every map on ksf, with mine on it", async () => {
