@@ -14,7 +14,7 @@ import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
-import { gameFolder, portSource, putPort } from "./port.js";
+import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Settings, withRecent } from "./settings.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
@@ -332,9 +332,7 @@ async function answer(request) {
     const from = portSource(path);
     if (from) {
       const res = await ses.fetch(from, { bypassCustomProtocolHandlers: true, signal: request.signal });
-      // (what was unpacked on the way isn't as long as it says)
-      const headers = [...res.headers].filter(([k]) => ["content-type", "retry-after", ...(res.headers.has("content-encoding") ? [] : ["content-length"])].includes(k));
-      return new Response(res.body, { status: res.status, headers });
+      return new Response(res.body, { status: res.status, headers: portHeaders(res.headers) });
     }
     const me = settings.get("me"), file = await pageFile(path, { search: url.search, me: me && { id: me.id, owner: me.id === OWNER }, following: following.list() });
     if (file) return new Response(file.body, { headers: { "Content-Type": file.type, "Cache-Control": "no-cache" } });

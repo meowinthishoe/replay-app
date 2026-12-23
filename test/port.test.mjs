@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { destination, isAppPath, needsMe, placed } from "../src/links.js";
 import { appPage, pageFile } from "../src/pages.js";
-import { gameFolder, portSource, putPort, readPort } from "../src/port.js";
+import { gameFolder, portHeaders, portSource, putPort, readPort } from "../src/port.js";
 import { zip } from "../site/public/port/engine.js";
 
 const temp = () => mkdtempSync(join(tmpdir(), "surf-"));
@@ -32,6 +32,14 @@ test("surfport's page, and where its files come from", async () => {
   // (what this app adds to the page hangs on these)
   for (const part of ['id="download"', 'class="wordmark"', 'id="command"', '<div class="install">']) assert.ok(page.body.includes(part), part);
   assert.match(page.body, /<div class="install">\s*<div><strong>/);
+});
+
+test("surfport hears how long Momentum wants it to wait", () => {
+  const got = (h) => Object.fromEntries(portHeaders(new Headers(h)));
+  assert.deepEqual(got({ "retry-after-long": "26", "content-type": "application/json", "x-other": "1" }), { "content-type": "application/json", "retry-after": "26" });
+  assert.deepEqual(got({ "retry-after-short": "1", "content-length": "5" }), { "content-length": "5", "retry-after": "1" });
+  assert.deepEqual(got({ "retry-after": "3" }), { "retry-after": "3" });
+  assert.deepEqual(got({ "content-length": "5", "content-encoding": "br" }), {});
 });
 
 test("links to surfport open it here", () => {

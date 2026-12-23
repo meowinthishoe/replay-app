@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-N6E57TSB.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-DHBFGHXM.js";
 import "../lib/shared-BVSX3JX5.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -28,11 +28,12 @@ async function replayProxy(req, res) {
     return sendJson(res, 403, { error: `Host "${parsed.hostname}" is not in ALLOWED_HOSTS` });
   }
   try {
+    const waitOf = (res2) => Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(res2.headers.get(h)) || 0));
     let upstream;
     for (let tries = 3; ; tries--) {
       upstream = await fetch(parsed.toString(), { headers: { "User-Agent": "SurfReplayAnalyzer/1.0" }, signal: AbortSignal.timeout(2e4) });
       if (upstream.status !== 429 || tries <= 1) break;
-      const wait = Math.min(4, Number(upstream.headers.get("retry-after")) || 1.5);
+      const wait = Math.min(4, waitOf(upstream) || 1.5);
       await upstream.arrayBuffer().catch(() => {
       });
       await new Promise((r) => setTimeout(r, wait * 1e3));
@@ -43,8 +44,8 @@ async function replayProxy(req, res) {
     if (upstream.ok) res.setHeader("Cache-Control", "public, max-age=300");
     else {
       res.setHeader("Cache-Control", "no-store");
-      const retryAfter = upstream.headers.get("retry-after");
-      if (retryAfter) res.setHeader("Retry-After", retryAfter);
+      const retryAfter = waitOf(upstream);
+      if (retryAfter) res.setHeader("Retry-After", String(retryAfter));
     }
     res.end(body);
   } catch (err) {

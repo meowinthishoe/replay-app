@@ -58,13 +58,20 @@ export async function get(url, options = {}) {
   if (!Array.isArray(url)) return getOne(url, options);
   for (let i = 0; ; i++) {
     try {
-      return await getOne(url[i], options);
+      return await getOne(url[i], { ...options, longest: i < url.length - 1 ? 4 : void 0 });
     } catch (err) {
       if (i === url.length - 1 || !(err instanceof Problem && err.code === "source") || options.signal?.aborted) throw err;
     }
   }
 }
-async function getOne(url, { limit = 8 * MIB, missingOk = false, onProgress, signal, timeout = 3e4 } = {}) {
+export const waitOf = (headers) => Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(headers.get(h)) || 0));
+const pause = (ms, signal) => new Promise((done, stop) => {
+  const quit = () => (clearTimeout(timer), stop(signal.reason));
+  const timer = setTimeout(() => (signal?.removeEventListener("abort", quit), done()), ms);
+  if (signal?.aborted) quit();
+  else signal?.addEventListener("abort", quit, { once: true });
+});
+async function getOne(url, { limit = 8 * MIB, missingOk = false, onProgress, onWait, signal, timeout = 3e4, longest = 65 } = {}) {
   let res;
   for (let tries = 3; ; tries--) {
     try {
@@ -73,10 +80,12 @@ async function getOne(url, { limit = 8 * MIB, missingOk = false, onProgress, sig
       if (signal?.aborted) throw err;
       throw new Problem("source", "Couldn’t reach a map source. Try again in a moment.");
     }
-    if (res.status !== 429 || tries <= 1) break;
+    const secs = res.status === 429 ? waitOf(res.headers) || 1.5 : 0;
+    if (!secs || tries <= 1 || secs > longest) break;
     await res.body?.cancel().catch(() => {
     });
-    await new Promise((r) => setTimeout(r, Math.min(4, Number(res.headers.get("retry-after")) || 1.5) * 1e3));
+    if (secs > 4) onWait?.(Math.ceil(secs));
+    await pause(secs * 1e3, signal);
   }
   if ((res.status === 404 || res.status === 403) && missingOk) {
     await res.body?.cancel().catch(() => {
@@ -964,9 +973,9 @@ export function zip(files, when = /* @__PURE__ */ new Date()) {
   return [...parts, ...central, new Uint8Array(end.buffer)];
 }
 export const DIRECT = { map: (name) => `https://api.momentum-mod.org/v1/maps/${name}?expand=info,currentVersion,leaderboards,credits`, zones: (id) => `https://api.momentum-mod.org/v1/maps/${id}/zones`, bsp: (uuid) => `https://cdn.momentum-mod.org/maps/${uuid}.bsp` };
-export async function release(name, { urls = DIRECT, signal } = {}) {
+export async function release(name, { urls = DIRECT, signal, onWait } = {}) {
   check(NAME.test(name));
-  const raw = await get(urls.map(name), { missingOk: true, signal });
+  const raw = await get(urls.map(name), { missingOk: true, signal, onWait });
   if (!raw) return null;
   let data;
   try {
@@ -1005,16 +1014,17 @@ export async function build(input, { urls = DIRECT, catalog, proofs, zoneSets, r
     return bsp2;
   })();
   report("lookup", "Looking for an approved Momentum port");
-  let meta = await release(name, { urls, signal });
+  const onWait = (secs) => report("wait", `Momentum is busy, trying again in ${secs} seconds`);
+  let meta = await release(name, { urls, signal, onWait });
   if (!meta) {
     const known = toMomentum(name), base = known !== name ? known : name.replace(EDITION, "");
-    if (base !== name && NAME.test(base)) meta = await release(base, { urls, signal });
+    if (base !== name && NAME.test(base)) meta = await release(base, { urls, signal, onWait });
   }
   if (!meta) return fromKsf(name, hash, await ksf(), { report, why: "none", zoneSets });
   const port = meta.name;
   const version = meta.currentVersion;
   report("zones", "Checking the timer zones");
-  const zones = await get(urls.zones(meta.id), { signal });
+  const zones = await get(urls.zones(meta.id), { signal, onWait });
   check(await sha1(zones) === version.zoneHash, "The zones don’t match this release. Please retry once the source has synced.");
   const stats = validateZones(zones);
   report("map", "Fetching the Momentum map");

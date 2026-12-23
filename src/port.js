@@ -14,6 +14,15 @@ export function portSource(path) {
   if (zones) return `https://api.momentum-mod.org/v1/maps/${zones[1]}/zones`;
   return file ? `https://cdn.momentum-mod.org/maps/${file[1]}.bsp` : null;
 }
+// the headers of its answer the page needs. Momentum says how long to wait after too many requests in Retry-After-short
+// / -long (its two limits), not in Retry-After
+export function portHeaders(headers) {
+  const kept = new Headers(), wait = Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(headers.get(h)) || 0));
+  // (what was unpacked on the way isn't as long as it says)
+  for (const h of ["content-type", ...(headers.has("content-encoding") ? [] : ["content-length"])]) if (headers.has(h)) kept.set(h, headers.get(h));
+  if (wait) kept.set("retry-after", String(wait));
+  return kept;
+}
 
 // ── the finished ZIP: a map, and mostly its timer zones ──
 const MAP = /^momentum\/maps\/(surf_[a-z0-9_-]{1,75})\.bsp$/, ZONES = /^momentum\/maps\/zones\/local\/(surf_[a-z0-9_-]{1,75})\.json$/;
