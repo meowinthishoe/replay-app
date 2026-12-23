@@ -169,6 +169,10 @@ try {
     await until("the page", () => page(`!!document.getElementById("list-new") && !/adding/.test(document.getElementById("session-note").textContent)`));
     await page(`document.getElementById("list-new").click()`);
     await until("a list", () => page(`document.querySelectorAll("#list li").length > 0`));
+    for (const [i, game] of [[1, "momentum mod"], [2, "ksf"]]) {
+      await page(`document.querySelectorAll("#list-from button")[${i}].click()`);
+      await until(`a list for ${game}`, () => page(`!document.getElementById("list-new").disabled && [...document.querySelectorAll("#list small")].length > 0 && [...document.querySelectorAll("#list small")].every((x) => x.textContent.endsWith("· ${game}"))`));
+    }
     await shoot("tonight");
   });
   await step("a ksf map, straight into momentum mod", async () => {

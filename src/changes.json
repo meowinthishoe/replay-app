@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.5.1",
+    "date": "2026-12-23",
+    "changes": [
+      "tonight: pick where the maps to play come from: momentum mod, ksf or both. it remembers that, and every map says which game it's for.",
+      "tonight's list has more from ksf: maps where you're close to the top 10 or a better group, and ones to play next at your level, next to the ones you've almost finished.",
+      "the last time you played shows your last momentum mod session, and your last ksf one when there's none there. if you have both, you can switch between them.",
+      "ksf sessions count every new pb. before, only the last five were in it."
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-23",
     "changes": [

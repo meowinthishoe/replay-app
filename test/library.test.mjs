@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Library, readRun, same } from "../src/library.js";
 import { recap } from "../src/recap.js";
-import { isTonight, long, pick, session } from "../src/session.js";
+import { isTonight, long, pick, pickFrom, session, sessions } from "../src/session.js";
 
 const ME = "76561197960265733", HOUR = 3600000;
 // the start of a replay file, as the game writes it (no movement: that's only read by the viewer)
@@ -124,6 +124,15 @@ test("session: from the last run back to the first long break", () => {
   assert.deepEqual([long(5 * 60000), long(HOUR), long(130 * 60000)], ["5 min", "1 h", "2 h 10 min"]);
 });
 
+test("sessions: each game has its own last one, and the replays are momentum's", () => {
+  const T = 1e12, r = (map, h) => ({ map, time: 60, date: T - h * HOUR }), p = (game, map, h) => ({ game, map, time: "1:00.000", date: T - h * HOUR, gain: 5 });
+  const s = sessions([r("surf_a", 30)], [p("momentum", "surf_a", 30), p("ksf", "surf_c", 1), p("ksf", "surf_d", 29)], T);
+  assert.deepEqual([s.momentum.maps, s.momentum.points], [[{ map: "surf_a", runs: 1, pbs: 1 }], { momentum: 5, ksf: null }]);
+  assert.deepEqual([s.ksf.maps, s.ksf.runs], [[{ map: "surf_c", runs: 0, pbs: 1 }], 0]);
+  assert.deepEqual(sessions([], [p("ksf", "surf_c", 1)], T).momentum, null);
+  assert.equal(sessions([r("surf_a", 1)], [], T).ksf, null);
+});
+
 test("tonight's list: some of each kind, every map once, and another one is different", () => {
   const l = (k, n) => Array.from({ length: n }, (_, i) => ({ map: `surf_${k}${i}`, why: k }));
   const from = { goals: [{ map: "surf_n0", why: "goal" }], almost: l("a", 6), improve: l("i", 6), next: l("n", 6) };
@@ -133,4 +142,13 @@ test("tonight's list: some of each kind, every map once, and another one is diff
   assert.notDeepEqual(one, two);
   assert.deepEqual(pick({}), []);
   assert.equal(pick({ next: l("n", 2) }).length, 2);
+});
+
+test("tonight's list from both games: they take turns, no map twice, and one fills in for the other", () => {
+  const l = (game, n) => ({ next: Array.from({ length: n }, (_, i) => ({ map: `surf_${game[0]}${i}`, game })) });
+  assert.deepEqual(pickFrom({ momentum: l("momentum", 9), ksf: l("ksf", 9) }).map((x) => x.map), ["surf_m0", "surf_k0", "surf_m1", "surf_k1", "surf_m2"]);
+  assert.deepEqual(pickFrom({ ksf: l("ksf", 9) }).map((x) => x.game), Array(5).fill("ksf"));
+  assert.deepEqual(pickFrom({ momentum: l("momentum", 9), ksf: {} }).length, 5);
+  assert.deepEqual(pickFrom({ momentum: { next: [{ map: "surf_a", game: "momentum" }] }, ksf: { next: [{ map: "Surf_A", game: "ksf" }] } }).length, 1);
+  assert.deepEqual(pickFrom({ momentum: {}, ksf: {} }), []);
 });
