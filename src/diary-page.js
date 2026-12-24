@@ -83,8 +83,19 @@ async function one(map) {
   if (tracks.length > 1) choices(pick, tracks.map((t) => [t, trackName(t) || "the map"]), tracks[0], (t) => runsOf(d, t, out));
   box.replaceChildren(el("p", "", link("more", "[all maps]", "/surf?diary")), el("h3", "surf-sub diary-name", mapLink(map)), ...notes(d),
     d.best?.runs > 1 && d.best.gap > 0 ? el("p", "surf-all-note", `your best parts add up to ${clock(d.best.total)}, ${d.best.gap.toFixed(3)} s under your fastest saved run. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(map)}`)) : "",
+    ...(d.moments?.length ? pinned(d) : []),
     d.runs.length ? el("h3", "surf-sub", "your runs") : el("p", "surf-all-note", "no finished runs here yet"), !d.all && d.runs.length ? el("p", "surf-all-note", "only the ones the game saved here: momentum mod's list couldn't be read right now") : "", pick, out);
   if (tracks.length) runsOf(d, tracks[0], out);
+}
+// notes at a moment of a replay on this map (src/viewer.js puts them there)
+function pinned(d) {
+  const list = el("ul", "lib-list"), title = el("h3", "surf-sub", "notes in replays"), draw = (all) => {
+    title.hidden = !all.length;
+    list.replaceChildren(...all.map((m) => el("li", "lib-row", link("lib-time", clock(m.t), m.href, "opens the replay there"), el("span", "diary-bit diary-moment", m.text), m.run && el("span", "lib-date", `in a ${clock(m.run.time)} run`),
+      el("span", "lib-do", button("more", "[remove]", async () => draw((await ask("/__app/moments", { remove: m.id, map: d.map }).catch(() => null))?.moments || all))))));
+  };
+  draw(d.moments);
+  return [title, list];
 }
 
 $("diary-q").addEventListener("input", () => ((shown = SHOWN), drawMaps()));

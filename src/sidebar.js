@@ -6,8 +6,11 @@ export const PAGES = [
   page("following", "following", "/surf?following"),
   page("rivals", "rivals", "/surf?rivals"),
   page("tonight", "tonight", "/surf?tonight"),
+  page("lists", "your map lists", "/surf?map-lists"),
   page("replays", "your replays", "/surf?my-replays"),
   page("faster", "get faster", "/surf?faster"),
+  page("points", "points plan", "/surf?points-plan"),
+  page("risk", "places at risk", "/surf?at-risk"),
   page("diary", "map diary", "/surf?diary"),
   page("year", "your year", "/surf?year"),
   // (what both games have is in the same order, so it stays put when they're switched)

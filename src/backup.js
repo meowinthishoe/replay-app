@@ -1,9 +1,10 @@
 // Everything that's only on this computer and can't be looked up again, in one file: whose app it is, goals, the players
-// followed, notes, the practice list, tonight's list, the notifications and the sidebar. For a new computer, or just in case.
+// followed, notes, lists of maps, the practice list, tonight's list, the notifications and the sidebar. For a new computer, or just in case.
+import { REPLAY } from "./moments.js";
 import { cleanNav } from "./sidebar.js";
 
 const TYPE = "surf-backup", VERSION = 1;
-export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from"]; // kept by the pages themselves
+export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan"]; // kept by the pages themselves
 const HASH = /^[0-9a-f]{40}$/, MAP = /^[\w.-]{1,64}$/;
 
 const is = {
@@ -18,7 +19,9 @@ const PARTS = {
   me: (v) => Number.isInteger(v.id) && is.text(v.alias, 64) && is.picture(v.avatar) && is.steam(v.steam),
   following: (v) => is.list(v, 30, (p) => (Number.isInteger(p.id) || p.steam) && is.steam(p.steam) && is.text(p.name, 64) && is.picture(p.avatar) && is.num(p.seen?.momentum) && is.num(p.seen?.ksf)),
   notes: (v) => !Array.isArray(v) && Object.entries(v).length <= 1000 && Object.entries(v).every(([map, n]) => MAP.test(map) && is.text(n?.text, 4000) && is.num(n.at)),
-  practice: (v) => is.list(v, 60, (x) => is.text(x.id) && MAP.test(x.map) && /^\d+\/\d+$/.test(x.key) && is.text(x.label) && [x.goal, x.a, x.b, x.at].every(is.num) && /^[0-9a-f]{16}$/.test(x.run) && (x.wr == null || (HASH.test(x.wr.hash) && is.num(x.wr.time) && is.text(x.wr.label))) && (x.done == null || (is.num(x.done.at) && is.num(x.done.secs)))),
+  practice: (v) => is.list(v, 60, (x) => is.text(x.id) && MAP.test(x.map) && /^\d+\/\d+$/.test(x.key) && is.text(x.label) && [x.goal, x.a, x.b, x.at].every(is.num) && /^[0-9a-f]{16}$/.test(x.run) && (x.wr == null || (HASH.test(x.wr.hash) && is.num(x.wr.time) && is.text(x.wr.label))) && (x.ghost == null || (HASH.test(x.ghost.hash) && ["next", "near"].includes(x.ghost.kind) && is.num(x.ghost.time) && is.text(x.ghost.label) && (x.ghost.secs == null || is.num(x.ghost.secs)))) && (x.done == null || (is.num(x.done.at) && is.num(x.done.secs)))),
+  lists: (v) => is.list(v, 20, (l) => is.text(l.id, 20) && is.text(l.name, 40) && ["momentum", "ksf"].includes(l.game) && typeof l.alert === "boolean" && Array.isArray(l.maps) && l.maps.length <= 200 && l.maps.every((m) => MAP.test(m))),
+  moments: (v) => is.list(v, 500, (m) => is.text(m.id, 20) && MAP.test(m.map) && REPLAY.test(m.replay) && is.num(m.t) && is.num(m.at) && is.text(m.text, 300) && (m.run == null || (is.num(m.run.time) && (m.run.date == null || is.num(m.run.date))))),
   tonight: (v) => is.num(v.at) && is.list(v.items, 8, (x) => MAP.test(x.map) && ["momentum", "ksf"].includes(x.game) && is.text(x.why)),
   alerts: (v) => !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean"),
   nav: (v) => JSON.stringify(cleanNav(v)) === JSON.stringify({ pinned: v.pinned, hidden: v.hidden }),

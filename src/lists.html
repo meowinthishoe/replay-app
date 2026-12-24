@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>your map lists · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/lists-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">your map lists</h2>
+        <p class="surf-all-note" id="lists-note" role="status"></p>
+        <form class="lib-filters" id="lists-new" autocomplete="off">
+          <input class="mm-vs-input" id="lists-name" type="text" maxlength="40" spellcheck="false" placeholder="a new list: to learn, with friends…" aria-label="a new list’s name" />
+          <button type="submit" class="mm-vs-go">make it</button>
+        </form>
+        <div id="lists"></div>
+      </section>
+    </main>
+  </body>
+</html>

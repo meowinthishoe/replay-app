@@ -49,6 +49,37 @@ export function choices(box, options, on, does) {
   }));
 }
 
+// "add to a list": my own lists of maps (src/lists.js), and a new one
+export function toList(map, tell = none) {
+  const box = el("select", "app-to-list"), first = new Option("+ list", "");
+  box.setAttribute("aria-label", `add ${map} to one of your lists`);
+  box.title = "add it to one of your lists";
+  box.append(first);
+  // (which there are is asked when it's opened)
+  const fill = async () => {
+    const { lists } = await ask("/__app/lists").catch(() => ({ lists: [] }));
+    if (box.value) return;
+    box.replaceChildren(first, ...lists.map((l) => new Option(l.name, l.id)), new Option("a new list…", "new"));
+  };
+  box.addEventListener("focus", fill);
+  box.addEventListener("pointerenter", fill);
+  box.addEventListener("change", async () => {
+    const id = box.value, { text } = box.selectedOptions[0];
+    if (id === "new") return location.assign(`/surf?map-lists&add=${encodeURIComponent(map)}`);
+    if (!id) return;
+    try {
+      const d = await ask("/__app/lists", { id, add: map });
+      first.textContent = d.already ? `on “${text}” already` : `added to “${text}”`;
+      tell(first.textContent);
+    } catch (err) {
+      tell(err.message);
+    }
+    box.value = "";
+  });
+  fill();
+  return box;
+}
+
 // opens the first of these runs of mine in 3d. ghosts: { hash, time, label }, beside the other runs · more: "&a=…&b=…", "&t=…"
 export async function watch(ids, tell, { ghosts = [], more = "" } = {}) {
   tell("opening…");

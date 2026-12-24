@@ -1,7 +1,7 @@
 // The replays in Momentum Mod's folder (/surf?my-replays): watch one, race a few of the same map against each other, and
 // see where a run lost its time (&recap=<id>, which the notification after a run opens too). Read by src/library.js.
 import { race } from "/__app/viewer.js";
-import { $, ask, button, chip, clock, day, el, link, signed, trackName, watch } from "/__app/kit.js";
+import { $, ask, button, chip, choices, clock, day, el, link, signed, trackName, watch } from "/__app/kit.js";
 
 const MOST = 6, SHOWN = 100;
 
@@ -126,6 +126,32 @@ async function showRecap(id) {
   ].filter(Boolean));
 }
 
+// ── making room (src/clean.js) ──
+const size = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(bytes ? 1 : 0, Math.round(bytes / 1e6))} MB`);
+let days = 90, turn = 0;
+async function room(go = false) {
+  const mine = ++turn, b = $("room-go");
+  b.disabled = true;
+  if (go) $("room-note").textContent = "moving them…";
+  try {
+    const d = await say({ clean: { days, go } });
+    if (mine !== turn) return;
+    const n = (x) => x.toLocaleString("en-US");
+    $("room-note").textContent = [
+      d.moved != null && `moved ${n(d.moved)} to the ${d.bin}${d.failed ? `, ${n(d.failed)} couldn't be moved` : ""}. `,
+      `momentum mod's folder has ${n(d.all.runs)} replays, ${size(d.all.bytes)}. ${n(d.mine.runs)} are yours, ${size(d.mine.bytes)}. `,
+      d.runs ? `${n(d.runs)} of them are slower runs that are older than this and not needed any more: ${size(d.bytes)}` : "nothing of yours that old can go",
+    ].filter(Boolean).join("");
+    b.textContent = `move ${d.runs ? n(d.runs) : "them"} to the ${d.bin}`;
+    b.disabled = !d.runs;
+  } catch (err) {
+    if (mine === turn) $("room-note").textContent = `couldn't do that :( ${err.message}`;
+  }
+}
+choices($("room-days"), [[30, "older than a month"], [90, "three months"], [365, "a year"]], days, (k) => ((days = k), room()));
+$("room").addEventListener("toggle", () => $("room").open && room());
+$("room-go").addEventListener("click", () => room(true));
+
 // ── start ──
 async function load() {
   let d;
@@ -142,6 +168,7 @@ async function load() {
     load.done = true;
   }
   $("lib-filters").hidden = !runs.length;
+  $("room").hidden = !mine;
   if (runs.length) return draw();
   $("lib-list").replaceChildren();
   $("lib-note").replaceChildren(d.folder ? `no surf replays in ${d.folder} yet. the ones the game saves show up here by themselves. ` : "momentum mod wasn't found on this computer. ", button("more", "[choose the replays folder]", async () => (await say({ folder: true }), load())));

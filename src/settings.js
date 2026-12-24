@@ -24,6 +24,8 @@ export const DEFAULTS = {
   goals: null, // my goals as the page has them: { who, sys, list }
   tonight: null, // tonight's list: { at, items } (src/tonight-page.js)
   practice: [], // stages to get better at (src/practice.js)
+  lists: [], // my own lists of maps: [{ id, name, game, alert, maps }] (src/lists.js)
+  moments: [], // notes at a moment of a replay: [{ id, map, replay, t, text, at, run }] (src/moments.js)
   notes: {}, // my notes on maps: { map: { text, at } } (src/mine.js)
   screen: null, // the second screen: { x, y, width, height, top: over other windows }
   screenGame: "auto", // which game it's about: "auto" (the one being played), "momentum" or "ksf" (src/ksf-now.js)

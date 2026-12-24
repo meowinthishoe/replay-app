@@ -43,8 +43,9 @@ export class Alerts {
   // tops(ids): my places on Momentum's leaderboards → [{ id, map, rank }] (rank null: not on it any more), for the maps
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
   // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
-  constructor({ settings, following, ask, tops, servers, newMaps, tell, now = Date.now }) {
-    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, now });
+  // lists: my own lists of maps (src/lists.js)
+  constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, now = Date.now }) {
+    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, now });
     this.busy = new Set();
     this.looked = -Infinity; // for new maps
   }
@@ -196,7 +197,7 @@ export class Alerts {
 
   // ── ksf's servers: maps on my list, and ones I haven't finished in the tiers picked ──
   async onServers() {
-    const tiers = this.settings.get("serverTiers") || [], names = new Set(this.settings.get("serverMaps") || []), me = this.settings.get("me");
+    const tiers = this.settings.get("serverTiers") || [], listed = this.lists?.alerts || new Map(), names = new Set([...(this.settings.get("serverMaps") || []), ...listed.keys()]), me = this.settings.get("me");
     if (!tiers.length && !names.size) return;
     const told = Object.fromEntries(Object.entries(this.#told("servers")).filter(([, at]) => this.now() - at < AGAIN));
     const fresh = (await this.servers()).filter((s) => joinable(s) && !told[`${s.address} ${s.map}`]);
@@ -220,7 +221,7 @@ export class Alerts {
       const left = s.left == null ? null : `about ${Math.max(1, Math.round(s.left / 60))} min left`;
       this.tell({
         title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf/ksf-maps?q=${encodeURIComponent(s.map)}`,
-        body: `${names.has(s.map) ? "it's on your list" : "you haven't finished it"} · t${s.tier}, ${s.kind}\n${[s.players != null && `${s.players} player${s.players === 1 ? "" : "s"}`, left].filter(Boolean).join(" · ")}`,
+        body: `${listed.has(s.map) ? `it's on “${listed.get(s.map)}”` : names.has(s.map) ? "it's on your list" : "you haven't finished it"} · t${s.tier}, ${s.kind}\n${[s.players != null && `${s.players} player${s.players === 1 ? "" : "s"}`, left].filter(Boolean).join(" · ")}`,
       });
     }
     if (JSON.stringify(told) !== JSON.stringify(this.#told("servers"))) this.#tell("servers", told);

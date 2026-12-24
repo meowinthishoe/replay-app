@@ -1,6 +1,7 @@
 // Get faster (/surf?faster): stages to practice, the best time my stages add up to, how clean my runs are over time, and
-// what goes wrong in most of them. All from the replays the game saved (src/mine.js).
+// what goes wrong in most of them, and my best stages as one ghost. All from the replays the game saved (src/mine.js).
 import { chart } from "/__app/chart.js";
+import { race } from "/__app/viewer.js";
 import { $, ask, button, chip, clock, day, el, fmt, link, many, mapLink, none, signed, watch } from "/__app/kit.js";
 
 const say = (what) => ask("/__app/faster", what);
@@ -9,22 +10,53 @@ const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 let d = null;
 
 // ── the practice list ──
+const RACE = [["wr", "the wr", "the record on this map"], ["near", "just ahead of me", "a run a few places above yours that's faster here than you've been"], ["next", "next group up", "the slowest run of the next group up (in the top 10: the place above yours)"]];
+let chasing = null; // the one a ghost is being looked for
+function ghosts(x) {
+  const on = x.ghost?.kind || "wr", box = el("div", "surf-sort fast-ghosts", el("span", "lib-date", "race")), note = el("span", "lib-say");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", `who to race in ${x.label} on ${x.map}`);
+  note.setAttribute("role", "status");
+  const find = async (which) => {
+    if (chasing) return;
+    chasing = x.id;
+    note.textContent = which === "wr" ? "" : "looking for one…";
+    try {
+      await say({ ghost: { id: x.id, which } });
+    } catch (err) {
+      note.textContent = `couldn't find one :( ${err.message}`;
+      return;
+    } finally {
+      chasing = null;
+    }
+    load();
+  };
+  for (const [k, name, title] of RACE) {
+    const b = button("more", `[${name}]`, () => find(k));
+    b.title = title;
+    b.setAttribute("aria-pressed", String(k === on));
+    box.append(b);
+  }
+  if (x.ghost) note.append(`${x.ghost.label}, ${clock(x.ghost.time)}${x.ghost.secs == null ? "" : `, ${clock(x.ghost.secs)} here`}${x.ghost.slower ? ". nobody close to you is faster here than you've been, this one comes closest" : ""}`, x.passed ? ". you've passed them! " : "", x.passed ? button("more", "[find the next one]", () => find(on)) : "");
+  box.append(note);
+  return box;
+}
 function drawPractice() {
   const left = d.practice.filter((x) => !x.done).length;
   $("practice-note").textContent = d.practice.length ? (left ? `${left} to go. each is ticked off by itself once a full run is faster there than your best was` : "all done, nice") : "stages to get better at. “practice this” in a run's recap, or below, puts one here";
   $("practice").replaceChildren(...d.practice.map((x) => {
     const note = el("span", "lib-say"), tell = (t) => (note.textContent = t);
-    const go = !x.done && button("mm-vs-go", "practice ▶", () => watch([x.run], tell, { ghosts: [x.wr], more: `&a=${round(x.a)}&b=${round(x.b)}` }));
+    const go = !x.done && button("mm-vs-go", "practice ▶", () => watch([x.run], tell, { ghosts: [x.ghost || x.wr], more: `&a=${round(x.a)}&b=${round(x.b)}` }));
     if (go) {
       go.disabled = !x.there;
-      go.title = x.there ? `loops this part of your run in 3d${x.wr ? ", with the record as a ghost" : ""}` : "that run isn't in the game's folder any more";
+      go.title = x.there ? `loops this part of your run in 3d${x.ghost ? `, with ${x.ghost.label} as a ghost` : x.wr ? ", with the record as a ghost" : ""}` : "that run isn't in the game's folder any more";
     }
     const how = x.done ? `done ${day(x.done.at, false)}: ${clock(x.done.secs)} (${signed(x.done.secs - x.goal)})` : `under ${clock(x.goal)}${x.tries ? ` · ${many(x.tries, "try", "tries")}, closest ${clock(x.closest)} (${signed(x.closest - x.goal)})` : " · no runs since"}`;
     return el("li", `lib-row${x.done ? " fast-done" : ""}`, el("span", "fast-tick", x.done ? "✓" : "○"), mapLink(x.map), chip(x.label, "dim"), el("span", "lib-date", how), note,
       el("span", "lib-do", go, button("more", "[remove]", async () => {
         await say({ remove: x.id }).catch(none);
         load();
-      })));
+      })), !x.done && ghosts(x));
   }));
 }
 
@@ -64,10 +96,10 @@ async function parts(map, box) {
   try {
     const { best: b } = await say({ map });
     if (!b) return box.replaceChildren(el("p", "surf-all-note", "its runs aren't in the folder any more"));
-    const alone = b.rows.some((r) => r.alone != null), note = el("span", "lib-say");
+    const alone = b.rows.some((r) => r.alone != null), usual = b.rows.some((r) => r.usual != null), note = el("span", "lib-say"), tell = (t) => (note.textContent = t);
     note.setAttribute("role", "status");
-    const table = el("table", "lib-table", el("thead", "", el("tr", "", ...["", "your best", "in your pb", "to win", alone && "that stage alone", ""].filter((x) => x !== false).map((t) => el("th", "", t)))),
-      el("tbody", "", ...b.rows.map((r, i) => el("tr", i === b.worst ? "worst" : "", el("td", "", r.label), el("td", "", r.secs == null ? "–" : clock(r.secs)), el("td", "", r.pb == null ? "–" : clock(r.pb)), el("td", r.lost > 0 ? "lib-lost" : "", r.lost == null ? "–" : r.lost > 0 ? r.lost.toFixed(3) : "0"), alone && el("td", "", r.alone == null ? "–" : clock(r.alone)),
+    const table = el("table", "lib-table", el("thead", "", el("tr", "", ...["", "your best", usual && "usually", "in your pb", "to win", alone && "that stage alone", ""].filter((x) => x !== false).map((t) => el("th", "", t)))),
+      el("tbody", "", ...b.rows.map((r, i) => el("tr", i === b.worst ? "worst" : "", el("td", "", r.label), el("td", "", r.secs == null ? "–" : clock(r.secs)), usual && el("td", "", r.usual == null ? "–" : clock(r.usual)), el("td", "", r.pb == null ? "–" : clock(r.pb)), el("td", r.lost > 0 ? "lib-lost" : "", r.lost == null ? "–" : r.lost > 0 ? r.lost.toFixed(3) : "0"), alone && el("td", "", r.alone == null ? "–" : clock(r.alone)),
         el("td", "", r.lost > 0 && Object.assign(button("more", "[practice]", async (ev) => {
           ev.target.disabled = true;
           note.textContent = "adding it…";
@@ -79,7 +111,23 @@ async function parts(map, box) {
             note.textContent = err.message;
           }
         }), { ariaLabel: `practice ${r.label}` }))))));
-    box.replaceChildren(table, note);
+    // (my pb in 3d, with the best stages of every run put together as a ghost, or that on its own)
+    const joined = async (alone) => {
+      for (const x of [race3d, look]) x.disabled = true;
+      tell("putting your best stages together…");
+      try {
+        const g = await say({ join: map });
+        if (alone) race({ hash: g.hash, map: g.map }, []);
+        else await watch([g.pb], tell, { ghosts: [{ hash: g.hash, time: g.time, label: "my best stages" }] });
+      } catch (err) {
+        tell(`couldn't do it :( ${err.message}`);
+      }
+      for (const x of [race3d, look]) x.disabled = false;
+    };
+    const race3d = button("mm-vs-go", "race your best stages ▶", () => joined(false)), look = button("more", "[watch them on their own]", () => joined(true));
+    race3d.title = "your pb in 3d, with your best go at each stage as one ghost. it jumps a little where two runs meet";
+    const far = b.shaky == null ? null : b.rows[b.shaky], where = far && (/^to /.test(far.label) ? `on the way ${far.label}` : `in ${far.label}`);
+    box.replaceChildren(table, usual ? el("p", "surf-all-note", `usually is the middle one of your last ${many(Math.min(20, b.runs), "saved run")}${b.usual == null ? "" : `: ${clock(b.usual)} for the whole map`}.${far ? ` you're the furthest off your best ${where}: ${signed(far.usual - far.secs)} most of the time` : ""}`) : "", el("div", "lib-actions", b.gap > 0 && race3d, b.gap > 0 && look, note));
   } catch (err) {
     box.replaceChildren(el("p", "surf-all-note", `couldn't work it out right now :( ${err.message}`));
   }

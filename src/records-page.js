@@ -1,6 +1,6 @@
-// How the record came down, on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
+// How the record came down, and "add to a list", on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
 import { chart } from "/__app/chart.js";
-import { ask, button, chip, clock, day, el, link, many, signed } from "/__app/kit.js";
+import { ask, button, chip, clock, day, el, link, many, signed, toList } from "/__app/kit.js";
 
 const SHOWN = 6, DAY = 86400000;
 const stood = (ms) => (ms < 3600000 ? `${Math.max(1, Math.round(ms / 60000))} min` : ms < 2 * DAY ? `${Math.round(ms / 3600000)} h` : many(Math.round(ms / DAY), "day"));
@@ -48,6 +48,7 @@ function look() {
     load(box, map);
   }, { rootMargin: "200px" });
   top.before(el("h2", "surf-sub", "record history"), box);
+  body.prepend(el("p", "app-listed", toList(map.toLowerCase())));
   seen.observe(box);
 }
 export function records() {

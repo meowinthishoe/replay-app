@@ -21,7 +21,7 @@ const pageAt = (path) => {
   if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["since", "since"], ["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["my-replays", "replays"], ["faster", "faster"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["since", "since"], ["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["map-lists", "lists"], ["my-replays", "replays"], ["faster", "faster"], ["points-plan", "points"], ["at-risk", "risk"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
 // the pages, as the settings have them. With none left of one game there's nothing to switch

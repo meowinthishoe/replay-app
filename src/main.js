@@ -12,10 +12,13 @@ import { PAGE_KEYS, backup, readBackup } from "./backup.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { GAMES, KsfNow } from "./ksf-now.js";
+import { DAYS, sweep } from "./clean.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { Lists } from "./lists.js";
 import { Look } from "./look.js";
 import { Mine } from "./mine.js";
+import { Moments } from "./moments.js";
 import { SITE } from "./net.js";
 import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
@@ -52,7 +55,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null;
 let second = null; // the second screen's window
 let tray = null; // its icon next to the clock
 let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
@@ -123,8 +126,10 @@ async function start() {
       page?.webContents.send("following");
     },
   });
+  lists = new Lists({ settings });
+  moments = new Moments({ settings });
   alerts = new Alerts({
-    settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
+    lists, settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
     servers, newMaps: (known) => backend.job("newMaps", { known }),
   });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
@@ -138,7 +143,10 @@ async function start() {
   });
   practice = new Practice({ settings, library, done: practiced });
   const study = new Study({ file: join(dir, "surf", "study.json"), library, look: (what) => backend.study(what), record: (map) => backend.job("record", { map }) });
-  mine = new Mine({ settings, library, practice, study, recapOf, history: () => backend.job("history"), ksf: new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") }) });
+  mine = new Mine({
+    settings, library, practice, study, recapOf, moments, join: (files) => backend.study({ join: files }), ahead: (what) => backend.job("ahead", what),
+    history: () => backend.job("history"), ksf: new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") }),
+  });
   overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
   overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
   Menu.setApplicationMenu(menu());
@@ -292,7 +300,7 @@ async function ran(run) {
   });
 }
 // the replays page (src/replays-page.js): what to do, if anything → the answer
-async function replays({ open: ids, recap: id, folder }) {
+async function replays({ open: ids, recap: id, folder, clean }) {
   if (Array.isArray(ids)) {
     const out = [];
     for (const x of ids.slice(0, 6)) {
@@ -303,14 +311,40 @@ async function replays({ open: ids, recap: id, folder }) {
     return { runs: out };
   }
   if (id) return recapOf(String(id));
+  if (clean) return cleaned(clean);
   if (folder) {
     const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory"] });
     if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
   }
   await library.scan();
-  const runs = library.runs.map(({ path, points, steam, mode, ...r }) => r);
+  const runs = library.runs.map(({ path, points, steam, mode, size, ...r }) => r);
   return { folder: await replaysFolder(), runs, me: !!settings.get("me")?.steam };
 }
+// making room in the replays folder (src/clean.js). days: only runs older than that · go: to the recycle bin with them
+// → { all, mine, runs, bytes, bin, moved, failed }
+async function cleaned({ days, go }) {
+  if (!DAYS.includes(days)) days = DAYS[1];
+  await library.scan();
+  const look = () => {
+    const { go: runs, ...d } = sweep(library.runs, { days, practice: settings.get("practice"), moments: settings.get("moments") });
+    return { runs, d: { ...d, days, runs: runs.length, bin: mac ? "trash" : "recycle bin" } };
+  };
+  const { runs, d } = look();
+  if (!go || !runs.length) return d;
+  const { response } = await dialog.showMessageBox(win, {
+    type: "question", buttons: [`Move to the ${d.bin}`, "Cancel"], defaultId: 1, cancelId: 1, noLink: true, message: `Move ${runs.length.toLocaleString("en-US")} of your old replays to the ${d.bin}?`,
+    detail: `They're slower runs from more than ${days} days ago, ${Math.max(1, Math.round(d.bytes / 1e6)).toLocaleString("en-US")} MB in all. The game won't have them any more either. Your pbs and best stages stay. You can put them back from the ${d.bin}.`,
+  });
+  if (response !== 0) return d;
+  let failed = 0;
+  for (const r of runs) await shell.trashItem(r.path).catch((err) => (failed++, console.error("couldn't move a replay:", err.message)));
+  // (one being looked at already doesn't know yet)
+  await library.scan();
+  await library.scan();
+  return { ...look().d, moved: runs.length - failed, failed };
+}
+// my places in the top 10, and who's right behind (src/risk-page.js)
+const atRisk = ({ game, again }) => backend.job("atRisk", { game: game === "ksf" ? "ksf" : "momentum", again: !!again });
 // tonight's page (src/tonight-page.js): the list is kept here
 function tonight({ items, keep }) {
   if (Array.isArray(items)) {
@@ -406,7 +440,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));

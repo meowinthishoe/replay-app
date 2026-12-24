@@ -1,6 +1,6 @@
 // A background process of the app (src/backend.js starts it), so working things out never makes the window stutter.
 // role "stats": /api/surf's answers and replay files. role "maps": converts maps; there can be a few. role "runs": looks
-// at the movement in my own runs.
+// at the movement in my own runs, and puts my best stages together.
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -33,7 +33,15 @@ if (role === "maps") {
   };
 } else if (role === "runs") {
   const { studyRun } = await import("./study-run.js");
-  handle = async ({ path, wr }) => {
+  handle = async ({ path, wr, join }) => {
+    // (the files of my best stages → one replay, kept like a downloaded one)
+    if (join) {
+      const { join: joined } = await import("./join.js"), read = new Map();
+      for (const p of new Set([join.base, ...join.pieces])) read.set(p, await readFile(p));
+      const { file, time } = joined(read.get(join.base), join.pieces.map((p) => read.get(p))), hash = sha1(file);
+      await files.save(`replays/${hash}.mtv`, file);
+      return { hash, time };
+    }
     const theirs = wr ? await replays.momentum(wr).catch(() => null) : null, seen = studyRun(await readFile(path), theirs);
     // (without the record's replay there's nothing to say yet: src/study.js asks again)
     return { ...seen, again: !!wr && !theirs };
@@ -55,6 +63,7 @@ if (role === "maps") {
   const { answers } = await import("./answers.js");
   const { History } = await import("./history.js");
   const { newMaps, readRecords } = await import("./records.js");
+  const { ahead, behindMe, behindOnKsf, byRisk } = await import("./ahead.js");
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
@@ -78,7 +87,12 @@ if (role === "maps") {
     if (!res.ok) throw new Error(`momentum mod answered ${res.status}`);
     return res.json();
   };
-  const HOUR = 3600000;
+  const HOUR = 3600000, asked10 = 10 * 60000;
+  const said = async (path) => {
+    const d = JSON.parse((await local(path)).body.toString());
+    if (d.error) throw new Error(d.error);
+    return d;
+  };
 
   const jobs = {
     // the records a map has had (src/records.js), kept for an hour
@@ -158,6 +172,47 @@ if (role === "maps") {
       const d = JSON.parse((await local(`/api/surf?share=${encodeURIComponent(map)}&track=wr`)).body.toString()), hash = /\/runs\/([0-9a-f]{40})$/.exec(d.replay || "")?.[1];
       if (!hash && !/^(?:No |Momentum has no)/.test(d.error || "")) throw new Error(d.error || "no answer");
       return hash || null;
+    },
+    // somebody to chase on a part of a map (src/ahead.js)
+    ahead: (what) => ahead({ ...what, me: me.id }, {
+      get, replay: { read: (hash) => replays.momentum(hash), parse: parseReplay },
+      state: async (map) => (await said(`/api/surf?goals=${encodeURIComponent(map)}`)).goals?.[map]?.pb || null,
+      group: (map, g) => said(`/api/surf?share=${encodeURIComponent(map)}&track=main&cmp=${g}`),
+    }),
+    // my top 10 places and who's right behind (src/ahead.js), kept for ten minutes
+    async atRisk({ game, again = false }) {
+      if (me.id == null) return { rows: [], failed: 0 };
+      const key = `app:risk:${me.id}:${game}`, kept = JSON.parse(store.run([["GET", key]])[0].result || "null");
+      if (kept && !again && Date.now() - kept.at < asked10) return { ...kept.d, at: kept.at };
+      let d;
+      if (game === "ksf") {
+        const { maps } = await said("/api/surf?ksf-records="), top = maps.filter((m) => /^rank (?:\d|10)$/.test(m.label || "")), found = [];
+        let failed = 0;
+        // (a page of ksf's for each: a few at a time)
+        await Promise.all(Array.from({ length: 4 }, async () => {
+          for (let m; (m = top.pop()); ) {
+            const b = await said(`/api/surf?ksf-board=${encodeURIComponent(m.map)}`).catch(() => null);
+            if (!b) failed++;
+            else if (behindOnKsf(b, m.tier)) found.push(behindOnKsf(b, m.tier));
+          }
+        }));
+        d = { rows: byRisk(found), failed };
+      } else {
+        // (my ranks are worked out in the background, which starts when my stats are asked for)
+        const ranks = () => store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = [];
+        if (!ranks().length) await all.get(new URLSearchParams()).catch(() => null);
+        const saved = ranks();
+        for (let i = 1; i < saved.length; i += 2) {
+          const e = JSON.parse(saved[i]);
+          if (e?.rank <= 10 && e.name) maps.push({ id: Number(saved[i - 1]), map: e.name, tier: e.tier });
+        }
+        const { rows, failed } = await behindMe(maps, { get, me: me.id });
+        // (pending: they aren't all in yet, so there can be more places)
+        d = { rows: byRisk(rows), failed, pending: !!all.working };
+      }
+      const at = Date.now();
+      if (!d.failed && !d.pending) store.run([["SET", key, JSON.stringify({ at, d })]]);
+      return { ...d, at };
     },
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {
