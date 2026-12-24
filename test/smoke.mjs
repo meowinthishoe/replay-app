@@ -236,10 +236,10 @@ try {
     };
     await open("faster", "#practice-note:not(:empty)", "get faster");
     // (the runs in the folder are the owner's: what they'd be worth and the records' starts are looked up)
-    await until("the starts looked at", () => page(`/\\S/.test(document.getElementById("starts-note").textContent) && !/to go…/.test(document.getElementById("best-note").textContent + document.getElementById("starts-note").textContent)`), 90000);
+    await until("the starts looked at", () => page(`/\\S/.test(document.getElementById("starts-note").textContent) && !/to go…/.test(document.getElementById("best-note").textContent + document.getElementById("starts-note").textContent)`), 180000); // (in the background: this opens every page in a row, so Momentum's minute is used up)
     if (/NaN|undefined|couldn't/.test(await page(`document.getElementById("starts").innerText + document.getElementById("starts-note").textContent + document.getElementById("bests").innerText`))) throw new Error("the starts or best times didn't work");
     // (looked at in the background: a run that can't be read would never get done)
-    await until("the runs looked at", () => page(`fetch("/__app/faster").then((r) => r.json()).then((d) => d.study.left === 0)`));
+    await until("the runs looked at", () => page(`fetch("/__app/faster").then((r) => r.json()).then((d) => d.study.left === 0)`), 120000);
     await open("diary", "#diary-maps li", "the diary's maps");
     await page(`document.querySelector("#diary-maps a").click()`);
     await until("a map's notes", () => page(`!!document.querySelector(".diary-text")`));

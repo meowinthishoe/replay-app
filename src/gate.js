@@ -1,12 +1,14 @@
 // Momentum's API answers 20 requests a second and 200 a minute, counted for each kind of question by itself
 // (/maps, /maps/5, /maps/5/leaderboard…). So everything the app asks it goes through here: what's on screen first,
-// and work nobody is waiting for (background.run) only while enough of the minute is left. A "too many requests"
-// waits as long as it says and is asked again.
+// and work nobody is waiting for (background.run) only while enough of the minute is left. A page that asks a lot at once
+// (call.run: my stats, for every map I've played) leaves some of it too, or the next thing that's clicked would wait for the
+// minute to end. A "too many requests" waits as long as it says and is asked again.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const background = new AsyncLocalStorage();
+export const call = new AsyncLocalStorage(); // a Map: how much one thing the app was asked for has asked Momentum so far
 export const API = /^https:\/\/api\.momentum-mod\.org\//;
-const MINUTE = 200, KEEP = 70, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
+const MINUTE = 200, KEEP = 70, ROOM = 30, FEW = 20, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
 
 // which kind of question: the address without its ids and names
 export function kind(url) {
@@ -15,7 +17,7 @@ export function kind(url) {
 }
 
 export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
-  const kinds = new Map(); // kind → { front, back: waiting, left: of this minute, resets: when it ends, active }
+  const kinds = new Map(); // kind → { front, many, back: waiting, left: of this minute, resets: when it ends, active }
   let active = 0, timer = null, wakes = 0;
   let recent = []; // when the last second's requests went out
 
@@ -33,10 +35,11 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       let next = null, soonest = Infinity;
       for (const k of kinds.values()) {
         if (t >= k.resets) [k.left, k.resets] = [MINUTE, Infinity];
-        if (!k.front.length && !k.back.length) continue;
-        const from = k.front.length && k.left > 0 ? k.front : k.back.length && k.left > KEEP ? k.back : null;
-        if (!from) soonest = Math.min(soonest, k.resets);
-        else if (!next || (from === k.front && next.from !== next.k.front)) next = { k, from };
+        const lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP]];
+        if (!lines.some(([line]) => line.length)) continue;
+        const first = lines.findIndex(([line, keep]) => line.length && k.left > keep);
+        if (first < 0) soonest = Math.min(soonest, k.resets);
+        else if (!next || first < next.first) next = { k, first, from: lines[first][0] };
       }
       if (!next) return void (soonest < Infinity && wake(soonest));
       if (recent.length >= SECOND) return wake(recent[0] + 1000);
@@ -67,7 +70,7 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
         const secs = number(res, "retry-after-long") ?? number(res, "retry-after-short") ?? number(res, "retry-after") ?? 5;
         [k.left, k.resets] = [0, now() + Math.min(65, secs) * 1000 + 100];
         res.body?.cancel().catch(() => {});
-        (job.quiet ? k.back : k.front).unshift(job);
+        k[job.line].unshift(job);
       } else {
         learn(k, res);
         job.resolve(res);
@@ -81,10 +84,12 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
   }
   return (input, init = {}) =>
     new Promise((resolve, reject) => {
-      const quiet = !!background.getStore(), name = kind(input?.url || input);
-      if (!kinds.has(name)) kinds.set(name, { front: [], back: [], left: MINUTE, resets: Infinity });
+      const name = kind(input?.url || input), asked = call.getStore(), n = (asked?.get(name) || 0) + 1;
+      asked?.set(name, n);
+      const line = background.getStore() ? "back" : n > FEW ? "many" : "front";
+      if (!kinds.has(name)) kinds.set(name, { front: [], many: [], back: [], left: MINUTE, resets: Infinity });
       const k = kinds.get(name);
-      (quiet ? k.back : k.front).push({ input, init, resolve, reject, quiet, tries: 0 });
+      k[line].push({ input, init, resolve, reject, line, tries: 0 });
       pump();
     });
 }
