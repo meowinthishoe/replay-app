@@ -130,9 +130,26 @@
           <h2>second screen</h2>
           <p>your last run against your pb and the record, updated by itself after every run. on a ksf server: your times on its map, and your new pbs a few minutes after you set them. the screen icon at the bottom left opens it as a small window: right-click it to keep it over other windows.</p>
           <div class="row"><label>show <select id="screen-game"><option value="auto">the game i'm playing</option><option value="momentum">momentum mod</option><option value="ksf">ksf</option></select></label></div>
+          <div class="row" id="keys-row"><span>show or hide it with</span><button type="button" id="keys-set" aria-describedby="keys-say"></button><button type="button" id="keys-off" hidden>no keys</button></div>
+          <p id="keys-say" role="status"></p>
+          <p class="note">the keys work inside a game too, and it shows over it. the game has to run in a window or borderless window: nothing can be over one that has the whole screen to itself</p>
           <label class="check"><input type="checkbox" id="overlay" /><span>also for OBS<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
           <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
           <p id="overlay-say" role="status"></p>
+        </section>
+
+        <section id="discord-part">
+          <h2>discord</h2>
+          <label class="check"><input type="checkbox" id="discord" /><span>show the ksf map you're on on your profile<small>with its tier and your pb. it goes straight to the discord app on this computer. momentum mod does this by itself</small></span></label>
+          <div id="discord-app" hidden>
+            <p>discord wants an application to show it under. making one is free, and only needed once:</p>
+            <ol>
+              <li><button type="button" id="discord-open">open discord's applications</button> and press “new application”. its name is what your profile says you're playing, like “ksf surf”</li>
+              <li>copy the “application id” on its page, and put it here</li>
+            </ol>
+            <form id="discord-form" class="row" autocomplete="off"><input id="discord-id" type="text" inputmode="numeric" maxlength="20" spellcheck="false" placeholder="application id" aria-label="application id" /><button type="submit">save</button></form>
+          </div>
+          <p id="discord-say" role="status"></p>
         </section>
 
         <section>

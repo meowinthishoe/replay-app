@@ -65,13 +65,18 @@ function draw(d) {
   list("to practice", practice.map((x) => el("li", "", el("span", "", `${x.map}, ${x.label}`), el("span", "", `under ${clock(x.goal)}`))));
   box.replaceChildren(...parts);
 }
-let was = "";
+let was = "", timer = 0;
 async function look() {
+  clearTimeout(timer);
+  // (hidden with its keys: nothing is asked for until it's back. OBS knows best itself)
+  if (document.hidden && !document.documentElement.classList.contains("obs")) return;
   try {
     const { at, ...d } = await (await fetch("/__app/screen")).json(), now = JSON.stringify(d);
     // (only what's changed is drawn: it's read out, and OBS would flicker)
     if (!d.error && now !== was) draw(d), (was = now);
   } catch {}
-  setTimeout(look, EVERY);
+  clearTimeout(timer);
+  timer = setTimeout(look, EVERY);
 }
+document.addEventListener("visibilitychange", look);
 look();

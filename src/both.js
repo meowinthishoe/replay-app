@@ -52,17 +52,23 @@ export function betterOn(r, other) {
 }
 
 // the place a time would get. page(n): the n-th hundred runs of the leaderboard → { total, times }
+// mine: the place of a slower time, which it's looked for from there up (a bit faster is usually a bit further up)
 // → { rank, total, wr }
-export async function placeFor(secs, page) {
+export async function placeFor(secs, page, mine = null) {
   const first = await page(0), { total } = first, wr = first.times[0] ?? null, last = Math.max(0, Math.ceil(total / PAGE) - 1);
   const ahead = (p) => p.times.filter((t) => t <= secs).length;
-  // (from..to: the hundreds it can still be in)
-  for (let from = 0, to = last, n = 0, p = first; ; p = await page(n)) {
+  // (from..to: the hundreds it can still be in · up: how many hundreds are skipped next, 0 once it's between two of them)
+  let up = mine == null ? 0 : 1, near = up > 0;
+  for (let from = 0, to = mine == null ? last : Math.min(last, Math.floor((mine - 1) / PAGE)), n = 0, p = first; ; p = await page(n)) {
     const some = ahead(p);
-    if (some === p.times.length && n < to) from = n + 1;
-    else if (some || n === from) return { rank: n * PAGE + some + 1, total, wr };
+    if (some === p.times.length && n < to) {
+      from = n + 1;
+      if (p !== first) up = 0;
+    } else if (some || n === from) return { rank: n * PAGE + some + 1, total, wr };
     else to = n - 1;
-    n = (from + to) >> 1;
+    n = up ? Math.max(from, to - (near ? 0 : up)) : (from + to) >> 1;
+    if (up && !near) up *= 2;
+    near = false;
   }
 }
 
@@ -89,6 +95,12 @@ export function groupAt(rank, total) {
   if (rank <= 10) return rank === 1 ? "wr" : "top 10";
   const g = ends(Math.max(total || 0, rank)).findIndex((end) => rank <= end) + 1;
   return g ? `g${g}` : "no group";
+}
+// how many places are left until it's the next group down, or null: not in a group (the top 10 has a page of its own)
+export function roomIn(rank, total) {
+  if (!(rank > 10) || !(total >= rank)) return null;
+  const end = ends(total).find((e) => rank <= e);
+  return end == null ? null : { end, room: end - rank };
 }
 export function pointsAt(rank, total, sys) {
   if (!(rank >= 1)) return 0;
@@ -123,21 +135,25 @@ export function fromKsf(rows, sys, finish = {}) {
     return { key: r.map, map: r.map, tier: r.tier, gain, unknown: now == null, about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: to, place, why: why(here, there, to, "ksf", place, r.rank > rank && n(r.rank, r.total)), see: null };
   }).sort(most);
 }
-// on ksf, with my Momentum times. d: ?ksf-records= · the site's own: surf-ksf.js (ksf doesn't say where its groups end)
-export function fromMomentum(rows, d, { groupEnd, groupEnds }) {
+// the place a time would get on ksf: "wr", "top 10", about which group, "past g5" (where g6 ends isn't known), or null: it can't be said
+// m: a map of ?ksf-records= · the site's own: surf-ksf.js (ksf doesn't say where its groups end)
+export function ksfPlace(m, secs, { groupEnd, groupEnds }) {
+  const here = secsOf(m.time);
+  if (m.wr > 0 && secs < m.wr) return "wr";
+  if (m.r10 > 0 && secs <= m.r10) return "top 10";
+  const all = groupEnds(m, here, m.label || ""), g = all ? all.findIndex((end) => secs <= end) + 1 : 0;
+  if (g || !all) return g ? `g${g}` : null;
+  return here != null && ((m.label === "g6" && secs <= here) || (m.label === "no group" && secs <= groupEnd(m, 6, here))) ? "g6" : "past g5";
+}
+// what a place gives on ksf ("wr", "top 10": the least it gives, "rank 4", "g3")
+export const ksfPoints = (label) => (label === "wr" ? TOP[0] : label === "top 10" ? TOP[9] : /^rank/.test(label || "") ? TOP[Number(label.slice(5)) - 1] : GROUP[Number(/^g([1-6])$/.exec(label || "")?.[1]) - 1]) || 0;
+// on ksf, with my Momentum times. d: ?ksf-records=
+export function fromMomentum(rows, d, site) {
   const of = new Map(d.maps.map((m) => [m.map, m]));
-  const points = (label) => (label === "wr" ? TOP[0] : /^rank/.test(label || "") ? TOP[Number(label.slice(5)) - 1] : GROUP[Number(/^g([1-6])$/.exec(label || "")?.[1]) - 1]) || 0;
   return rows.filter((r) => betterOn(r, "momentum") && of.has(r.ksf)).map((r) => {
-    const m = of.get(r.ksf), { momentum: there, ksf: here } = r.on, secs = aim(r, "momentum");
-    let to = null;
-    if (m.wr > 0 && secs < m.wr) to = "wr";
-    else if (m.r10 > 0 && secs <= m.r10) to = "top 10";
-    else {
-      const all = groupEnds(m, here, m.label || ""), g = all ? all.findIndex((end) => secs <= end) + 1 : 0;
-      to = g ? `g${g}` : all && here != null && m.label === "no group" && secs <= groupEnd(m, 6, here) ? "g6" : null;
-    }
+    const m = of.get(r.ksf), { momentum: there, ksf: here } = r.on, secs = aim(r, "momentum"), to = ksfPlace(m, secs, site);
     // (never a worse place than the one I have with a slower time)
-    const now = here == null ? 0 : m.points ?? points(m.label), then = Math.max(now, to === "top 10" ? TOP[9] : points(to)), better = then > now;
+    const now = here == null ? 0 : m.points ?? ksfPoints(m.label), then = Math.max(now, ksfPoints(to)), better = then > now;
     const place = better ? `about ${to === "wr" || to === "top 10" ? `the ${to}` : to}` : here == null ? "points for finishing it" : "";
     return { key: m.map, map: m.map, tier: m.tier, gain: then - now + (here == null ? d.finish?.[m.tier] || 0 : 0), about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: secs, place, why: why(here, there, secs, "momentum mod", place, better && here != null ? m.label : "") };
   }).sort(most);

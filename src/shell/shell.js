@@ -1,4 +1,5 @@
 // The sidebar and the settings. window.surf (preload.cjs) is the way to the app itself (src/main.js).
+import { keysOf } from "../hotkey.js";
 import { partOf } from "../links.js";
 import { PAGES, cleanNav, fullName, rail, sidebar } from "../sidebar.js";
 import { icon } from "./icons.js";
@@ -213,6 +214,8 @@ async function drawSettings() {
   $("overlay-url").textContent = s.overlay.url;
   $("overlay-say").textContent = s.overlay.on && s.overlay.error ? `it couldn't be started: ${s.overlay.error}` : "";
   $("start-since").checked = s.startSince;
+  drawKeys(s);
+  drawDiscord(s.discord);
   drawPages();
   drawAlerts(s);
 }
@@ -238,6 +241,50 @@ $("overlay").addEventListener("change", async (ev) => (await surf.set({ overlay:
 $("overlay-copy").addEventListener("click", async () => {
   await surf.copy($("overlay-url").textContent);
   $("overlay-say").textContent = "copied: in OBS, add a browser source with it, 420 wide and 720 high";
+});
+// ── the second screen's keys: pressed once here ──
+let picking = false;
+function drawKeys({ screenKey, keysSay }) {
+  picking = false;
+  $("keys-set").textContent = screenKey ? screenKey.replace(/num/, "numpad ").toLowerCase() : "pick a key";
+  $("keys-off").hidden = !screenKey;
+  $("keys-say").textContent = keysSay;
+}
+$("keys-set").addEventListener("click", () => {
+  picking = true;
+  $("keys-set").textContent = "press it now…";
+  $("keys-say").textContent = "like f8, or ctrl + shift + s. esc to leave it as it is";
+});
+$("keys-set").addEventListener("blur", () => picking && drawSettings());
+$("keys-set").addEventListener("keydown", async (ev) => {
+  if (!picking) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const keys = ev.key === "Escape" ? undefined : keysOf(ev);
+  if (keys === null) return;
+  if (keys?.error) return void ($("keys-say").textContent = keys.error);
+  picking = false;
+  if (keys) await surf.set({ screenKey: keys });
+  drawSettings();
+});
+$("keys-off").addEventListener("click", async () => (await surf.set({ screenKey: null }), drawSettings()));
+// ── discord ──
+function drawDiscord({ on, app, own, says }) {
+  $("discord").checked = on;
+  $("discord-app").hidden = !on || own;
+  if (document.activeElement !== $("discord-id")) $("discord-id").value = app || "";
+  $("discord-say").textContent = on ? says : "";
+}
+// (it finds out while the settings are open: looked at again)
+setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = (await surf.settings()).discord.says), 5000);
+$("discord").addEventListener("change", async (ev) => (await surf.set({ discord: ev.target.checked }), drawSettings()));
+$("discord-open").addEventListener("click", () => surf.discordApps());
+$("discord-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const id = $("discord-id").value.trim();
+  if (id && !/^\d{17,20}$/.test(id)) return void ($("discord-say").textContent = "that isn't an application id: it's a long number, 17 to 20 digits");
+  await surf.set({ discordApp: id || null });
+  drawSettings();
 });
 for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
   $("backup-say").textContent = "";

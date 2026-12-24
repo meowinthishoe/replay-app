@@ -32,7 +32,7 @@ export async function readRun(path) {
     if (!run.map || !(run.time > 0)) return null;
     return {
       map: run.map.toLowerCase(), player: run.player, steam: String(buf.readBigUInt64LE(127)), time: run.time, date: run.date, track: trackOf(run), mode: run.gamemode, style: run.style,
-      stages: run.stages, points: run.points.map(({ stage, cp, label, time }) => ({ stage, cp, label, time })),
+      stages: run.stages, points: run.points.map(({ stage, cp, label, time, speed }) => ({ stage, cp, label, time, speed })),
     };
   } catch {
     return null;
@@ -110,7 +110,9 @@ export class Library {
     const next = async () => {
       for (let path; (path = paths.pop()); ) {
         const s = await stat(path).catch(() => null), had = this.known.get(path);
-        if (!s || (had && had.size === s.size && had.at === s.mtimeMs)) continue;
+        // (up to 1.12.0 the speeds weren't kept: read once more)
+        const old = had?.run?.points[0] && had.run.points[0].speed === undefined;
+        if (!s || (had && !old && had.size === s.size && had.at === s.mtimeMs)) continue;
         if (this.now() - s.mtimeMs < SETTLE && this.now() >= s.mtimeMs) {
           this.soon();
           continue;

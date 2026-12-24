@@ -88,6 +88,8 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .fast-done { opacity: .6; }
 .fast-done .fast-tick { color: #7ee08a; }
 .fast-best > span { font-size: 12px; color: var(--muted); }
+.fast-best > .lib-won { color: #7ee08a; }
+.fast-best.fast-start { padding-right: 116px; }
 .fast-best .lib-time { font-size: 13px; color: var(--text); }
 .fast-parts { flex: 1 0 100%; overflow-x: auto; }
 .fast-parts .more { margin: 0; }
@@ -142,13 +144,17 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .since-who { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .since-next { margin-top: 22px; }
 .app-records { max-width: 760px; }
+/* "what if" on a map's page (whatif-page.js) */
+.whatif { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; font-size: 13px; }
+.whatif .mm-vs-input { width: 120px; margin-left: 4px; }
+.whatif-game { min-width: 7.5em; }
 /* my notes beside a replay (viewer.js) */
 .app-notes { margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; }
 .app-notes summary { color: var(--muted); cursor: pointer; }
 .app-notes p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-notes a { color: var(--muted); }
 /* the points plan, places at risk, my lists of maps and "+ list" (points, risk, lists -page.js, kit.js toList) */
-:is(#plan-game, #plan-effort, #other-which, #risk-game, #room-days) { margin: 10px 0; }
+:is(#plan-game, #plan-effort, #other-which, #risk-game, #room-days, #best-order) { margin: 10px 0; }
 .plan-want { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .lib-filters .plan-want .mm-vs-input { flex: 0 0 auto; width: 110px; }
 .risk-place { min-width: 2.2em; }

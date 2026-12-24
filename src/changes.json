@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.13.0",
+    "date": "2026-12-24",
+    "changes": [
+      "get faster shows what your best possible time on each map would get you: the place, the group and the points. the maps worth the most are first.",
+      "“what if” on every map's page: type a time and see the rank, group and points it would get, on momentum mod and ksf (ksf's groups are estimates).",
+      "your starts, in get faster: how fast you leave the start on each map next to the record, the worst ones first. “practice” loops the first seconds in 3d with the record as a ghost.",
+      "places at risk shows groups too: the maps where you're about to drop from g2 to g3, how many people can still pass you, and the points it costs. on ksf it's an estimate.",
+      "the second screen can be shown and hidden with a key, also from inside a game. pick one in the settings. the game has to run in a window or borderless window.",
+      "the ksf map you're on can be on your discord profile, with its tier and your pb. turn it on in the settings."
+    ]
+  },
+  {
     "version": "1.12.0",
     "date": "2026-12-24",
     "changes": [

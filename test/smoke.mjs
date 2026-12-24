@@ -165,6 +165,9 @@ try {
     await until("the map's page", () => page(`!!document.querySelector(".app-records")`));
     // (the site's line about the map on ksf, once: the app only adds its guess under it)
     await until("my time on ksf", () => page(`document.querySelectorAll(".mp-ksf").length === 1 && /ksf ↗/.test(document.querySelector(".mp-ksf").textContent)`));
+    await page(`(() => { const form = document.querySelector(".whatif"); form.querySelector("input").value = "1:00.5"; form.requestSubmit(); })()`);
+    await until("what a time would get", () => page(`document.querySelectorAll(".whatif ~ .lib-list b").length > 1`), 90000);
+    if (/NaN|undefined|null|couldn't/.test(await page(`document.querySelector(".whatif ~ .lib-list").innerText`))) throw new Error("what if didn't work");
     await page(`document.querySelector(".app-records").scrollIntoView()`);
     await until("the records", () => page(`document.querySelectorAll(".app-records li").length > 2 && !!document.querySelector(".app-records .run-chart")`), 120000); // (my ranks can have used up Momentum's minute)
     await shoot("records");
@@ -232,6 +235,9 @@ try {
       await shoot(name);
     };
     await open("faster", "#practice-note:not(:empty)", "get faster");
+    // (the runs in the folder are the owner's: what they'd be worth and the records' starts are looked up)
+    await until("the starts looked at", () => page(`/\\S/.test(document.getElementById("starts-note").textContent) && !/to go…/.test(document.getElementById("best-note").textContent + document.getElementById("starts-note").textContent)`), 90000);
+    if (/NaN|undefined|couldn't/.test(await page(`document.getElementById("starts").innerText + document.getElementById("starts-note").textContent + document.getElementById("bests").innerText`))) throw new Error("the starts or best times didn't work");
     // (looked at in the background: a run that can't be read would never get done)
     await until("the runs looked at", () => page(`fetch("/__app/faster").then((r) => r.json()).then((d) => d.study.left === 0)`));
     await open("diary", "#diary-maps li", "the diary's maps");
@@ -266,6 +272,9 @@ try {
     await nav("risk");
     await until("who's behind me", () => page(`document.getElementById("risk-note").textContent !== "" && !/^looking/.test(document.getElementById("risk-note").textContent)`), 120000);
     if (/couldn't look/.test(await page(`document.getElementById("risk-note").textContent`))) throw new Error("places at risk didn't work");
+    await until("my groups", () => page(`/^(?:how many people|no maps in a group)/.test(document.getElementById("groups-note").textContent)`));
+    if (/NaN|undefined|null/.test(await page(`document.getElementById("groups").innerText`))) throw new Error("the groups at risk don't add up");
+    await shoot("risk");
     await nav("lists");
     await until("the lists", () => page(`document.getElementById("lists-note").textContent !== ""`));
     await page(`(() => { document.getElementById("lists-name").value = "to learn"; document.getElementById("lists-new").requestSubmit(); })()`);
@@ -281,6 +290,13 @@ try {
     await second.screenshot({ path: join(OUT, "screen.png") });
     await second.close();
     await shell.click("#settings");
+    // (its keys: an F key nobody else has, and none again)
+    await shell.click("#keys-set");
+    await shell.press("#keys-set", "Shift+F11");
+    await shell.waitForFunction(() => document.getElementById("keys-set").textContent === "shift+f11");
+    if (!(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Shift+F11")))) throw new Error(`the keys don't work: ${await shell.textContent("#keys-say")}`);
+    await shell.click("#keys-off");
+    await shell.waitForSelector("#keys-off", { state: "hidden" });
     await shell.click("#overlay");
     await shell.waitForSelector("#overlay-at:not([hidden])");
     const url = await shell.textContent("#overlay-url"), said = await (await fetch(`${url}__app/screen`)).json();
