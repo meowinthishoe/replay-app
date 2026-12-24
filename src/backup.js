@@ -1,5 +1,7 @@
 // Everything that's only on this computer and can't be looked up again, in one file: whose app it is, goals, the players
-// followed, notes, the practice list, tonight's list and the notifications. For a new computer, or just in case.
+// followed, notes, the practice list, tonight's list, the notifications and the sidebar. For a new computer, or just in case.
+import { cleanNav } from "./sidebar.js";
+
 const TYPE = "surf-backup", VERSION = 1;
 export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from"]; // kept by the pages themselves
 const HASH = /^[0-9a-f]{40}$/, MAP = /^[\w.-]{1,64}$/;
@@ -19,6 +21,7 @@ const PARTS = {
   practice: (v) => is.list(v, 60, (x) => is.text(x.id) && MAP.test(x.map) && /^\d+\/\d+$/.test(x.key) && is.text(x.label) && [x.goal, x.a, x.b, x.at].every(is.num) && /^[0-9a-f]{16}$/.test(x.run) && (x.wr == null || (HASH.test(x.wr.hash) && is.num(x.wr.time) && is.text(x.wr.label))) && (x.done == null || (is.num(x.done.at) && is.num(x.done.secs)))),
   tonight: (v) => is.num(v.at) && is.list(v.items, 8, (x) => MAP.test(x.map) && ["momentum", "ksf"].includes(x.game) && is.text(x.why)),
   alerts: (v) => !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean"),
+  nav: (v) => JSON.stringify(cleanNav(v)) === JSON.stringify({ pinned: v.pinned, hidden: v.hidden }),
   serverTiers: (v) => Array.isArray(v) && v.length <= 8 && v.every((t) => Number.isInteger(t) && t >= 1 && t <= 8),
   serverMaps: (v) => Array.isArray(v) && v.length <= 30 && v.every((m) => MAP.test(m)),
 };

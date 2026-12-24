@@ -9,12 +9,15 @@ export const DEFAULTS = {
   keepGB: 5, // how much of the disk replays and maps may use
   replaysFolder: null, // Momentum Mod's replays folder, when it isn't found by itself
   sidebar: true,
+  nav: { pinned: [], hidden: [] }, // the sidebar's pages (src/sidebar.js)
+  visit: null, // when I was last here: { since: the visit before this one, last } (src/since.js)
+  startSince: true, // another visit starts with what happened since
   zoom: 0,
   window: null, // { x, y, width, height, maximized }
   following: null, // players followed: [{ id, steam, name, avatar, seen }] (src/following.js), or null: not asked the page yet
   tray: true, // closing the window leaves the app next to the clock, for the notifications
   trayTold: false, // that was said, the first time
-  alerts: {}, // which notifications are off: { people, places, goals, runs: false } (src/alerts.js; runs: src/main.js)
+  alerts: {}, // which notifications are off: { people, places, goals, maps, runs: false } (src/alerts.js; runs: src/main.js)
   serverTiers: [], // ksf's servers: tell about maps I haven't finished in these tiers
   serverMaps: [], // and about these whenever they're on
   told: {}, // what the notifications were about already

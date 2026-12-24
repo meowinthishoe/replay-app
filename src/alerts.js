@@ -1,6 +1,6 @@
 // What the app says by itself, as notifications of the computer, also while only its tray icon is there: new pbs of the
-// players followed, a record or top 10 place of mine that's gone, goals that are done, and ksf servers playing a map to
-// go for. Everything is asked and worked out here (Momentum Mod, ksf.surf, the app's own database), never on the site.
+// players followed, a record or top 10 place of mine that's gone, goals that are done, new maps, and ksf servers playing a
+// map to go for. Everything is asked and worked out here (Momentum Mod, ksf.surf, the app's own database), never on the site.
 import { GAMES, keyOf } from "./following.js";
 import { joinable } from "./servers.js";
 
@@ -27,20 +27,26 @@ export function goalDone(g, answers, mine, sys = "mm") {
     if (!a || a.error || a.missing) return null;
     return g.kind === "place" ? !!a.done : !!a.pb && a.pb.secs <= g.secs;
   }
+  const n = goalCount(g, mine, sys);
+  return n == null ? null : n >= g.value;
+}
+// how many points or maps I have, for a goal about those, or null: not known right now
+export function goalCount(g, mine, sys = "mm") {
   const m = mine?.momentum;
   if (!m || m.error || m.pending > 0) return null;
   const n = g.kind === "maps" ? m.stats?.mapsCompleted : m.points?.partial ? null : (sys === "ksf" ? m.points : m.points?.by?.[sys])?.total;
-  return typeof n === "number" ? n >= g.value : null;
+  return typeof n === "number" ? n : null;
 }
 
 export class Alerts {
   // settings: src/settings.js · following: src/following.js · ask(path): an answer of /api/surf's, worked out here
   // tops(ids): my places on Momentum's leaderboards → [{ id, map, rank }] (rank null: not on it any more), for the maps
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
-  // tell({ title, body, open, join }): shows one
-  constructor({ settings, following, ask, tops, servers, tell, now = Date.now }) {
-    Object.assign(this, { settings, following, ask, tops, servers, tell, now });
+  // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
+  constructor({ settings, following, ask, tops, servers, newMaps, tell, now = Date.now }) {
+    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, now });
     this.busy = new Set();
+    this.looked = -Infinity; // for new maps
   }
   start() {
     const each = (what, first, every) => {
@@ -51,6 +57,7 @@ export class Alerts {
     each("onServers", 20000, SERVERS_EVERY);
     each("places", 90000, MINE_EVERY);
     each("goals", 60000, MINE_EVERY);
+    each("maps", 40000, MINE_EVERY);
   }
   // (one that's slow isn't started twice; one that failed is tried again the next time)
   async #once(what) {
@@ -168,6 +175,23 @@ export class Alerts {
       next[g.id] = done;
     }
     if (JSON.stringify(next) !== JSON.stringify(told)) this.#tell("goals", next);
+  }
+
+  // ── new maps on Momentum ── (told: the ids there were, and the last new ones, which src/since.js shows as well)
+  maps() {
+    return (this.looking ??= (async () => {
+      const told = this.#told("maps"), known = Array.isArray(told.ids) ? told.ids : null;
+      const { ids, news } = await this.newMaps(known);
+      this.looked = this.now();
+      if (!known || ids.length !== known.length) this.#tell("maps", { ids, news: [...news.map((m) => ({ ...m, at: this.now() })), ...(told.news || [])].slice(0, 40) });
+      if (!news.length || !this.on("maps")) return;
+      if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new maps on momentum mod`, body: news.map((m) => m.map).join(", ").slice(0, 200), open: "/surf/maps" });
+      for (const m of news) this.tell({ title: `new map: ${m.map}`, body: [m.tier && `tier ${m.tier}`, m.stages ? `${m.stages} stages` : "linear", !m.ranked && "unranked", "momentum mod"].filter(Boolean).join(" · "), open: `/surf/map/${encodeURIComponent(m.map.toLowerCase())}` });
+    })().finally(() => (this.looking = null)));
+  }
+  // (for a page: not when that was just done)
+  async lookForMaps() {
+    if (this.now() - this.looked > 5 * MINUTE) await this.maps();
   }
 
   // ── ksf's servers: maps on my list, and ones I haven't finished in the tiers picked ──

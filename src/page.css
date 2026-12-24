@@ -111,6 +111,7 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .run-chart .axis, .year-days text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .run-chart .dot { fill: #a89a95; opacity: .7; }
 .run-chart .line { fill: none; stroke: #d06fc0; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.run-chart .mark { stroke: #7ee08a; stroke-width: 1.5; stroke-dasharray: 5 4; }
 .run-chart .hair { stroke: rgba(255, 255, 255, .3); }
 .run-chart .ring { fill: var(--text); stroke: #1b1a1b; stroke-width: 2; }
 .run-tip { position: absolute; z-index: 2; display: grid; width: max-content; max-width: 260px; padding: 7px 10px; border-radius: 8px; background: #3a3336; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); font-size: 12px; color: var(--muted); pointer-events: none; }
@@ -137,6 +138,10 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .srv-name { flex: 0 1 300px; }
 .srv-name small { display: block; font-size: 12px; color: var(--muted); }
 .srv-list .mm-vs-go { text-decoration: none; }
+/* since last time (since.html), and the old records on a map's page (records-page.js) */
+.since-who { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.since-next { margin-top: 22px; }
+.app-records { max-width: 760px; }
 /* my notes beside a replay (viewer.js) */
 .app-notes { margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; }
 .app-notes summary { color: var(--muted); cursor: pointer; }

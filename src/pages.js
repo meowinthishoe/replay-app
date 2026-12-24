@@ -18,6 +18,7 @@ export const pageOf = (path) => (/^\/(?:surf|replay)(?:\/|$)/.test(path) ? "surf
 
 // the app's own pages (src/links.js ownPage)
 const OWN = {
+  since: "since.html",
   following: "following.html", rivals: "rivals.html", "my-replays": "replays.html", faster: "faster.html", diary: "diary.html", tonight: "tonight.html", year: "year.html", "ksf-servers": "servers.html",
   "second-screen": "screen.html",
 };
@@ -38,7 +39,7 @@ export function appPage(html, { me = null, part = "momentum", following = null }
 
 // → { type, body } or null
 export async function pageFile(path, { me = null, search = "", following = null } = {}) {
-  const own = /^\/__app\/((?:page|screen)\.css|(?:page|links|rest|session|viewer|viewer-clip|kit|chart|pbs|(?:following|rivals|replays|faster|diary|tonight|year|servers|screen)-page)\.js)$/.exec(path)?.[1];
+  const own = /^\/__app\/((?:page|screen)\.css|(?:page|links|rest|session|viewer|viewer-clip|kit|chart|pbs|(?:since|records|following|rivals|replays|faster|diary|tonight|year|servers|screen)-page)\.js)$/.exec(path)?.[1];
   // (what one of them takes from the site's files is at the site's own address in here)
   if (own) return { type: TYPES[extname(own)], body: (await readFile(new URL(own, import.meta.url), "utf8")).replaceAll('from "../site/public/', 'from "/') };
   if (path === "/icon" || path === "/favicon.ico") return { type: TYPES[".png"], body: await readFile(new URL("shell/icon.png", import.meta.url)) };

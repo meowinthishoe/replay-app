@@ -17,9 +17,12 @@ export function ticks(low, high, n = 4) {
 }
 
 // points: [{ y, date, tip: [the number, then what it's about] }] · line: a value for each of them (null: none yet)
+// mark: { y, label }: a level line of its own, left out when it's too far off to see the rest
 // step: the line stays level until it changes · text(v): how a value is written on the side · label: what it shows
-export function chart({ points, line, step = false, text, label }) {
-  const ys = [...points.map((p) => p.y), ...line.filter((v) => v != null)], low = Math.min(...ys), high = Math.max(...ys), room = (high - low || Math.abs(high) * 0.02 || 1) * 0.08;
+export function chart({ points, line, step = false, mark = null, text, label }) {
+  const its = [...points.map((p) => p.y), ...line.filter((v) => v != null)], span = Math.max(...its) - Math.min(...its);
+  if (mark && (mark.y > Math.max(...its) + span || mark.y < Math.min(...its) - span)) mark = null;
+  const ys = mark ? [...its, mark.y] : its, low = Math.min(...ys), high = Math.max(...ys), room = (high - low || Math.abs(high) * 0.02 || 1) * 0.08;
   const [y0, y1] = [low - room, high + room], n = points.length;
   const x = (i) => (n === 1 ? (L + W - R) / 2 : L + 8 + (i / (n - 1)) * (W - R - L - 16)), y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "run-chart", role: "img", "aria-label": label });
@@ -44,6 +47,7 @@ export function chart({ points, line, step = false, text, label }) {
     was = v;
   });
   if (d) root.append(svg("path", { class: "line", d }));
+  if (mark) root.append(svg("line", { class: "mark", x1: L, x2: W - R, y1: y(mark.y), y2: y(mark.y) }), svg("text", { class: "axis", x: W - R, y: y(mark.y) - 5, "text-anchor": "end" }, mark.label));
   const hair = svg("line", { class: "hair", y1: T, y2: H - B, visibility: "hidden" }), ring = svg("circle", { class: "ring", r: 5, visibility: "hidden" });
   root.append(hair, ring);
 
