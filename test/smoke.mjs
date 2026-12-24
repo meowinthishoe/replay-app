@@ -134,6 +134,31 @@ try {
     if (!(await shell.locator("#nav a[data-page=ksf-maps][aria-current]").count())) throw new Error("it isn't marked in the sidebar");
     await shoot("ksf-maps");
   });
+  await step("since last time, a page from the search box, and one pinned and hidden", async () => {
+    await shell.fill("#q", "since last");
+    await shell.waitForSelector("#found li[data-page=since]");
+    await shell.press("#q", "ArrowDown");
+    await shell.press("#q", "Enter");
+    await until("its four parts", () => page(`location.search === "?since" && ["places", "people", "maps", "goals"].every((x) => /^(?!looking|couldn't)./.test(document.getElementById(x + "-note").textContent))`));
+    await shoot("since");
+    await shell.click("#settings");
+    await shell.click("#pin-ksf-compare");
+    await shell.waitForSelector("#pinned [data-page=ksf-compare]");
+    await shell.uncheck("#show-year");
+    await until("it gone", async () => !(await shell.locator("#nav [data-page=year]").count()));
+    await shell.screenshot({ path: join(OUT, "sidebar.png") });
+    await shell.click("#pages-all");
+    await shell.waitForSelector("#own [data-page=year]");
+    await shell.click("#done");
+  });
+  await step("the records a map has had", async () => {
+    await shell.fill("#q", "surf_surreal");
+    await shell.press("#q", "Enter");
+    await until("the map's page", () => page(`!!document.querySelector(".app-records")`));
+    await page(`document.querySelector(".app-records").scrollIntoView()`);
+    await until("the records", () => page(`document.querySelectorAll(".app-records li").length > 2 && !!document.querySelector(".app-records .run-chart")`));
+    await shoot("records");
+  });
   await step("a 3D replay, from the search box", async () => {
     await shell.fill("#q", "surreal wr");
     await shell.press("#q", "Enter");

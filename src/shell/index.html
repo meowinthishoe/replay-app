@@ -17,50 +17,23 @@
       </div>
 
       <form class="find" id="find" autocomplete="off" role="search">
-        <input id="q" type="text" maxlength="500" spellcheck="false" placeholder="map, player or link" aria-label="search: a map, a player, or a replay or profile link"
+        <input id="q" type="text" maxlength="500" spellcheck="false" placeholder="map, player, page, link" aria-label="search: a map, a player, a page of the app, or a replay or profile link"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found" />
-        <ul id="found" role="listbox" aria-label="maps" hidden></ul>
+        <ul id="found" role="listbox" aria-label="maps and pages" hidden></ul>
       </form>
 
       <div class="scroll">
         <button type="button" class="who" id="who"></button>
+        <!-- (the pages: src/sidebar.js) -->
         <nav aria-label="pages" id="nav">
-          <a href="/surf?following" data-page="following">following<span id="unseen" hidden></span></a>
-          <a href="/surf?rivals" data-page="rivals">rivals</a>
-          <a href="/surf?tonight" data-page="tonight">tonight</a>
-          <a href="/surf?my-replays" data-page="replays">your replays</a>
-          <a href="/surf?faster" data-page="faster">get faster</a>
-          <a href="/surf?diary" data-page="diary">map diary</a>
-          <a href="/surf?year" data-page="year">your year</a>
-          <!-- (one game at a time. What both have is in the same order, so it stays put when they're switched) -->
+          <div id="pinned"></div>
+          <div id="own"></div>
           <div class="games" id="games" role="group" aria-label="which game's pages">
             <button type="button" data-game="momentum" aria-pressed="true">momentum</button>
             <button type="button" data-game="ksf" aria-pressed="false">ksf</button>
           </div>
-          <div id="momentum">
-            <a href="/surf" data-page="stats">my stats</a>
-            <a href="/surf/maps" data-page="maps">all maps</a>
-            <a href="/surf?find-your-stats&amp;alone" data-page="player">look up a player</a>
-            <a href="/surf?compare&amp;alone" data-page="compare">compare</a>
-            <a href="/surf?recommend&amp;alone" data-page="recommend">recommend</a>
-            <a href="/surf?completion&amp;alone" data-page="completion">completion</a>
-            <a href="/surf?in-depth&amp;alone" data-page="in-depth">in depth</a>
-            <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
-            <a href="/surf?replay-finder&amp;alone" data-page="finder">replay finder</a>
-            <a href="/replayanalyzer" data-page="analyzer">replay analyzer</a>
-          </div>
-          <div id="ksf" hidden>
-            <a href="/surf?ksf" data-page="ksf-mine">my stats</a>
-            <a href="/surf/ksf-maps" data-page="ksf-maps">all maps</a>
-            <a href="/surf?ksf=player&amp;ksf-stats" data-page="ksf-player">look up a player</a>
-            <a href="/surf?ksf=compare&amp;ksf-compare" data-page="ksf-compare">compare</a>
-            <a href="/surf?ksf=recommend&amp;ksf-recommend" data-page="ksf-recommend">recommend</a>
-            <a href="/surf?ksf=completion&amp;ksf-completion" data-page="ksf-completion">completion</a>
-            <a href="/surf?ksf=in-depth&amp;ksf-in-depth" data-page="ksf-in-depth">in depth</a>
-            <a href="/surf?ksf-servers" data-page="ksf-servers">servers</a>
-            <a href="/surf?ksf=parses" data-page="ksf-parses">map parses</a>
-            <a href="/port" data-page="port">port to momentum</a>
-          </div>
+          <div id="momentum"></div>
+          <div id="ksf" hidden></div>
         </nav>
         <section aria-labelledby="recent-title" id="recent" hidden>
           <h2 id="recent-title">recent replays</h2>
@@ -105,6 +78,15 @@
           <div class="row"><button type="button" id="me-change"></button><button type="button" id="me-forget">use it without anyone</button></div>
         </section>
 
+        <section id="sidebar-pages">
+          <h2>the sidebar</h2>
+          <p>untick the pages you never use, and pin the ones you use most to the top. right-clicking a page on the left does it too. a page that's hidden still opens from the search box.</p>
+          <div class="pages" id="pages"></div>
+          <button type="button" id="pages-all">show every page again</button>
+          <h3>opening the app</h3>
+          <label class="check"><input type="checkbox" id="start-since" /><span>start with “since last time”<small>when you've been away for more than four hours. off: it always starts with your stats</small></span></label>
+        </section>
+
         <section>
           <h2>saved on this computer</h2>
           <p>replays and maps you've opened stay here, so they open right away next time, even offline. <span id="used"></span></p>
@@ -127,6 +109,7 @@
           <label class="check"><input type="checkbox" data-alert="people" /><span>new pbs of players you follow<small>and whether they beat your time</small></span></label>
           <label class="check"><input type="checkbox" data-alert="places" /><span>you lose a record or a top 10 place</span></label>
           <label class="check"><input type="checkbox" data-alert="goals" /><span>a goal is done</span></label>
+          <label class="check"><input type="checkbox" data-alert="maps" /><span>momentum mod gets a new map<small>with its tier. a high place is easiest while it's new</small></span></label>
           <label class="check"><input type="checkbox" data-alert="runs" /><span>after your runs<small>your time against your pb and the record, and where you lost the most. press it for the whole recap. for runs the game saves a replay of</small></span></label>
           <h3>on a ksf server right now</h3>
           <div class="row" role="group" aria-labelledby="tiers-say"><span id="tiers-say">maps you haven't finished, tier</span><span id="tiers"></span></div>

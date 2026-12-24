@@ -54,6 +54,7 @@ if (role === "maps") {
   const { parseReplay } = await import("../site/public/surf-mtv.js");
   const { answers } = await import("./answers.js");
   const { History } = await import("./history.js");
+  const { newMaps, readRecords } = await import("./records.js");
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
@@ -72,7 +73,29 @@ if (role === "maps") {
   working = () => all.working;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 
+  const get = async (url) => {
+    const res = await out(url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`momentum mod answered ${res.status}`);
+    return res.json();
+  };
+  const HOUR = 3600000;
+
   const jobs = {
+    // the records a map has had (src/records.js), kept for an hour
+    async records({ map }) {
+      const key = `app:records:${me.id ?? "nobody"}:${map}`, kept = JSON.parse(store.run([["GET", key]])[0].result || "null");
+      if (kept && Date.now() - kept.at < HOUR) return kept.d;
+      try {
+        const d = await readRecords({ map, me: me.id, get });
+        store.run([["SET", key, JSON.stringify({ at: Date.now(), d })]]);
+        return d;
+      } catch (err) {
+        if (kept) return kept.d;
+        throw err;
+      }
+    },
+    // maps on Momentum that weren't there before (src/alerts.js)
+    newMaps: ({ known }) => background.run(true, () => newMaps({ known, get })),
     reload: () => all.renewAll(),
     // a replay file from this computer: kept under its hash, like a downloaded one → what it is
     async replay({ bytes }) {

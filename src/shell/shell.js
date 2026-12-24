@@ -1,5 +1,6 @@
 // The sidebar and the settings. window.surf (preload.cjs) is the way to the app itself (src/main.js).
 import { partOf } from "../links.js";
+import { PAGES, cleanNav, fullName, sidebar } from "../sidebar.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -7,6 +8,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids);
   return n;
 };
+let shown = null; // what's open over the page
 const picture = (src) => (typeof src === "string" && src.startsWith("https://") ? [el("img", { src, alt: "" })] : []);
 
 // ── pages ──
@@ -18,20 +20,47 @@ const pageAt = (path) => {
   if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["my-replays", "replays"], ["faster", "faster"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["since", "since"], ["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["my-replays", "replays"], ["faster", "faster"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
+// the pages, as the settings have them. With none left of one game there's nothing to switch
+const unseen = el("span", { id: "unseen", hidden: true });
+let navNow = null, game = "momentum";
+function drawNav(nav) {
+  if (JSON.stringify(nav) === navNow) return;
+  navNow = JSON.stringify(nav);
+  const parts = sidebar(nav);
+  for (const [part, pages] of Object.entries(parts)) {
+    $(part).replaceChildren(...pages.map((p) => {
+      const a = el("a", { href: p.path }, part === "pinned" ? fullName(p) : p.name);
+      a.dataset.page = p.id;
+      if (p.id === "following") a.append(unseen);
+      return a;
+    }));
+  }
+  $("pinned").hidden = !parts.pinned.length;
+  $("games").hidden = !parts.momentum.length || !parts.ksf.length;
+  drawGame(game);
+  if (shown === "settings") drawPages();
+}
+$("nav").addEventListener("contextmenu", (ev) => {
+  const id = ev.target.closest("a")?.dataset.page;
+  if (id) (ev.preventDefault(), surf.pageMenu(id));
+});
+
 // momentum's pages or ksf's: the ones of the page that's open, until the other game is picked
 let markedAt = null;
-function drawGame(game) {
+function drawGame(to) {
+  game = to;
+  const only = $("games").hidden && ["momentum", "ksf"].find((g) => $(g).children.length);
   for (const b of $("games").children) {
     b.setAttribute("aria-pressed", String(b.dataset.game === game));
-    $(b.dataset.game).hidden = b.dataset.game !== game;
+    $(b.dataset.game).hidden = b.dataset.game !== (only || game);
   }
 }
 $("games").addEventListener("click", (ev) => ev.target.dataset.game && drawGame(ev.target.dataset.game));
 
-const FEW = 3, MOST = 12; // recent replays: this many, and with "more"
+const FEW = 2, MOST = 12; // recent replays: this many, and with "more"
 let allRecent = false;
 $("recent-more").addEventListener("click", () => {
   allRecent = !allRecent;
@@ -40,6 +69,7 @@ $("recent-more").addEventListener("click", () => {
 
 function draw(s) {
   document.body.classList.toggle("folded", !s.sidebar);
+  drawNav(s.nav);
   $("back").disabled = !s.back;
   $("forward").disabled = !s.forward;
   const at = s.panel ? null : pageAt(s.path);
@@ -47,11 +77,11 @@ function draw(s) {
   // (only when another page is opened: whoever is looking at the other game's list isn't taken away from it)
   if (at && at !== markedAt) {
     markedAt = at;
-    const game = $("nav").querySelector(`[data-page="${at}"]`)?.closest("#momentum, #ksf");
-    if (game) drawGame(game.id);
+    const its = PAGES.find((p) => p.id === at)?.game;
+    if (its) drawGame(its);
   }
-  $("unseen").hidden = !s.unseen;
-  $("unseen").textContent = `${s.unseen} new`;
+  unseen.hidden = !s.unseen;
+  unseen.textContent = `${s.unseen} new`;
   $("who").replaceChildren(...(s.me ? [...picture(s.me.avatar), s.me.alias] : ["say who you are"]));
   $("who").title = s.me ? "whose stats “my stats” are: press to change it" : "for your own stats and pbs";
   $("recent").hidden = !s.recent.length;
@@ -106,14 +136,23 @@ function submit(text) {
   q.value = "";
   surf.search(text);
 }
+function take(li) {
+  if (!li.dataset.page) return submit(li.dataset.name);
+  close();
+  asked++;
+  q.value = "";
+  surf.page(li.dataset.page);
+}
 q.addEventListener("input", async () => {
-  const mine = ++asked, names = await surf.suggest(q.value);
+  const mine = ++asked, all = await surf.suggest(q.value);
   if (mine !== asked) return;
-  if (!names.length) return close();
-  found.replaceChildren(...names.map((name, i) => {
-    const li = el("li", { id: `found-${i}`, textContent: name });
+  if (!all.length) return close();
+  found.replaceChildren(...all.map(({ name, page }, i) => {
+    const li = el("li", { id: `found-${i}` }, name, page ? el("small", { textContent: "page" }) : "");
+    if (page) li.dataset.page = page;
+    li.dataset.name = name;
     li.setAttribute("role", "option");
-    li.addEventListener("mousedown", (ev) => (ev.preventDefault(), submit(name)));
+    li.addEventListener("mousedown", (ev) => (ev.preventDefault(), take(li)));
     return li;
   }));
   found.hidden = false;
@@ -130,7 +169,8 @@ q.addEventListener("keydown", (ev) => {
 q.addEventListener("blur", close);
 $("find").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  submit(picked >= 0 ? items()[picked].textContent : q.value);
+  if (picked >= 0) take(items()[picked]);
+  else submit(q.value);
 });
 surf.onFocusSearch(() => (q.focus(), q.select()));
 
@@ -146,8 +186,27 @@ async function drawSettings() {
   $("overlay-at").hidden = !s.overlay.on || !!s.overlay.error;
   $("overlay-url").textContent = s.overlay.url;
   $("overlay-say").textContent = s.overlay.on && s.overlay.error ? `it couldn't be started: ${s.overlay.error}` : "";
+  $("start-since").checked = s.startSince;
+  drawPages();
   drawAlerts(s);
 }
+// ── which pages are in the sidebar ──
+function drawPages() {
+  const nav = cleanNav(JSON.parse(navNow)), had = document.activeElement?.id;
+  const put = (id, pinned, hidden) => surf.set({ nav: { pinned: pinned ? [...nav.pinned.filter((x) => x !== id), id] : nav.pinned.filter((x) => x !== id), hidden: hidden ? [...nav.hidden, id] : nav.hidden.filter((x) => x !== id) } });
+  $("pages").replaceChildren(...[[null, "yours"], ["momentum", "momentum mod"], ["ksf", "ksf"]].map(([part, name]) => el("div", { role: "group", ariaLabel: name }, el("h3", { textContent: name }), ...PAGES.filter((p) => p.game === part).map((p) => {
+    const on = !nav.hidden.includes(p.id), up = nav.pinned.includes(p.id);
+    const box = el("input", { type: "checkbox", checked: on, id: `show-${p.id}` });
+    box.addEventListener("change", () => put(p.id, false, !box.checked));
+    const pin = el("button", { type: "button", id: `pin-${p.id}`, textContent: up ? "pinned" : "pin", ariaLabel: `pin ${fullName(p)} to the top`, ariaPressed: String(up) });
+    pin.addEventListener("click", () => put(p.id, !up, false));
+    return el("div", { className: "page" }, el("label", {}, box, p.name), pin);
+  }))));
+  $("pages-all").hidden = !nav.hidden.length;
+  $("pages-all").onclick = () => surf.set({ nav: { pinned: nav.pinned, hidden: [] } });
+  if (/^(?:show|pin)-/.test(had)) $(had)?.focus();
+}
+$("start-since").addEventListener("change", (ev) => surf.set({ startSince: ev.target.checked }));
 $("overlay").addEventListener("change", async (ev) => (await surf.set({ overlay: ev.target.checked }), drawSettings()));
 $("overlay-copy").addEventListener("click", async () => {
   await surf.copy($("overlay-url").textContent);
@@ -266,7 +325,6 @@ $("news-done").addEventListener("click", () => surf.panel(null));
 $("news-all").addEventListener("click", () => drawNews(true));
 
 // ── what's open over the page ──
-let shown = null;
 function show(name) {
   if (name === shown) return;
   shown = name;

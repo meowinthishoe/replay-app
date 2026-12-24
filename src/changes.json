@@ -3,8 +3,12 @@
     "version": "1.8.0",
     "date": "2026-12-24",
     "changes": [
-      "a shorter, tidier sidebar: momentum's and ksf's pages share one list, with a switch between the two. it follows the page you open, and what both have is in the same place on each.",
-      "the sidebar shows your last 3 replays, and the rest behind “more”. second screen is now the screen icon at the bottom, next to the settings."
+      "a shorter, tidier sidebar: momentum's and ksf's pages share one list, with a switch between the two. it follows the page you open. second screen is now the screen icon at the bottom, and your older replays are behind “more”.",
+      "pick your own sidebar: hide pages you never use and pin favorites to the top, in the settings or by right-clicking a page.",
+      "since last time, a new page: places you lost, new pbs of the players you follow, new maps and the goals you're closest to. the app starts with it when you've been away for more than four hours (off in the settings).",
+      "the search box opens pages too: ctrl+K, then “rivals” or “ksf completion”.",
+      "a notification when momentum mod gets a new map, with its tier.",
+      "record history on every map's page: how the momentum record came down, who had it and for how long, with your pb next to it. ksf doesn't keep its old records."
     ]
   },
   {

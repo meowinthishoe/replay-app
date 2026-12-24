@@ -5,7 +5,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, utilityProcess } from "electron";
+import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { PAGE_KEYS, backup, readBackup } from "./backup.js";
@@ -22,6 +22,8 @@ import { Pictures } from "./pictures.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Practice } from "./practice.js";
 import { Settings, withRecent } from "./settings.js";
+import { Since } from "./since.js";
+import { cleanNav, fullName, pageNamed, pageOfId, suggestPages } from "./sidebar.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
 import { CONNECT, serversIn } from "./servers.js";
@@ -36,6 +38,7 @@ const OWNER = JSON.parse(readFileSync(here("../site/version.json"), "utf8")).own
 const REPLAY_FILE = /\.mtv$/i;
 // how long nobody sees the window before its page is put away (tests: SURF_REST=<seconds>), and when it's tried again
 const restAfter = () => Number(process.env.SURF_REST) * 1000 || 5 * 60000, REST_AGAIN = 60000;
+const HERE_EVERY = 5 * 60000; // how often it's written down that somebody is at the window
 
 // (tests and a second copy side by side: SURF_DATA=<folder>)
 if (process.env.SURF_DATA) app.setPath("userData", process.env.SURF_DATA);
@@ -48,7 +51,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null;
 let second = null; // the second screen's window
 let tray = null; // its icon next to the clock
 let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
@@ -121,8 +124,10 @@ async function start() {
   });
   alerts = new Alerts({
     settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
-    servers,
+    servers, newMaps: (known) => backend.job("newMaps", { known }),
   });
+  since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
+  setInterval(atWindow, HERE_EVERY).unref();
   library = new Library({
     file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
     changed: () => {
@@ -148,6 +153,14 @@ async function start() {
   alerts.start();
   library.start();
   setTimeout(() => files.prune(settings.get("keepGB") * 1e9).catch(() => {}), 60000).unref();
+}
+
+// somebody is at the window (not: it's open and the computer is on its own) → true: it's another visit than the last
+function atWindow() {
+  if (!win || covered || powerMonitor.getSystemIdleTime() * 1000 > HERE_EVERY * 2 || !since.here()) return false;
+  // (my places are written down on every visit, also when the page about them isn't opened)
+  setTimeout(() => since.places().catch(() => {}), 3 * 60000).unref();
+  return true;
 }
 
 // an answer of /api/surf's, for the app itself. quiet: nobody is waiting for it, and only this computer is asked
@@ -211,6 +224,7 @@ function drawTray() {
 function openAt(path) {
   show();
   if (path === "settings") setPanel("settings");
+  else if (path === "second-screen") openScreen();
   else go(path);
 }
 // one of the computer's own. open: the page it leads to · join: a ksf server's address, for a button
@@ -380,6 +394,11 @@ async function answer(request) {
       const jpeg = await pictures.get(url);
       return jpeg ? new Response(jpeg, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=604800" } }) : new Response(null, { status: 404 });
     }
+    if (path === "/__app/since") return Response.json(await since.view(JSON.parse(await request.text()).part));
+    if (path === "/__app/records") {
+      const { map } = JSON.parse(await request.text());
+      return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
+    }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
@@ -453,7 +472,8 @@ function createWindow() {
     covered = full = false;
   });
   layout();
-  load(home());
+  covered = false;
+  load(atWindow() && settings.get("me") && settings.get("startSince") ? "/surf?since" : home());
   if (!settings.get("me") && !settings.get("asked")) ask("/surf");
   updates.opened();
 }
@@ -503,7 +523,9 @@ function createPage(back = null) {
 // ── a page nobody sees ── is most of the app's memory (more with a 3D map in it). After a few minutes it's put away,
 // and opened again, where it was, as soon as the window is back
 function inView(yes) {
+  if (!yes) atWindow();
   covered = !yes;
+  if (yes) atWindow();
   clearTimeout(resting);
   if (yes) wake();
   else if (page) resting = setTimeout(rest, restAfter());
@@ -617,6 +639,8 @@ function openArgs(argv) {
   return !!what;
 }
 function search(typed) {
+  const page = pageNamed(typed);
+  if (page) return openAt(page.path);
   const to = destination(typed, maps);
   if (!to) return;
   if (to.hash) openHash(to.hash);
@@ -697,7 +721,7 @@ function state() {
   return {
     path: isOwnRun(path) ? withPlayer(path, me?.id) : path,
     back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
-    sidebar: settings.get("sidebar"), recent: settings.get("recent"), me, panel, update: updates?.state, unseen: following?.unseen || 0,
+    sidebar: settings.get("sidebar"), nav: settings.get("nav"), recent: settings.get("recent"), me, panel, update: updates?.state, unseen: following?.unseen || 0,
   };
 }
 // (without its page there's nothing to say: it hears it when that's back)
@@ -714,7 +738,23 @@ ipcMain.on("kept", (ev) => {
 });
 on("go", (path) => typeof path === "string" && pageOf(path.split("?")[0]) && go(path));
 on("search", (text) => search(String(text).slice(0, 500)));
-on("suggest", (text) => suggest(String(text).slice(0, 100), maps));
+on("suggest", (text) => {
+  const typed = String(text).slice(0, 100), pages = suggestPages(typed).map((p) => ({ page: p.id, name: fullName(p) }));
+  return [...pages, ...suggest(typed, maps, 8 - pages.length).map((name) => ({ name }))];
+});
+on("page", (id) => pageOfId(id) && openAt(pageOfId(id).path));
+// a page in the sidebar, right-clicked
+on("page-menu", (id) => {
+  const { pinned, hidden } = cleanNav(settings.get("nav"));
+  if (!pageOfId(id)) return;
+  const without = (list) => list.filter((x) => x !== id), put = (nav) => (settings.set({ nav: cleanNav(nav) }), tellShell());
+  Menu.buildFromTemplate([
+    pinned.includes(id) ? { label: "Unpin", click: () => put({ pinned: without(pinned), hidden }) } : { label: "Pin to the top", click: () => put({ pinned: [...pinned, id], hidden: without(hidden) }) },
+    { label: "Hide", click: () => put({ pinned: without(pinned), hidden: [...hidden, id] }) },
+    { type: "separator" },
+    { label: "Choose the pages…", click: openSettings },
+  ]).popup({ window: win });
+});
 on("back", () => page.webContents.navigationHistory.goBack());
 on("forward", () => page.webContents.navigationHistory.goForward());
 on("reload", reload);
@@ -738,7 +778,7 @@ on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
-  version: app.getVersion(), tray: settings.get("tray"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
+  version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
 on("set", async (changes) => {
@@ -751,7 +791,9 @@ on("set", async (changes) => {
     await overlay.set(changes.overlay);
   }
   if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
-  if (["people", "places", "goals", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (["people", "places", "goals", "maps", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
+  if (changes?.nav) (settings.set({ nav: cleanNav(changes.nav) }), tellShell());
   if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });
   if (Array.isArray(changes?.serverMaps)) settings.set({ serverMaps: changes.serverMaps.map((m) => String(m).toLowerCase()).filter((m) => /^[\w.-]{1,64}$/.test(m)).slice(0, 30) });
 });

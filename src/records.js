@@ -1,0 +1,61 @@
+// How a map's world record on Momentum Mod came down. It says nowhere what the record used to be, but it keeps every run
+// there ever was: a run was the record when nobody had been faster before it.
+const API = "https://api.momentum-mod.org/v1", PAGE = 100, PAGES = 5;
+const TRACK = "gamemode=1&trackType=0&trackNum=1&style=0", CLOSE = 0.0015;
+
+// runs: [{ time, date, user }] · from: earlier ones don't count · ok(run): whether it's one that still stands
+// → the ones that were the record, newest first
+export function recordsOf(runs, { from = 0, ok = () => true } = {}) {
+  let earliest = Infinity;
+  const out = [];
+  for (const r of [...runs].sort((a, b) => a.time - b.time || a.date - b.date)) {
+    if (r.date < from || r.date >= earliest || !ok(r)) continue;
+    earliest = r.date;
+    out.push(r);
+  }
+  return out;
+}
+
+// get(address): an answer of Momentum's · me: my ID there
+// → { map, records: [{ time, date, user, name }], newest first, mine: my time or null, whole: nothing's missing at the start }
+export async function readRecords({ map, me = null, get }) {
+  const m = await get(`${API}/maps/${encodeURIComponent(map)}?expand=submission`);
+  // (runs from before a map was approved were on its beta leaderboard, which was cleared then)
+  const from = m.status === 0 ? Math.max(0, ...(m.submission?.dates || []).filter((d) => d?.status === 0).map((d) => Date.parse(d.date) || 0)) : 0;
+  const page = (i) => get(`${API}/runs?mapID=${m.id}&${TRACK}&orderBy=time&order=asc&take=${PAGE}&skip=${i * PAGE}`);
+  const first = await page(0), total = first.totalCount || 0;
+  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.min(PAGES, Math.ceil(total / PAGE)) - 1) }, (_, i) => page(i + 1)));
+  const runs = [first, ...rest].flatMap((d) => d.data || []).map((r) => ({ time: r.time, date: Date.parse(r.createdAt), user: r.userID }));
+  // a run that was taken away (cheated, usually) is still there, but its player's place on the leaderboard isn't, or it's
+  // a slower one: that goes for everybody who'd have had the record
+  const players = new Map(), stands = (r) => !players.has(r.user) || (players.get(r.user) != null && r.time > players.get(r.user).time - CLOSE);
+  const ask = async (ids) => {
+    const d = await get(`${API}/maps/${m.id}/leaderboard?${TRACK}&take=100&userIDs=${ids.join(",")}`);
+    for (const id of ids) players.set(id, null);
+    for (const e of d.data || []) players.set(e.userID ?? e.user?.id, { time: e.time, name: String(e.user?.alias || "").slice(0, 64) || `player ${e.userID}` });
+  };
+  let records = [];
+  for (;;) {
+    records = recordsOf(runs, { from, ok: stands });
+    const unknown = [...new Set([...records.map((r) => r.user), ...(me != null ? [me] : [])])].filter((id) => !players.has(id)).slice(0, 50);
+    if (!unknown.length) break;
+    await ask(unknown);
+  }
+  return { map: m.name, records: records.map((r) => ({ ...r, name: players.get(r.user)?.name || `player ${r.user}` })), mine: players.get(me)?.time ?? null, whole: total <= PAGES * PAGE };
+}
+
+// the surf maps on Momentum's list, and more about the ones that aren't in `known` (their ids; null: nothing to go by yet)
+// → { ids, news: [{ id, map, tier, ranked, stages }] }
+export async function newMaps({ known = null, get }) {
+  const page = (skip) => get(`${API}/maps?gamemode=1&take=${PAGE}&skip=${skip}`), first = await page(0), skips = [];
+  for (let skip = PAGE; skip < Math.min(first.totalCount || 0, 3000); skip += PAGE) skips.push(skip);
+  // (one that can't be read fails it all: its maps would be new the next time)
+  const maps = [first, ...(await Promise.all(skips.map(page)))].flatMap((d) => d.data || []).filter((m) => m?.id && m.name && !m.status);
+  if (!maps.length) throw new Error("momentum mod gave no maps");
+  const had = new Set(known || []), fresh = known ? maps.filter((m) => !had.has(m.id)).slice(0, 20) : [];
+  const news = await Promise.all(fresh.map(async (m) => {
+    const boards = ((await get(`${API}/maps/${m.id}?expand=leaderboards`)).leaderboards || []).filter((l) => l.gamemode === 1 && l.style === 0 && l.type !== 2), main = boards.find((l) => l.trackType === 0);
+    return main && { id: m.id, map: m.name, tier: main.tier ?? null, ranked: main.type === 0, stages: new Set(boards.filter((l) => l.trackType === 1).map((l) => l.trackNum)).size };
+  }));
+  return { ids: [...new Set([...(known || []), ...maps.map((m) => m.id)])], news: news.filter(Boolean) };
+}

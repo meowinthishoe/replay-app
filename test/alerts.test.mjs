@@ -120,3 +120,23 @@ test("clips: as good as fits in 10 MB", () => {
   assert.ok((clipBits(20) * 20) / 8 < 10e6 && clipBits(20) > 3e6);
   assert.equal(clipBits(120), null);
 });
+
+test("alerts: a new map on momentum, once, and none for the maps there were at first", async () => {
+  const { a, d, said } = rig();
+  let answer = { ids: [1, 2], news: [] };
+  a.newMaps = async (known) => (a.known = known, answer);
+  await a.maps();
+  assert.equal(a.known, null);
+  assert.deepEqual([d.told.maps, said], [{ ids: [1, 2], news: [] }, []]);
+  answer = { ids: [1, 2, 3], news: [{ id: 3, map: "surf_c", tier: 4, ranked: true, stages: 6 }] };
+  await a.maps();
+  assert.deepEqual(a.known, [1, 2]);
+  assert.deepEqual(said, [{ title: "new map: surf_c", body: "tier 4 · 6 stages · momentum mod", open: "/surf/map/surf_c" }]);
+  assert.deepEqual(d.told.maps.news.map((m) => [m.map, m.at]), [["surf_c", T]]);
+  // off: it isn't told, but the page about what's new still has it
+  d.alerts = { maps: false };
+  answer = { ids: [1, 2, 3, 4], news: [{ id: 4, map: "surf_d", tier: null, ranked: false, stages: 0 }] };
+  await a.maps();
+  assert.equal(said.length, 1);
+  assert.deepEqual(d.told.maps.news.map((m) => m.map), ["surf_d", "surf_c"]);
+});
