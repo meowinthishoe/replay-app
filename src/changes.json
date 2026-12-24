@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.8.1",
+    "date": "2026-12-24",
+    "changes": [
+      "right after a release, the app says that a new version is being made instead of an error, and looks for it again every five minutes."
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-24",
     "changes": [

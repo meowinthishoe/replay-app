@@ -323,7 +323,7 @@ function drawUpdate(u) {
   $("update").textContent = `restart to update to ${u.version}`;
   $("update-say").textContent = {
     looking: "looking for a new version…", newest: "this is the newest version.", loading: `downloading ${u.version}: ${u.percent}%`,
-    ready: `${u.version} is downloaded. it goes in when the app restarts.`, failed: "couldn't look for a new version. it tries again by itself later.",
+    ready: `${u.version} is downloaded. it goes in when the app restarts.`, making: "a new version is being made. it's ready in a few minutes, and the app looks again by itself.", failed: "couldn't look for a new version. it tries again by itself later.",
   }[u.step] || "new versions are downloaded by themselves.";
   $("update-look").textContent = u.step === "ready" ? "restart now" : "look for one now";
   $("update-look").disabled = ["looking", "loading"].includes(u.step);

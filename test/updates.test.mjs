@@ -38,6 +38,24 @@ test("updates: no connection is said, and the next look tries again", async () =
   assert.equal(u.looked, 2);
 });
 
+test("updates: a release without its files yet is one being made, looked for again soon but not forever", async () => {
+  const missing = Object.assign(new Error("Cannot find latest.yml"), { code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" });
+  const { u, up } = rig(async (u) => (u.looked === 3 ? u.emit("update-available", { version: "9.0.0" }) : (u.emit("error", missing), Promise.reject(missing))));
+  const say = console.error, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  console.error = () => {};
+  up.again = 1;
+  await up.look();
+  assert.equal(up.state.step, "making");
+  await wait(60);
+  assert.deepEqual([u.looked, up.state.step], [3, "loading"]);
+  // files that never come
+  up.state.step = "";
+  await up.look();
+  await wait(200);
+  console.error = say;
+  assert.deepEqual([u.looked, up.state.step], [3 + 13, "making"]);
+});
+
 test("updates: every time the window opens it looks, also after there was nothing new", async () => {
   const { u, up } = rig(async (u) => u.emit("update-not-available"));
   const wait = () => new Promise((r) => setTimeout(r, 20));
