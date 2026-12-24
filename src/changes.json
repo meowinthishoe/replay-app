@@ -1,6 +1,6 @@
 [
   {
-    "version": "1.13.0",
+    "version": "1.13.1",
     "date": "2026-12-24",
     "changes": [
       "get faster shows what your best possible time on each map would get you: the place, the group and the points. the maps worth the most are first.",

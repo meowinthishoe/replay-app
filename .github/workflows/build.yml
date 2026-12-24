@@ -1,6 +1,7 @@
-# Windows and macOS. Every push runs the quick checks. The installers are made when asked (Actions → build → Run workflow) or
-# when a version is tagged (git tag v1.1.0 && git push --tags, or a release made on the Releases page), which also puts it
-# on that page: installed apps find it there and update themselves (latest.yml says which version it is, the blockmap which
+# Windows and macOS. Every push runs the quick checks. The installers are made when asked (Actions → build → Run workflow), or
+# when a new version gets to the default branch: package.json has a version there's no tag for yet. That one is then released
+# by itself, once it's tried. (Tagging one by hand, or a release made on the Releases page, does the same.)
+# It's put on the Releases page: installed apps find it there and update themselves (latest.yml says which version it is, the blockmap which
 # parts of it changed). The Mac app doesn't update itself: that takes Apple's paid certificate.
 # Each is installed and started for real before it counts as made.
 # (in a private repo Windows minutes count twice towards the month's free ones)
@@ -15,14 +16,38 @@ permissions:
   contents: read
 concurrency:
   group: build-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  # (a release that's being made is finished first: the next push waits, and then finds its tag)
+  cancel-in-progress: ${{ github.ref_type != 'tag' && github.ref_name != github.event.repository.default_branch }}
 
 jobs:
+  # which version this releases, like v1.13.0, or nothing
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.which.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: which
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          tag=""
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            tag="v$(node -p 'require("./package.json").version')"
+            there="$(git ls-remote --tags origin "refs/tags/$tag")"
+            if [ -n "$there" ]; then tag=""; fi
+          fi
+          echo "releases: ${tag:-nothing}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 25
     env:
-      INSTALLER: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+      INSTALLER: ${{ github.event_name == 'workflow_dispatch' || needs.version.outputs.tag != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,7 +85,8 @@ jobs:
           retention-days: 30
 
   mac:
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    needs: version
+    if: github.event_name == 'workflow_dispatch' || needs.version.outputs.tag != ''
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -100,13 +126,14 @@ jobs:
   # (each on its own: Windows' files, which the installed apps update from, don't wait for a free Mac, and a Mac build that
   # didn't happen can be run again later and adds its own)
   release:
-    needs: windows
-    if: github.ref_type == 'tag'
+    needs: [version, windows]
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
           name: Surf-Windows
@@ -114,14 +141,19 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
         # (a release already made by hand gets these files, tried on a real Windows, in place of its own)
         run: |
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else gh release create "$GITHUB_REF_NAME" dist/* --title "Surf ${GITHUB_REF_NAME#v}" --generate-notes; fi
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" dist/* --clobber
+          else
+            # (what changed, as the app says it)
+            node -p 'require("./src/changes.json").find((c) => "v" + c.version === process.env.TAG)?.changes.map((c) => "- " + c).join("\n") ?? ""' > notes.md
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Surf ${TAG#v}" --notes-file notes.md
+          fi
 
   release-mac:
-    needs: [mac, release]
-    if: github.ref_type == 'tag'
+    needs: [version, mac, release]
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -134,4 +166,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release upload "$TAG" dist/* --clobber
