@@ -56,6 +56,8 @@ if (role === "maps") {
   // processor time (those are for its free server)
   Object.assign(process.env, {
     KV_REST_API_URL: STORE_URL, KV_REST_API_TOKEN: "local", CPU_DAY_MIN: "100000", CPU_MONTH_MIN: "1000000", CPU_BROWSER_MIN: "100000", CPU_BROWSER_MONTH_MIN: "1000000",
+    // (a player's beta maps can take minutes to look up: the rest of their stats don't wait longer than this for them)
+    BETA_WAIT_MS: "2500",
     MOMENTUM_USER_ID: String(me.id ?? NOBODY), ...(me.steam && { STEAM_ID: me.steam, KSF_STEAM_ID: me.steam }),
   });
   const { default: surf } = await import("../site/api/surf.js");

@@ -36,6 +36,7 @@ export function answerKey(q) {
 }
 const SLOW_MS = 4000; // then the last answer is shown, if there is one
 const FIRST_MS = 45000; // and without one the site is asked too (comparing two players can take half of that the first time)
+const PLAYER_MS = 12000; // the same for one player's stats, which take a few seconds unless Momentum's minute is used up (and after "reload")
 const SITE_MS = 3600000; // it saves my points once an hour
 // an answer that stays the same whoever is asked, the site too: no such map, no pb on it, …
 const FINAL = /^(?:Bad |No (?!Momentum Mod account)|That |Type |Set |Second player|I don't have|Momentum has no|ksf has no|Couldn't find)|hasn't played on ksf\.$|haven't played|ksf doesn't have/;
@@ -211,8 +212,15 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
         const a = await siteBase();
         return a.ok ? theirs(a) : ask(local, path);
       }
-      if (!owner) return steamToo(await ask(local, path));
-      const [here, there] = await Promise.all([ask(local, path), siteBase()]);
+      // (slow here, with nothing older to show: the site's copy, so the page isn't empty until Momentum's minute is over.
+      // What's read here is kept for the next time)
+      const mine = ask(local, path), slow = !had && q.get("step") !== "1" && (await Promise.race([mine.then(() => false), wait(PLAYER_MS).then(() => true)]));
+      if (slow) {
+        const a = await Promise.race([mine.then(() => null), siteBase()]);
+        if (a?.ok) return { ...theirs(a), headers: { "cache-control": "public, s-maxage=15" } };
+      }
+      if (!owner) return steamToo(await mine);
+      const [here, there] = await Promise.all([mine, siteBase()]);
       await steamToo(here, there);
       if (!there.ok) return here;
       if (!here.ok) return theirs(there);
@@ -234,7 +242,8 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   // the site is asked as well after a while, and the first good answer wins. What was read here is kept for the next time)
   async function either(path, had, as = (a) => a, sitePath = path) {
     const here = ask(local, path).then(as);
-    const first = await (had ? here : Promise.race([here, wait(FIRST_MS)]));
+    const player = /[?&]compare=/.test(path) && /[?&]solo=1\b/.test(path);
+    const first = await (had ? here : Promise.race([here, wait(player ? PLAYER_MS : FIRST_MS)]));
     if (first?.ok || FINAL.test(first?.data?.error || "")) return first;
     const there = ask(site, sitePath).then((a) => (owner ? a : { ...a, data: notOwners(a.data, me) })).then(as);
     const quick = await Promise.race([here.then((a) => (a.ok ? a : there)), there.then((a) => (a.ok ? a : here))]);
@@ -292,9 +301,10 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
           return savedReply(row, age);
         }
       }
-      // (slow: the old one now, and the new one the next time. Not after "reload", which is for the newest)
-      const job = renew(key, q, here), old = row && row.at >= renewed && !q.has("now");
-      const a = await (old ? Promise.race([job, wait(SLOW_MS)]) : job);
+      // (slow: the old one now, and the new one the next time. After "reload", which is for the newest,
+      // that waits longer for it, but not for minutes)
+      const job = renew(key, q, here), old = row && !q.has("now");
+      const a = await (old ? Promise.race([job, wait(row.at >= renewed ? SLOW_MS : PLAYER_MS)]) : job);
       if (!a) job.catch(() => {});
       if (a?.ok || !row) return reply(a);
       return savedReply(row, age, { "x-surf-saved": String(row.at) });

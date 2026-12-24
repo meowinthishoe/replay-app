@@ -3,7 +3,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-const SETTINGS = new Set(["DEMO", "KSF_GAME", "KSF_MODE", "KSF_STEAM_ID", "KV_REST_API_TOKEN", "KV_REST_API_URL", "MOMENTUM_STEAM_APPID", "MOMENTUM_USER_ID", "STEAM_ID", "SURF_KSF_CACHE_MB"]);
+const SETTINGS = new Set(["BETA_WAIT_MS", "DEMO", "KSF_GAME", "KSF_MODE", "KSF_STEAM_ID", "KV_REST_API_TOKEN", "KV_REST_API_URL", "MOMENTUM_STEAM_APPID", "MOMENTUM_USER_ID", "STEAM_ID", "SURF_KSF_CACHE_MB"]);
 const NEVER = [
   ["a key", /AKIA[0-9A-Z]{16}|\bgh[pousr]_\w{30,}|github_pat_\w{30,}|\bsk-[\w-]{20,}|AIza[\w-]{30,}|xox[baprs]-[\w-]{10,}|vercel_blob_rw_\w|-----BEGIN [A-Z ]*PRIVATE KEY|\b\d{8,10}:AA[\w-]{33}|\b[MNO][\w-]{23,27}\.[\w-]{6}\.[\w-]{27,}/],
   ["a webhook", /discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks/i],

@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-NGAXOTQB.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-WX7DOIQB.js";
 import "../lib/shared-BVSX3JX5.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -243,7 +243,7 @@ async function handler(req, res) {
     } catch (err) {
       data2 = { error: String(err?.message || err).slice(0, 200) };
     }
-    res.setHeader("Cache-Control", data2.error || data2.momentum?.error ? "public, s-maxage=30" : step2 ? "public, s-maxage=10" : data2.momentum?.pending > 0 ? "public, s-maxage=15" : "public, s-maxage=300, stale-while-revalidate=600");
+    res.setHeader("Cache-Control", data2.error || data2.momentum?.error ? "public, s-maxage=30" : step2 ? "public, s-maxage=10" : data2.momentum?.pending > 0 || data2.late ? "public, s-maxage=15" : "public, s-maxage=300, stale-while-revalidate=600");
     return res.end(JSON.stringify(data2));
   }
   const gzip = /\bgzip\b/.test(req.headers?.["accept-encoding"] || "");
