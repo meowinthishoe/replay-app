@@ -2578,14 +2578,23 @@ worth ${fmt(pts)}: ${p.title}`;
     $("momentum-recent-note").textContent = `the last ${recent.length} maps i got a new pb on${activityNote(m.recent)}`;
   }
   let fillTimer = null;
-  function refreshMomentum(m) {
-    if (!m || m.error || !m.saving || m.pending > 0 || m.wrPending > 0) return;
-    fetch(`/api/surf?step=1&t=${Math.floor(Date.now() / 1e4)}`).then((r) => r.json()).then((d) => {
+  let lastKsf = null;
+  function refreshStats({ ksf, momentum: m }) {
+    lastKsf = ksf;
+    const mine = m && !m.error && m.saving;
+    if (!mine && !ksf) return;
+    fetch(`/api/surf?step=1&both=1&t=${Math.floor(Date.now() / 1e4)}`).then((r) => r.json()).then((d) => {
+      drawKsf(d?.ksf, ksf);
       const fresh = d?.momentum;
-      if (!fresh || fresh.error || lastMomentum !== m) return;
+      if (!mine || !fresh || fresh.error || lastMomentum !== m) return;
       if (JSON.stringify(fresh) !== JSON.stringify(m)) renderMomentum(fresh);
     }).catch(() => {
     });
+  }
+  function drawKsf(k, was) {
+    if (!k || k.error || lastKsf !== was || JSON.stringify(k) === JSON.stringify(was)) return;
+    lastKsf = k;
+    renderKsf(k);
   }
   function keepFilling(m) {
     clearTimeout(fillTimer);
@@ -7138,14 +7147,13 @@ worth ${fmt(pts)}: ${p.title}`;
       $("surf-loading").hidden = true;
       renderKsf(d.ksf);
       renderMomentum(d.momentum);
-      refreshMomentum(d.momentum);
+      refreshStats(d);
       showCompareBox();
       if (age > 300) setTimeout(() => {
         fetch("/api/surf", { cache: "no-cache" }).then((r) => r.json()).then((f) => {
-          if (f?.ksf && !f.ksf.error && JSON.stringify(f.ksf) !== JSON.stringify(d.ksf)) renderKsf(f.ksf);
+          drawKsf(f?.ksf, d.ksf);
           if (f?.momentum && !f.momentum.error && lastMomentum === d.momentum && JSON.stringify(f.momentum) !== JSON.stringify(d.momentum)) {
             renderMomentum(f.momentum);
-            refreshMomentum(f.momentum);
           }
         }).catch(() => {
         });
