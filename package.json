@@ -1,7 +1,7 @@
 {
   "name": "surf",
   "productName": "Surf",
-  "version": "1.13.4",
+  "version": "1.13.5",
   "description": "ibemeowing.xyz/surf as a desktop app: 3D replays, stats and lookups, worked out on your computer",
   "private": true,
   "type": "module",

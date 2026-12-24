@@ -88,9 +88,10 @@ test("discord: not open, or an application it doesn't know", async () => {
   assert.ok(pipes("linux", { XDG_RUNTIME_DIR: "/run/user/1" }).includes(join("/run/user/1", "discord-ipc-0")));
   const of = (more) => activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null, ...more }).state;
   assert.deepEqual([activityOf(null), of(), of({ known: false }), of({ tier: null, known: false }), of({ pb: { time: 62.5, label: "no group" } })], [null, "tier 1 · not finished yet", "tier 1", "on ksf", "tier 1 · pb 1:02.500"]);
-  const on = { map: "surf_a", tier: 1, server: "EU", since: 5, known: true, pb: { time: 62.5, label: "g2", vsWr: 2.5 }, kind: "4 stages", players: 12, rank: 1234 }, only = (...shows) => activityOf(on, null, shows).state;
+  const on = { map: "surf_a", tier: 1, server: "EU", since: 5, known: true, pb: { time: 62.5, label: "g2", vsWr: 2.5 }, kind: "4 stages", players: 12, rank: 1234, minutes: 12 }, only = (...shows) => activityOf(on, null, shows).state;
   assert.deepEqual([only("tier", "pb", "group"), only("pb", "group"), only("tier", "group"), only("tier", "pb"), only("wr"), only()], ["tier 1 · pb 1:02.500 (g2)", "pb 1:02.500 (g2)", "tier 1 · g2", "tier 1 · pb 1:02.500", "+2.500 on the wr", "on ksf"]);
-  assert.equal(only(...PARTS), "tier 1 · 4 stages · pb 1:02.500 (g2) · +2.500 on the wr · #1,234 on ksf · 12 players · EU");
+  assert.equal(only(...PARTS), "tier 1 · 4 stages · pb 1:02.500 (g2) · +2.500 on the wr · #1,234 on ksf · 12 players · EU · 12 min in the lobby");
+  assert.deepEqual([0, 1, 59, 60, 125].map((minutes) => activityOf({ ...on, minutes }, null, ["lobby"]).state), ["just joined", "1 min in the lobby", "59 min in the lobby", "1 h in the lobby", "2 h 5 min in the lobby"]);
   assert.equal(activityOf({ ...on, pb: null }, null, ["tier", "wr"]).state, "tier 1"); // (nor that I haven't finished it)
   assert.deepEqual([activityOf(on, null, ["time", "link"]).timestamps, activityOf(on, null, ["time", "link"]).buttons[0].url, activityOf(on, null, []).timestamps, activityOf(on, null, []).buttons], [{ start: 5 }, "https://ksf.surf/maps/surf_a", undefined, undefined]);
   assert.deepEqual(activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null }, "https://ksf.surf/images/surf_a.jpg").assets, { large_image: "https://ksf.surf/images/surf_a.jpg", large_text: "ksf EU", small_image: "ksf", small_text: "ksf.surf" });
@@ -105,6 +106,7 @@ test("discord: my times on ksf are only asked for while I'm on one of its server
   w.page = server("surf_a", "STEAM_0:1:2");
   const joined = w.now - 65000, on = await see(31000);
   assert.deepEqual([on.map, on.tier, on.known, on.pb.time, on.since], ["surf_a", 2, true, 60.5, joined]);
+  assert.equal(on.minutes, 1);
   assert.equal(w.told, 3); // (it said so each time something was answered)
   // (the same server: that stays, on its next map too. On another server it starts again)
   assert.equal((await see(61000)).since, joined);

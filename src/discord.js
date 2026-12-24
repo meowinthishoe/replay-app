@@ -22,8 +22,8 @@ export function pack(op, d) {
   head.writeInt32LE(body.length, 4);
   return Buffer.concat([head, body]);
 }
-// what can be said about the map I'm on, in this order. time: how long I've been on the server · link: a button to it on ksf
-export const PARTS = ["tier", "kind", "pb", "group", "wr", "rank", "players", "server", "time", "link"];
+// what can be said about the map I'm on, in this order. time: how long I've been on the server, as Discord's timer · lobby: the same in words · link: a button to it on ksf
+export const PARTS = ["tier", "kind", "pb", "group", "wr", "rank", "players", "server", "lobby", "time", "link"];
 // where I am (src/ksf-now.js here) as Discord wants it, or null: nothing. picture: the address of the map's, or null
 // shows: which PARTS I want on it
 export function activityOf(on, picture = null, shows = ["tier", "pb", "group", "time"]) {
@@ -35,6 +35,7 @@ export function activityOf(on, picture = null, shows = ["tier", "pb", "group", "
     pb ? (time && group ? `${time} (${group})` : time || group) : on.known && (shows.includes("pb") || shows.includes("group")) && "not finished yet",
     of("wr", pb?.vsWr > 0 && `+${pb.vsWr.toFixed(3)} on the wr`), of("rank", on.rank && `#${on.rank.toLocaleString("en-US")} on ksf`),
     of("players", on.players != null && many(on.players, "player")), of("server", on.server),
+    of("lobby", on.minutes != null && (on.minutes ? `${on.minutes < 60 ? "" : `${Math.floor(on.minutes / 60)} h `}${on.minutes % 60 ? `${on.minutes % 60} min ` : ""}in the lobby` : "just joined")),
   ];
   return {
     details: text(on.map), state: text(line.filter(Boolean).join(" · ") || "on ksf"),

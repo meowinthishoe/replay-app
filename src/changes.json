@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.5",
+    "date": "2026-12-24",
+    "changes": [
+      "your discord profile can say how long you've been in the lobby in words, like “12 min in the lobby”. tick it in the settings, under discord."
+    ]
+  },
+  {
     "version": "1.13.4",
     "date": "2026-12-24",
     "changes": [
