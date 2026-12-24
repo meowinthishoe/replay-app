@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { clock } from "../src/clock.js";
 import { Library, readRun, same } from "../src/library.js";
 import { recap } from "../src/recap.js";
 import { isTonight, long, pick, pickFrom, session, sessions } from "../src/session.js";
@@ -152,4 +153,30 @@ test("tonight's list from both games: they take turns, no map twice, and one fil
   assert.deepEqual(pickFrom({ momentum: l("momentum", 9), ksf: {} }).length, 5);
   assert.deepEqual(pickFrom({ momentum: { next: [{ map: "surf_a", game: "momentum" }] }, ksf: { next: [{ map: "Surf_A", game: "ksf" }] } }).length, 1);
   assert.deepEqual(pickFrom({ momentum: {}, ksf: {} }), []);
+});
+
+test("the list of runs is made once, and again when something in it or whose it is changed", async () => {
+  const { make, put, dir } = rig(), lib = make();
+  let me = ME;
+  lib.me = () => me;
+  put("momtv/one.mtv", { time: 50 });
+  await lib.scan();
+  const { runs } = lib;
+  assert.equal(lib.runs, runs);
+  assert.equal(lib.find(runs[0].id), runs[0]);
+  assert.equal(lib.find("nope"), null);
+  await lib.scan();
+  assert.equal(lib.runs, runs, "nothing changed");
+  put("momtv/two.mtv", { time: 40 });
+  await lib.scan();
+  assert.equal(lib.runs.length, 2);
+  me = "76561197960265999";
+  assert.ok(lib.runs.every((r) => !r.mine));
+  rmSync(join(dir, "momentum/momtv/one.mtv"));
+  await lib.scan();
+  assert.deepEqual(lib.runs.map((r) => r.time), [40]);
+});
+
+test("a time as text: rounded before it's cut into minutes", () => {
+  for (const [t, text] of [[0, "0.000"], [9.5, "9.500"], [56.74499873165041, "56.745"], [59.99999866, "1:00.000"], [60, "1:00.000"], [83.456, "1:23.456"], [119.9999973, "2:00.000"], [3725.5, "62:05.500"]]) assert.equal(clock(t), text);
 });

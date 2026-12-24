@@ -1,6 +1,9 @@
 // What the app's own pages (src/links.js OWN_PAGES) have in common: making elements, times as text, asking the app, the
 // picture to share, and opening a run of mine in 3d.
+import { clock } from "/__app/clock.js";
 import { race } from "/__app/viewer.js";
+
+export { clock };
 
 export const $ = (id) => document.getElementById(id);
 export const el = (tag, className = "", ...kids) => {
@@ -18,7 +21,6 @@ export const button = (className, text, does) => {
 export const link = (className, text, href, title = "") => Object.assign(el("a", className, text), { href, title });
 export const mapLink = (map) => link("lib-map", map, `/surf/map/${encodeURIComponent(map.toLowerCase())}`, `${map}: its page`);
 export const chip = (text, more = "", title = "") => Object.assign(el("span", `surf-chip ${more}`.trim(), text), { title });
-export const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
 export const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
 export const fmt = (n) => Number(n).toLocaleString("en-US");
 export const many = (n, one, more = `${one}s`) => `${fmt(n)} ${n === 1 ? one : more}`;

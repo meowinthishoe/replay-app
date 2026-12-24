@@ -99,3 +99,15 @@ test("nothing but a map and its zones goes anywhere, and never half of one", asy
   await assert.rejects(putPort(zipped, game), /couldn't be read/);
   assert.equal(existsSync(join(game, "maps/surf_x.bsp")), false);
 });
+
+test("a map that can't be replaced: the zones that were there stay", async () => {
+  const game = temp(), zones = join(game, "maps/zones/local");
+  mkdirSync(zones, { recursive: true });
+  writeFileSync(join(zones, "surf_x.json"), "[mine]");
+  // (a folder where the map goes can't be replaced by a file, like a map that's being played on Windows)
+  mkdirSync(join(game, "maps/surf_x.bsp"));
+  await assert.rejects(putPort(both(), game, { replace: async () => true }));
+  assert.deepEqual(readdirSync(zones), ["surf_x.json"]);
+  assert.equal(readFileSync(join(zones, "surf_x.json"), "utf8"), "[mine]");
+  assert.deepEqual(readdirSync(join(game, "maps")).sort(), ["surf_x.bsp", "zones"]);
+});

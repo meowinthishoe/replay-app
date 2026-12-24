@@ -5,6 +5,8 @@ import { split } from "./best.js";
 const API = "https://api.momentum-mod.org/v1/maps", TOP = 10;
 const TRIES = 6; // runs above mine that are opened to find one that's faster on a part
 const HASH = /\/runs\/([0-9a-f]{40})$/;
+// is it a top 10 place? (e: a map as the site's code keeps it. A rank that isn't known is null, and null <= 10)
+export const inTop = (e) => e?.rank >= 1 && e.rank <= TOP;
 const board = (id, more) => `${API}/${id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&${more}`;
 const nameOf = (e) => String(e?.user?.alias || "somebody").slice(0, 64);
 const hashOf = (e) => HASH.exec(e?.downloadURL || "")?.[1] || (/^[0-9a-f]{40}$/.test(e?.replayHash || "") ? e.replayHash : null);

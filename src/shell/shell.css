@@ -49,8 +49,8 @@ input::placeholder { color: var(--faint); }
 .games button[aria-pressed="true"] { background: #3a373a; color: var(--text); font-weight: 700; }
 #pinned { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 #recent h2 { margin-top: 16px; }
-#recent-more { padding: 5px 10px; background: none; color: var(--faint); font-size: 11px; }
-#recent-more:hover { color: var(--text); }
+#recent-more, #recent-clear { padding: 5px 10px; background: none; color: var(--faint); font-size: 11px; }
+#recent-more:hover, #recent-clear:hover { color: var(--text); }
 #unseen { float: right; margin-left: 8px; padding: 0 7px; border-radius: 6px; background: var(--pick); color: var(--text); font-size: 11px; line-height: 19px; }
 nav a[aria-current="page"] #unseen { background: #6b4a66; }
 .who { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 7px 10px; background: none; text-align: left; overflow-wrap: anywhere; }

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { decompress } from "../site/public/fzstd.js";
 import { parseReplay, replayMovement } from "../site/public/surf-mtv.js";
-import { ahead, behindMe, behindOnKsf, byRisk } from "../src/ahead.js";
+import { ahead, behindMe, behindOnKsf, byRisk, inTop } from "../src/ahead.js";
 import { Alerts } from "../src/alerts.js";
 import { backup, readBackup } from "../src/backup.js";
 import { best } from "../src/best.js";
@@ -278,4 +278,9 @@ test("best stages as one replay: each part is where its run was, and the times a
   assert.ok(Math.abs(m.x[Math.round((3 - m.t0) / m.interval)] - 800 * 3.5) < 13);
   assert.throws(() => join(a, [a]), /nothing to put together/);
   assert.throws(() => join(a, [a, flat({ secs: [2, 3] }), a]), /same stages/);
+});
+
+test("in the top 10 only with a rank: nothing known isn't rank 0", () => {
+  assert.deepEqual([1, 10, 11, 0, null, undefined].map((rank) => inTop({ rank })), [true, true, false, false, false, false]);
+  assert.ok(!inTop(null));
 });

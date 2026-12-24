@@ -1,10 +1,10 @@
 // Beside the site's replay viewer: runs of my own to race the one that's open (picked on the replays page), a button that
 // saves the part between A and B as a clip, my notes on the map, and notes pinned to a moment. The viewer says when it's there with "app-replay" (EDITS in
 // scripts/sync.mjs).
+import { clock } from "/__app/clock.js";
 import { clipBits } from "/__app/viewer-clip.js";
 
 const CDN = "https://cdn.momentum-mod.org/runs/", RACE = "app-race";
-const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
 
 // the replays page picked these to race: [{ hash, label, time }] beside the run that's opened
 export function race(first, others, more = "") {

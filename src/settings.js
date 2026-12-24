@@ -1,5 +1,5 @@
 // The app's settings, in one JSON file
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export const DEFAULTS = {
@@ -32,13 +32,32 @@ export const DEFAULTS = {
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };
+const DAY = 86400000;
 export class Settings {
-  constructor(file) {
-    this.file = file;
-    this.data = { ...DEFAULTS };
+  constructor(file, { now = Date.now } = {}) {
+    Object.assign(this, { file, now, copied: 0, data: { ...DEFAULTS } });
     try {
-      const saved = JSON.parse(readFileSync(file, "utf8"));
-      for (const k of Object.keys(DEFAULTS)) if (saved[k] !== undefined) this.data[k] = saved[k];
+      this.#read(file);
+      this.#copy();
+    } catch (err) {
+      if (err.code === "ENOENT") return; // (the first start)
+      // (damaged, like after the power went out: my notes, lists and goals are nowhere else, so there's a copy)
+      console.error("couldn't read the settings, trying the copy:", err.message);
+      try {
+        this.#read(`${file}.old`);
+      } catch {}
+    }
+  }
+  #read(file) {
+    const saved = JSON.parse(readFileSync(file, "utf8")), data = {};
+    for (const k of Object.keys(DEFAULTS)) if (saved[k] !== undefined) data[k] = saved[k];
+    Object.assign(this.data, data);
+  }
+  // the file as it is, which could be read: at every start, and once a day
+  #copy() {
+    this.copied = this.now();
+    try {
+      copyFileSync(this.file, `${this.file}.old`);
     } catch {}
   }
   get(key) {
@@ -50,6 +69,7 @@ export class Settings {
       mkdirSync(dirname(this.file), { recursive: true });
       writeFileSync(`${this.file}.part`, JSON.stringify(this.data, null, 2));
       renameSync(`${this.file}.part`, this.file);
+      if (this.now() - this.copied > DAY) this.#copy();
     } catch (err) {
       console.error("couldn't save the settings:", err.message);
     }
