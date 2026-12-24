@@ -1,6 +1,9 @@
-// How the record came down, and "add to a list", on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
+// How the record came down, my time on ksf, and "add to a list", on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
 import { chart } from "/__app/chart.js";
-import { ask, button, chip, clock, day, el, link, many, signed, toList } from "/__app/kit.js";
+import { apart, around, betterOn, fromKsf, fromMomentum } from "/__app/both.js";
+import { ask, button, chip, clock, day, el, fmt, link, many, signed, toList } from "/__app/kit.js";
+import { SYS, ksfRecords } from "/__app/pbs.js";
+import { groupEnd, groupEnds } from "/surf-ksf.js";
 
 const SHOWN = 6, DAY = 86400000;
 const stood = (ms) => (ms < 3600000 ? `${Math.max(1, Math.round(ms / 60000))} min` : ms < 2 * DAY ? `${Math.round(ms / 3600000)} h` : many(Math.round(ms / DAY), "day"));
@@ -37,6 +40,17 @@ async function load(box, map) {
     box.replaceChildren(el("p", "surf-all-note", "couldn't look up the old records right now. "), button("more", "[try again]", () => load(box, map)));
   }
 }
+// my time on ksf next to the one here, and what I'd likely get on the game where I'm slower or haven't finished it (src/both.js)
+async function onKsf(box, map) {
+  const { rows, finish, onKsf: there, done } = await ask("/__app/both", { game: "momentum", map }), r = rows[0], say = (...parts) => ((box.hidden = false), box.replaceChildren(...parts));
+  if (!r) return void (done && there === false && say("this map isn't on ksf"));
+  const { momentum, ksf } = r.on, onIt = link("", "ksf", `/surf/ksf-maps?q=${encodeURIComponent(r.ksf)}`, `${r.ksf} on ksf`), label = r.label && r.label !== "no group" ? ` (${r.label})` : "";
+  const toKsf = betterOn(r, "momentum"), d = toKsf ? await ksfRecords() : null, x = toKsf ? d && fromMomentum(rows, d, { groupEnd, groupEnds })[0] : fromKsf(rows, SYS, finish)[0], where = toKsf ? "there" : "here";
+  const get = x && [x.place, x.gain > 0 && `≈ +${fmt(x.gain)} ${toKsf ? "ksf " : ""}points`].filter(Boolean).join(", ");
+  const diff = momentum != null && ksf != null && ksf - momentum;
+  say(...(ksf == null ? ["you haven't finished it on ", onIt, " yet"] : [`${momentum == null ? "you haven't finished it here yet, but on " : "your time on "}`, onIt, `${momentum == null ? " you have " : ": "}${clock(ksf)}${label}`, diff === false ? "" : Math.abs(diff) <= 5e-4 ? ", the same as here" : `, ${apart(Math.abs(diff))} ${diff > 0 ? "slower" : "faster"} than here`]),
+    !x || !get ? "" : x.fresh ? `. a guess for ${where}: around ${around(x.aim)}, ${get}` : `. your ${toKsf ? "time from here" : "ksf time"} would be ${get} ${where}`, x ? ". " : "", x ? link("", "more like this", `/surf?points-plan&on=${toKsf ? "ksf" : "momentum"}`) : "");
+}
 function look() {
   const body = document.querySelector("#surf-map-page .mp-body"), map = /^\/surf\/map\/([\w.-]{1,64})\/?$/i.exec(location.pathname)?.[1];
   if (!map || !body || body.querySelector(".app-records")) return;
@@ -48,7 +62,9 @@ function look() {
     load(box, map);
   }, { rootMargin: "200px" });
   top.before(el("h2", "surf-sub", "record history"), box);
-  body.prepend(el("p", "app-listed", toList(map.toLowerCase())));
+  const other = Object.assign(el("p", "surf-all-note"), { hidden: true });
+  body.prepend(el("p", "app-listed", toList(map.toLowerCase())), other);
+  onKsf(other, map.toLowerCase()).catch(() => {});
   seen.observe(box);
 }
 export function records() {

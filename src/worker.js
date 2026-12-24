@@ -63,6 +63,7 @@ if (role === "maps") {
   const { answers } = await import("./answers.js");
   const { History } = await import("./history.js");
   const { newMaps, readRecords } = await import("./records.js");
+  const { aim, alike, betterOn, byName, onKsf, pairs, placeFor, pointsAt, roughPlace } = await import("./both.js");
   const { ahead, behindMe, behindOnKsf, byRisk } = await import("./ahead.js");
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
@@ -87,7 +88,7 @@ if (role === "maps") {
     if (!res.ok) throw new Error(`momentum mod answered ${res.status}`);
     return res.json();
   };
-  const HOUR = 3600000, asked10 = 10 * 60000;
+  const HOUR = 3600000, asked10 = 10 * 60000, LOOKED = 30;
   const said = async (path) => {
     const d = JSON.parse((await local(path)).body.toString());
     if (d.error) throw new Error(d.error);
@@ -213,6 +214,50 @@ if (role === "maps") {
       const at = Date.now();
       if (!d.failed && !d.pending) store.run([["SET", key, JSON.stringify({ at, d })]]);
       return { ...d, at };
+    },
+    // my times on both games next to each other (src/both.js). game: the one that's to be played. For Momentum it's looked up
+    // which place my ksf times would get, on the maps where that's likely to give the most (kept for a day)
+    // map: only this one, and whether it's on ksf at all
+    async both({ game, map = null }) {
+      if (me.id == null || !me.steam) return { rows: [] };
+      const mine = async (q) => {
+        const d = JSON.parse((await all.get(new URLSearchParams(q), { here: true })).body.toString());
+        if (d.error || d.momentum?.error) throw new Error(d.error || d.momentum.error);
+        return d;
+      };
+      const [there, maps, ksf] = await Promise.all([mine("all=1"), mine("maps=1").catch(() => null), mine("ksf-records=").catch((err) => {
+        // (never played there: nothing to compare)
+        if (/played on ksf/.test(err.message)) return null;
+        throw err;
+      })]);
+      if (!ksf) return { rows: [] };
+      const rows = pairs(there.momentum.maps, maps?.maps, ksf.maps).filter((r) => map == null || r.map.toLowerCase() === map);
+      const about = map == null ? {} : { onKsf: !!onKsf(byName(ksf.maps), map), done: there.momentum.maps.some((r) => r.map?.toLowerCase() === map) };
+      if (game !== "momentum") return { rows, ...about };
+      const key = `app:both:${me.id}`, now = Date.now(), kept = Object.fromEntries(Object.entries(JSON.parse(store.run([["GET", key]])[0].result || "{}")).filter(([, x]) => now - x.at < 24 * HOUR));
+      const worth = (r) => {
+        const { rank, total } = roughPlace(r);
+        return pointsAt(rank, total, "mm") - (r.on.momentum == null || r.rank == null ? 0 : pointsAt(r.rank, r.total, "mm"));
+      };
+      const wanted = rows.filter((r) => r.id != null && betterOn(r, "ksf")).sort((a, b) => worth(b) - worth(a)), keyOf = (r) => `${r.id}:${aim(r, "ksf").toFixed(3)}:${r.on.momentum}`;
+      const board = (r, more) => get(`https://api.momentum-mod.org/v1/maps/${r.id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&${more}`);
+      await Promise.all(wanted.filter((r) => !kept[keyOf(r)]).slice(0, LOOKED).map(async (r) => {
+        const page = async (n) => {
+          const d = await board(r, `take=100&skip=${n * 100}`);
+          return { total: d.totalCount || 0, times: (d.data || []).map((e) => e.time) };
+        };
+        const [would, own] = await Promise.all([placeFor(aim(r, "ksf"), page), r.on.momentum != null && r.rank == null ? board(r, `userIDs=${me.id}`) : null]);
+        kept[keyOf(r)] = { at: now, ...would, mine: own?.data?.[0]?.rank ?? null };
+      }).map((p) => p.catch((err) => console.error("couldn't look up a place:", err.message))));
+      store.run([["SET", key, JSON.stringify(kept)]]);
+      for (const r of wanted) {
+        const x = kept[keyOf(r)];
+        if (x && !alike(x.wr, r.wr)) continue; // (not the same map after all)
+        // (with mine on it there's one more on the leaderboard)
+        r.would = x ? { rank: x.rank, total: x.total + (r.on.momentum == null ? 1 : 0) } : { ...roughPlace(r), about: true };
+        if (x && r.on.momentum != null) Object.assign(r, { rank: r.rank ?? x.mine, total: r.total ?? x.total });
+      }
+      return { rows, finish: ksf.finish, ...about };
     },
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {

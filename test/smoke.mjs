@@ -254,6 +254,9 @@ try {
       const said = await page(`document.getElementById("plan-note").textContent`);
       // (with nothing kept yet, the ranks can still be on their way)
       if (/NaN|undefined/.test(said) || (/couldn't/.test(said) && !/still being worked out/.test(said))) throw new Error(said);
+      // (my times on the other game: the owner has some on both)
+      const other = await page(`document.getElementById("other").hidden ? "" : document.getElementById("other").innerText`);
+      if (/NaN|undefined|null|couldn't/.test(other)) throw new Error(other);
       await shoot(`points-${game ? "ksf" : "momentum"}`);
     }
     await nav("risk");

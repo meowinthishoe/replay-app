@@ -35,10 +35,10 @@ export function long(ms) {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 }
 
-// tonight's list: up to five maps, from goals that aren't done, maps with most stages done, ones closest to a better
+// tonight's list: up to five maps, from goals that aren't done, maps I'm faster on in the other game, maps with most stages done, ones closest to a better
 // place and ones to play next. Each kind gets its turn; "another list" (turn: 1, 2, …) goes further down each
-export function pick({ goals = [], almost = [], improve = [], next = [] }, turn = 0, most = 5) {
-  const kinds = [goals, almost, improve, next].filter((l) => l.length), taken = new Set(), out = [];
+export function pick({ goals = [], other = [], almost = [], improve = [], next = [] }, turn = 0, most = 5) {
+  const kinds = [goals, other, almost, improve, next].filter((l) => l.length), taken = new Set(), out = [];
   const at = kinds.map((l) => (turn * 2) % l.length), tried = kinds.map(() => 0);
   while (out.length < most && kinds.some((l, i) => tried[i] < l.length)) {
     kinds.forEach((l, i) => {
