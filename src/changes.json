@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.12.0",
+    "date": "2026-12-24",
+    "changes": [
+      "the search box finds a map with a typo in it: “kitsnue” suggests surf_kitsune.",
+      "recent replays can be cleared all at once, under the list.",
+      "your notes, goals, lists and other settings have a copy now. if the file gets damaged, like after a power cut, the app goes back to the copy instead of starting empty.",
+      "your replays, get faster and the second screen are a lot quicker with thousands of replays.",
+      "fixed: a time of exactly a minute or two could show as 60.000 or 1:60.000.",
+      "fixed: when a ported map couldn't be replaced because you were on it, your own timer zones for it were gone from the game.",
+      "fixed: what's saved on this computer could grow past the size in the settings while the app stayed open.",
+      "fixed: a map whose rank isn't known yet counted as a top 10 place in “places at risk” and in the notifications.",
+      "fixed: “get faster” could say NaN with only one run to go by."
+    ]
+  },
+  {
     "version": "1.11.1",
     "date": "2026-12-24",
     "changes": [

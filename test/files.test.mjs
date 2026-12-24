@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Files } from "../src/files.js";
+import { Settings } from "../src/settings.js";
 import { appPage, pageFile } from "../src/pages.js";
 import { libraries, momentumReplays, replaysIn } from "../src/steam.js";
 import { mapPart } from "../src/maps.js";
@@ -116,4 +117,31 @@ test("steam: Momentum's replays folder in another library", async () => {
   assert.equal(await momentumReplays([steam]), join(lib, "steamapps/common/Momentum Mod/momentum", "replays"));
   assert.deepEqual(libraries('"path"  "D:\\\\Games\\\\Steam"'), ["D:\\Games\\Steam"]);
   assert.ok(readFileSync(join(steam, "steamapps/libraryfolders.vdf")));
+});
+
+test("settings: a damaged file is no reason to lose my notes", () => {
+  const file = join(temp(), "settings.json"), DAY = 86400000, quiet = console.error;
+  let now = 1e12;
+  const open = () => new Settings(file, { now: () => now }), notes = (text) => ({ surf_a: { text, at: 1 } });
+  assert.equal(open().get("sidebar"), true); // (a first start)
+  open().set({ notes: notes("one") });
+  const s = open();
+  s.set({ notes: notes("two") });
+  console.error = () => {};
+  try {
+    writeFileSync(file, Buffer.alloc(300));
+    assert.equal(open().get("notes").surf_a.text, "one", "as it was at the last start");
+    // (open for days: the copy is made again)
+    now += DAY + 1;
+    s.set({ notes: notes("three") });
+    writeFileSync(file, "{");
+    const back = open();
+    assert.equal(back.get("notes").surf_a.text, "three");
+    back.set({ zoom: 1 });
+    assert.deepEqual([open().get("notes").surf_a.text, open().get("zoom")], ["three", 1]);
+    for (const f of [file, `${file}.old`]) writeFileSync(f, "");
+    assert.deepEqual(open().get("notes"), {});
+  } finally {
+    console.error = quiet;
+  }
 });

@@ -50,6 +50,7 @@ export class Library {
     this.said = new Set(); // runs told about (the game can write the same one twice)
     this.first = true; // what's there at the start isn't new
     this.watching = new Map();
+    this.list = null; // what `runs` made last, until something in `known` changes
     try {
       this.known = new Map(JSON.parse(readFileSync(file, "utf8")));
     } catch {}
@@ -105,7 +106,7 @@ export class Library {
     this.#watch(dirs);
     const paths = (await Promise.all(dirs.map((d) => this.#files(d)))).flat(), there = new Set(paths), news = [];
     let different = false;
-    for (const path of this.known.keys()) if (!there.has(path)) (this.known.delete(path), (different = true));
+    for (const path of this.known.keys()) if (!there.has(path)) (this.known.delete(path), (this.list = null), (different = true));
     const next = async () => {
       for (let path; (path = paths.pop()); ) {
         const s = await stat(path).catch(() => null), had = this.known.get(path);
@@ -116,6 +117,7 @@ export class Library {
         }
         const run = await readRun(path).catch(() => null);
         this.known.set(path, { size: s.size, at: s.mtimeMs, run });
+        this.list = null;
         different = true;
         if (run && !had?.run && !this.first) news.push(this.#view(path, run));
       }
@@ -143,12 +145,21 @@ export class Library {
   #view(path, run) {
     return { id: idOf(path), path, size: this.known.get(path)?.size || 0, file: basename(path), mine: run.steam === this.me(), ...run };
   }
-  // every surf run, newest first
+  // (asked for many times over by one page, which took a second with ten thousand runs: made once)
+  #all() {
+    const me = this.me();
+    if (this.list?.me !== me) {
+      const runs = [...this.known].filter(([, k]) => k.run?.mode === SURF).map(([path, k]) => this.#view(path, k.run)).sort((a, b) => (b.date || 0) - (a.date || 0));
+      this.list = { me, runs, byId: new Map(runs.map((r) => [r.id, r])) };
+    }
+    return this.list;
+  }
+  // every surf run, newest first. Everybody gets the same list: not to be changed
   get runs() {
-    return [...this.known].filter(([, k]) => k.run?.mode === SURF).map(([path, k]) => this.#view(path, k.run)).sort((a, b) => (b.date || 0) - (a.date || 0));
+    return this.#all().runs;
   }
   find(id) {
-    return this.runs.find((r) => r.id === id) || null;
+    return this.#all().byId.get(id) || null;
   }
   // the fastest of mine from before this one, on the same map and track
   before(run) {

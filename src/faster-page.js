@@ -62,8 +62,8 @@ function drawPractice() {
 
 // ── best possible times ──
 let shown = 12;
-const wanted = new URLSearchParams(location.search).get("map");
-const open = new Set(wanted ? [wanted.toLowerCase()] : []);
+const wanted = new URLSearchParams(location.search).get("map")?.toLowerCase();
+const open = new Set(wanted ? [wanted] : []);
 function drawBests() {
   const { bests } = d;
   $("best-note").textContent = bests.length
@@ -153,13 +153,14 @@ function drawMoves() {
   $("moves-table").hidden = !used;
   if (!used) return;
   $("moves").replaceChildren(...Object.entries(MOVES).map(([k, m]) => {
-    const all = moves.map((r) => r[k]).filter((v) => v != null), size = Math.min(20, all.length >> 1), now = all.slice(-size), before = all.slice(-size * 2, -size);
+    const all = moves.map((r) => r[k]).filter((v) => v != null), size = Math.max(1, Math.min(20, all.length >> 1)), now = all.slice(-size), before = all.slice(-size * 2, -size);
     if (!now.length) return "";
-    const by = mean(now) - mean(before), same = Math.abs(by) < 0.05, good = by > 0 !== !!m.less;
+    // (one run that has this number: nothing to put it next to)
+    const some = before.length > 0, by = some ? mean(now) - mean(before) : 0, same = Math.abs(by) < 0.05, good = by > 0 !== !!m.less;
     const b = button("fast-stat", "", () => ((kind = k), drawMoves(), $("moves").querySelector('[aria-pressed="true"]').focus()));
-    b.append(el("span", "", m.name), el("b", "", drawn(k, mean(now))), el("small", same ? "" : good ? "lib-won" : "lib-lost", same ? "same as before" : `${by > 0 ? "+" : "−"}${Math.abs(by).toFixed(1)} ${good ? "better" : "worse"}`));
+    b.append(el("span", "", m.name), el("b", "", drawn(k, mean(now))), el("small", same ? "" : good ? "lib-won" : "lib-lost", !some ? "only one run so far" : same ? "same as before" : `${by > 0 ? "+" : "−"}${Math.abs(by).toFixed(1)} ${good ? "better" : "worse"}`));
     b.setAttribute("aria-pressed", String(k === kind));
-    b.title = `the last ${many(size, "run")} against the ${size} before`;
+    if (some) b.title = `the last ${many(size, "run")} against the ${size} before`;
     return b;
   }).filter(Boolean));
   const of = moves.filter((r) => r[kind] != null);

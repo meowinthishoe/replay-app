@@ -64,7 +64,7 @@ if (role === "maps") {
   const { History } = await import("./history.js");
   const { newMaps, readRecords } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roughPlace } = await import("./both.js");
-  const { ahead, behindMe, behindOnKsf, byRisk } = await import("./ahead.js");
+  const { ahead, behindMe, behindOnKsf, byRisk, inTop } = await import("./ahead.js");
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
@@ -141,7 +141,7 @@ if (role === "maps") {
       const saved = store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = new Map();
       for (let i = 1; i < saved.length; i += 2) {
         const e = JSON.parse(saved[i]);
-        if (e?.rank <= 10 || ids.includes(Number(saved[i - 1]))) maps.set(Number(saved[i - 1]), e.name || e.map || "a map");
+        if (inTop(e) || ids.includes(Number(saved[i - 1]))) maps.set(Number(saved[i - 1]), e.name || e.map || "a map");
       }
       return background.run(true, () => Promise.all([...maps].map(async ([id, map]) => {
         const res = await out(`https://api.momentum-mod.org/v1/maps/${id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&userIDs=${me.id}`).catch(() => null);
@@ -205,7 +205,7 @@ if (role === "maps") {
         const saved = ranks();
         for (let i = 1; i < saved.length; i += 2) {
           const e = JSON.parse(saved[i]);
-          if (e?.rank <= 10 && e.name) maps.push({ id: Number(saved[i - 1]), map: e.name, tier: e.tier });
+          if (inTop(e) && e.name) maps.push({ id: Number(saved[i - 1]), map: e.name, tier: e.tier });
         }
         const { rows, failed } = await behindMe(maps, { get, me: me.id });
         // (pending: they aren't all in yet, so there can be more places)

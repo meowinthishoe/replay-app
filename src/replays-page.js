@@ -43,13 +43,14 @@ function row(r, best) {
   return li;
 }
 function draw() {
-  const list = visible(), best = new Map(), times = new Map();
+  const list = visible(), best = new Map(), times = new Map(), many = new Map();
   for (const r of runs) if (who === "all" || r.mine) {
     const k = `${r.map} ${r.track}`;
+    many.set(k, (many.get(k) || 0) + 1);
     if (!(times.get(k) <= r.time)) times.set(k, r.time), best.set(k, r.id);
   }
   // (one run alone isn't the fastest of anything)
-  for (const k of best.keys()) if (runs.filter((r) => `${r.map} ${r.track}` === k && (who === "all" || r.mine)).length < 2) best.delete(k);
+  for (const k of best.keys()) if (many.get(k) < 2) best.delete(k);
   $("lib-list").replaceChildren(...list.slice(0, shown).map((r) => row(r, best)));
   $("lib-more").hidden = list.length <= shown;
   for (const b of $("lib-who").children) b.setAttribute("aria-selected", String(b.dataset.who === who));

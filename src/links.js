@@ -105,14 +105,41 @@ export function destination(typed, maps = []) {
       || (/^surf_[\w.-]+$/.test(low) && MAP.test(low) ? toMomentum(low) : null);
   };
   if (wr && known(wr[1])) return { path: `/replay/${seg(known(wr[1]).toLowerCase())}_wr` };
-  const map = known(text);
+  // (names have no spaces: "aircontrol ksf" is surf_aircontrol_ksf)
+  const map = known(text) || known(text.replace(/\s+/g, "_"));
   return { path: map ? mapPath(map) : playerPath(text) };
 }
 
-// the maps to suggest for what's typed: names that start with it first
+// how many letters are wrong, missing, too many or the wrong way round, up to `most` (more than that: Infinity)
+function typos(a, b, most) {
+  if (Math.abs(a.length - b.length) > most) return Infinity;
+  let before = [], last = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    if (Math.min(...row) > most) return Infinity;
+    [before, last] = [last, row];
+  }
+  return last[b.length] <= most ? last[b.length] : Infinity;
+}
+const CLOSE = 3; // maps to suggest for something that's in no name
+
+// the maps to suggest for what's typed: names that start with it first. When it's in none, the ones it's a typo of
 export function suggest(typed, maps, max = 8) {
-  const low = String(typed || "").trim().toLowerCase().replace(/^surf_/, "");
+  const low = String(typed || "").trim().toLowerCase().replace(/\s+/g, "_").replace(/^surf_/, "");
   if (low.length < 2 || /[/:]/.test(low)) return [];
   const bare = (m) => m.toLowerCase().replace(/^surf_/, "");
-  return maps.filter((m) => bare(m).includes(low) || mapHas(bare(m), low)).sort((a, b) => (bare(b).startsWith(low) - bare(a).startsWith(low)) || (a < b ? -1 : 1)).slice(0, max);
+  const found = maps.filter((m) => bare(m).includes(low) || mapHas(bare(m), low));
+  if (found.length) return found.sort((a, b) => (bare(b).startsWith(low) - bare(a).startsWith(low)) || (a < b ? -1 : 1)).slice(0, max);
+  // ("suf_mesa")
+  const [, word, rest] = /^([a-z]{3,5})_(.+)$/.exec(low) || [];
+  if (word && typos(word, "surf", 1) <= 1) return suggest(rest, maps, max);
+  const most = low.length < 4 ? 0 : low.length < 7 ? 1 : 2;
+  if (!most) return [];
+  // (the whole name, or its start while it's still being typed)
+  return maps.map((m) => ({ m, off: Math.min(typos(low, bare(m), most), typos(low, bare(m).slice(0, low.length), most) + 0.5) })).filter((x) => x.off < Infinity)
+    .sort((a, b) => a.off - b.off || (a.m < b.m ? -1 : 1)).slice(0, Math.min(max, CLOSE)).map((x) => x.m);
 }

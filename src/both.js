@@ -3,6 +3,7 @@
 // looked up in the stats process (src/worker.js), the points plan and tonight add what they'd be worth.
 import { toKsf } from "../site/public/port/map-names.js";
 import { secsOf } from "../site/public/surf-depth.js";
+import { clock } from "./clock.js";
 
 const PAGE = 100; // runs of a leaderboard at a time
 const ALIKE = 0.15; // the records are this close when it's the same map with the same start and end (mostly within 0.03)
@@ -106,7 +107,6 @@ export function pointsAt(rank, total, sys) {
 }
 
 // ── what my time on the other game would bring here ──
-const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
 export const around = (t) => (t >= 59.95 ? `${Math.floor(Math.round(t * 10) / 600)}:${((Math.round(t * 10) % 600) / 10).toFixed(1).padStart(4, "0")}` : t.toFixed(1)); // (a guess: no more than tenths)
 const apart = (d) => (d < 60 ? `${d.toFixed(3)} s` : `${clock(d)} min`);
 const why = (here, there, to, name, place, from) => (here == null ? `${clock(there)} on ${name}, so a guess for here is ${around(to)}${place ? `: ${place}` : ""}` : `${clock(here)} here, ${clock(there)} on ${name}: ${apart(here - there)} faster${place ? `. that time is ${place}${from ? `, from ${from}` : ""}` : ""}`);

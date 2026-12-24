@@ -13,6 +13,7 @@ import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { GAMES, KsfNow } from "./ksf-now.js";
 import { DAYS, sweep } from "./clean.js";
+import { clock } from "./clock.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
@@ -42,6 +43,7 @@ const OWNER = JSON.parse(readFileSync(here("../site/version.json"), "utf8")).own
 const REPLAY_FILE = /\.mtv$/i;
 // how long nobody sees the window before its page is put away (tests: SURF_REST=<seconds>), and when it's tried again
 const restAfter = () => Number(process.env.SURF_REST) * 1000 || 5 * 60000, REST_AGAIN = 60000;
+const TIDY_EVERY = 3600000; // how often what's saved goes back to the size in the settings
 const HERE_EVERY = 5 * 60000; // how often it's written down that somebody is at the window
 
 // (tests and a second copy side by side: SURF_DATA=<folder>)
@@ -98,6 +100,7 @@ app.on("quit", () => (backend?.stop(), overlay?.set(false)));
 
 async function start() {
   const dir = app.getPath("userData");
+  mkdirSync(join(dir, "surf"), { recursive: true });
   settings = new Settings(join(dir, "settings.json"));
   files = new Files(join(dir, "surf", "files"));
   ses = session.fromPartition("persist:surf");
@@ -161,7 +164,10 @@ async function start() {
   following.start();
   alerts.start();
   library.start();
-  setTimeout(() => files.prune(settings.get("keepGB") * 1e9).catch(() => {}), 60000).unref();
+  // (next to the clock it can be open for weeks, and what's downloaded meanwhile counts too)
+  const tidy = () => files.prune(settings.get("keepGB") * 1e9).catch(() => {});
+  setTimeout(tidy, 60000).unref();
+  setInterval(tidy, TIDY_EVERY).unref();
 }
 
 // somebody is at the window (not: it's open and the computer is on its own) → true: it's another visit than the last
@@ -258,11 +264,11 @@ function tell({ title, body, open: to, join }) {
 // ── my replays (src/library.js) ──
 const place = (track) => (track === "main" ? "" : ` ${track[0] === "s" ? "stage" : "bonus"} ${track.slice(1)}`);
 const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
-const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
-const recaps = new Map(); // id → what recapOf made
+const recaps = new Map(), RECAP_KEPT = 3600000; // id → { at, d: what recapOf made }. Not for long: the record can be beaten
 // a run against my pb (or, when it is the pb, the one before it) and the record
 async function recapOf(id) {
-  if (recaps.has(id)) return recaps.get(id);
+  const kept = recaps.get(id);
+  if (kept && Date.now() - kept.at < RECAP_KEPT) return kept.d;
   const run = library.find(id);
   if (!run) throw new Error("that replay isn't in the folder any more");
   const { pb, wr } = await backend.job("against", { map: run.map, track: run.track });
@@ -273,7 +279,7 @@ async function recapOf(id) {
   const who = (r) => r && { time: r.time, date: r.date, player: r.by || r.player || "", hash: r.hash || null, id: r.id || null };
   const d = { run, pb: who(old), wr: isWr ? null : who(wr), isWr, isPb: !old || run.time < old.time, ...recapRows(run, old, isWr ? null : wr) };
   // (without the record it's asked for again the next time)
-  if (wr) recaps.set(id, d);
+  if (wr) recaps.set(id, { at: Date.now(), d });
   if (recaps.size > 50) recaps.delete(recaps.keys().next().value);
   return d;
 }
@@ -863,7 +869,7 @@ on("restore", async () => {
     if (!n) throw new Error("there's nothing in it that can be put back");
     const { response } = await dialog.showMessageBox(win, {
       type: "question", buttons: ["Put it back", "Cancel"], defaultId: 0, cancelId: 1, noLink: true, message: `Put back the backup${back.made ? ` from ${new Date(back.made).toLocaleDateString()}` : ""}?`,
-      detail: "Your goals, notes, practice list, the players you follow and whose app it is now are replaced by the ones in it.",
+      detail: "Your goals, notes, map lists, practice list, the players you follow and whose app it is now are replaced by the ones in it.",
     });
     if (response !== 0) return { said: "" };
     await putBack(back);

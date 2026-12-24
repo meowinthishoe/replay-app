@@ -71,3 +71,15 @@ test("/surf's pages: which one it is, whether it's about me, and tools on a page
   assert.equal(placed("/surf?stats=bob&alone", false), "/surf?stats=bob&alone");
   assert.equal(placed("/surf/maps?q=x", false), "/surf/maps?q=x");
 });
+
+test("suggestions: a typo still finds the map, and a player's name isn't taken for one", () => {
+  assert.deepEqual(suggest("kitsnue", MAPS), ["surf_kitsune", "surf_kitsune2"]);
+  assert.deepEqual(suggest("surrael", MAPS), ["surf_surreal"]);
+  assert.deepEqual(suggest("suf_sofia", MAPS), ["surf_sofia"]);
+  assert.deepEqual(suggest("sofai", MAPS), ["surf_sofia"]);
+  assert.deepEqual(suggest("aircontrol ksf", MAPS), ["surf_aircontrol_ksf"]);
+  for (const typed of ["bob", "meow", "jonathan", "surreal wr"]) assert.deepEqual(suggest(typed, MAPS), [], typed);
+  // (only a suggestion: enter still looks up what was typed)
+  assert.deepEqual(destination("kitsnue", MAPS), { path: "/surf?stats=kitsnue&alone" });
+  assert.deepEqual(destination("aircontrol ksf", MAPS), { path: "/surf/map/surf_aircontrol_ksf" });
+});

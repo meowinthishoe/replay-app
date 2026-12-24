@@ -166,7 +166,7 @@ try {
     // (the site's line about the map on ksf, once: the app only adds its guess under it)
     await until("my time on ksf", () => page(`document.querySelectorAll(".mp-ksf").length === 1 && /ksf ↗/.test(document.querySelector(".mp-ksf").textContent)`));
     await page(`document.querySelector(".app-records").scrollIntoView()`);
-    await until("the records", () => page(`document.querySelectorAll(".app-records li").length > 2 && !!document.querySelector(".app-records .run-chart")`));
+    await until("the records", () => page(`document.querySelectorAll(".app-records li").length > 2 && !!document.querySelector(".app-records .run-chart")`), 120000); // (my ranks can have used up Momentum's minute)
     await shoot("records");
   });
   await step("a 3D replay, from the search box", async () => {
@@ -176,6 +176,8 @@ try {
     await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
     await until("it in the recent list", () => shell.locator("#recent-list a").count().then((n) => n === 1));
     await shoot("replay");
+    await shell.click("#recent-clear");
+    await until("the recent list empty", () => shell.locator("#recent").isHidden());
   });
   await step("the analyzer's map box lists the maps", async () => {
     await page(`location.assign("/replayanalyzer")`);

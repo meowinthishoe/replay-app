@@ -76,6 +76,7 @@ export async function putPort(zip, game, { replace = async () => false } = {}) {
   }
   const { map } = files[0], done = { map, zones: files.some((f) => f.zones), there: !todo.length };
   if ((other.map || other.zones) && !(await replace({ name: map, ...other }))) return null;
+  const moved = [];
   try {
     // (all of it next to where it goes first, so the game never sees half a map)
     for (const f of todo) {
@@ -86,9 +87,11 @@ export async function putPort(zip, game, { replace = async () => false } = {}) {
       if (c !== f.crc) throw new Error("the finished map couldn't be read");
     }
     // zones someone made themselves can't be downloaded again: the old ones stay, next to the new
-    for (const f of todo) if (f.was && f.zones) await rename(f.to, `${f.to}.old`);
+    for (const f of todo) if (f.was && f.zones) (await rename(f.to, `${f.to}.old`), moved.push(f));
     for (const f of todo) await rename(`${f.to}.part`, f.to);
   } catch (err) {
+    // (the map couldn't be replaced, mostly because it's being played: its old zones go back)
+    for (const f of moved) await rename(`${f.to}.old`, f.to).catch(() => {});
     for (const f of todo) await rm(`${f.to}.part`, { force: true }).catch(() => {});
     if (["EBUSY", "EPERM", "EACCES"].includes(err.code)) throw new Error("windows won't let it be replaced. leave that map in the game first, then try again");
     if (err.code === "ENOSPC") throw new Error("the disk is full");

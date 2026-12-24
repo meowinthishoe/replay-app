@@ -88,6 +88,7 @@ $("recent-more").addEventListener("click", () => {
   allRecent = !allRecent;
   surf.state().then(draw);
 });
+$("recent-clear").addEventListener("click", () => surf.forget());
 
 function draw(s) {
   document.body.classList.toggle("folded", !s.sidebar);
@@ -109,6 +110,8 @@ function draw(s) {
   $("recent").hidden = !s.recent.length;
   const recent = s.recent.slice(0, MOST);
   $("recent-more").hidden = recent.length <= FEW;
+  // (all of them are shown: nothing goes that wasn't seen)
+  $("recent-clear").hidden = recent.length > FEW && !allRecent;
   $("recent-more").textContent = allRecent ? "show fewer" : `${recent.length - FEW} more`;
   $("recent-more").setAttribute("aria-expanded", String(allRecent));
   $("recent-list").replaceChildren(...recent.slice(0, allRecent ? MOST : FEW).map((r) => {
