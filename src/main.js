@@ -46,7 +46,7 @@ const REPLAY_FILE = /\.mtv$/i;
 // how long nobody sees the window before its page is put away (tests: SURF_REST=<seconds>), and when it's tried again
 const restAfter = () => Number(process.env.SURF_REST) * 1000 || 5 * 60000, REST_AGAIN = 60000;
 const TIDY_EVERY = 3600000; // how often what's saved goes back to the size in the settings
-const DISCORD_EVERY = 20000; // how often it's looked where I am on ksf (which is asked once a minute at most)
+const DISCORD_EVERY = 10000; // how often it's looked where I am on ksf (which is asked twice a minute at most)
 const HERE_EVERY = 5 * 60000; // how often it's written down that somebody is at the window
 
 // (tests and a second copy side by side: SURF_DATA=<folder>)
@@ -150,7 +150,7 @@ async function start() {
   });
   practice = new Practice({ settings, library, done: practiced });
   const study = new Study({ file: join(dir, "surf", "study.json"), library, look: (what) => backend.study(what), record: (map) => backend.job("record", { map }) });
-  ksf = new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") });
+  ksf = new KsfNow({ settings, connect, times: () => backend.job("ksfTimes"), changed: () => onDiscord() });
   mine = new Mine({
     settings, library, practice, study, recapOf, moments, join: (files) => backend.study({ join: files }), ahead: (what) => backend.job("ahead", what),
     worth: (maps) => backend.job("worth", { maps }), recordStarts: (maps) => backend.job("recordStarts", { maps }),
@@ -248,6 +248,13 @@ function setKey(keys) {
 }
 
 // ── discord ── the ksf map I'm on, on my profile (src/discord.js)
+// the map's picture, for discord to show: ksf has one of most maps (asked once each)
+const pictured = new Map();
+async function pictureFor(map) {
+  const url = `https://ksf.surf/images/${encodeURIComponent(map)}.jpg`;
+  if (!pictured.has(map)) await outside(url, { method: "HEAD" }).then((res) => (res.ok || res.status === 404) && pictured.set(map, res.ok), () => {});
+  return pictured.get(map) ? url : null;
+}
 let telling = null;
 const onDiscord = () => (telling ??= tellDiscord().finally(() => (telling = null)));
 async function tellDiscord() {
@@ -256,8 +263,8 @@ async function tellDiscord() {
     // (nobody to tell: then ksf isn't asked either)
     if (!(await discord.there())) return void (discordSays = "discord isn't open on this computer");
     const on = ksf.here();
-    const open = await discord.show(DISCORD_APP, activityOf(on));
-    discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : !on ? (ksf.checked ? "you're not on a ksf server right now" : "looking which server you're on…") : open ? `on your profile now: ${on.map}` : "discord isn't open on this computer";
+    const open = await discord.show(DISCORD_APP, activityOf(on, on && (await pictureFor(on.map))));
+    discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : !on ? (ksf.checked ? "you're not on a ksf server right now. it can take a minute or two after you join: that's how often ksf says who's on" : "looking which server you're on…") : open ? `on your profile now: ${on.map}` : "discord isn't open on this computer";
   } catch (err) {
     discordSays = err.message;
   }

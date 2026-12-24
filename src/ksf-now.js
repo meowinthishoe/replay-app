@@ -5,7 +5,7 @@ import { secs, steam64 } from "./following.js";
 import { serversIn } from "./servers.js";
 import { isTonight, session } from "./session.js";
 
-const SERVERS = 60000; // ksf's own list is a minute old at most
+const SERVERS = 60000, JOINING = 30000; // ksf's own list is a minute or so old · for discord, while I'm not on one: I could just have joined
 const PLAYING = 90000, AWAY = 5 * 60000, NEVER = 3600000; // my times: while I'm on a server, while I'm not, and when I never was
 const AGAIN = 10000, STALE = 3600000; // ksf can answer with an older copy of its page, mostly the first time it's asked
 const BONUS = 30; // ksf's zones from 31 on are bonuses
@@ -16,7 +16,9 @@ export function whereIs(text, steam, now = Date.now()) {
   for (const part of String(text).split(/(?="serverID":\d)/)) {
     if (![...part.matchAll(/"steamid":"(STEAM_[\d:]+)"/g)].some(([, id]) => steam64(id) === steam)) continue;
     const [s] = serversIn(part, now), count = (k) => Number(new RegExp(`"${k}":(\\d+)`).exec(part)?.[1]) || 0;
-    if (s) return { ...s, stages: s.kind === "linear" ? 0 : count("cp_count"), bonuses: count("b_count"), until: s.left == null ? null : now + s.left * 1000 };
+    // (joined: when I got on the server, from how long ksf says I've been on it)
+    const row = part.match(/\{[^{}]*"steamid":"STEAM_[\d:]+"[^{}]*\}/g)?.find((r) => steam64(/"steamid":"([^"]+)"/.exec(r)[1]) === steam), been = Number(/"timeconnected":(\d+)/.exec(row)?.[1]) || 0;
+    if (s) return { ...s, joined: Math.min(now, (count("updated") * 1000 || now) - been * 1000), stages: s.kind === "linear" ? 0 : count("cp_count"), bonuses: count("b_count"), until: s.left == null ? null : now + s.left * 1000 };
   }
   return null;
 }
@@ -32,12 +34,13 @@ export function timesOf(maps, zones) {
 
 export class KsfNow {
   // connect(): the text of ksf's servers page · times(): { maps, zones, stats } or { error } (src/worker.js)
-  constructor({ settings, connect, times, now = Date.now }) {
-    Object.assign(this, { settings, connect, times, now });
+  // changed(): one of them was answered
+  constructor({ settings, connect, times, changed = () => {}, now = Date.now }) {
+    Object.assign(this, { settings, connect, times, changed, now });
     this.#forget(null);
   }
   #forget(steam) {
-    Object.assign(this, { steam, on: null, seen: 0, list: null, stats: null, error: null, reads: 0, joined: 0, checked: false, was: new Map(), looked: { servers: 0, times: 0 }, busy: {} });
+    Object.assign(this, { steam, on: null, seen: 0, list: null, stats: null, error: null, reads: 0, checked: false, was: new Map(), looked: { servers: 0, times: 0 }, busy: {} });
   }
   // asks again when it's time, with nobody waiting for it
   #look(what, every, read) {
@@ -45,14 +48,15 @@ export class KsfNow {
     this.looked[what] = this.now();
     // (somebody else is "me" by the time it's answered: not theirs)
     const { steam } = this, { busy } = this;
-    busy[what] = read(steam).catch((err) => steam === this.steam && what === "times" && (this.error = String(err?.message || err))).finally(() => (busy[what] = null));
+    busy[what] = read(steam).catch((err) => steam === this.steam && what === "times" && (this.error = String(err?.message || err))).finally(() => ((busy[what] = null), this.changed()));
   }
   async #servers(steam) {
     const on = whereIs(await this.connect(), steam, this.now());
     if (steam !== this.steam) return;
     // (just joined, or just left: something may be new)
-    if (on?.map !== this.on?.map) this.joined = this.now();
     if (on?.map !== this.on?.map) this.looked.times = Math.min(this.looked.times, this.now() - PLAYING);
+    // (the same server: worked out again it'd be a few seconds off every time)
+    if (on && on.address === this.on?.address) on.joined = this.on.joined;
     Object.assign(this, { on, checked: true });
     if (on) this.seen = this.now();
   }
@@ -96,12 +100,12 @@ export class KsfNow {
     const steam = this.settings.get("me")?.steam || null;
     if (steam !== this.steam) this.#forget(steam);
     if (!steam) return null;
-    this.#look("servers", SERVERS, (s) => this.#servers(s));
+    this.#look("servers", this.on ? SERVERS : JOINING, (s) => this.#servers(s));
     const { on } = this;
     if (!on) return null;
     this.#look("times", this.reads === 1 ? AGAIN : PLAYING, (s) => this.#times(s));
     const { known, pb } = this.#onMap(on, this.list || []);
-    return { map: on.map, tier: on.tier, server: on.name, since: this.joined, known, pb };
+    return { map: on.map, tier: on.tier, server: on.name, since: on.joined, known, pb };
   }
   // my times on the map that's being played
   #onMap(on, list) {
