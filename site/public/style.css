@@ -5245,6 +5245,65 @@ a.lfm-genre-name:focus-visible {
 .mm-times.wide {
   min-width: min(320px, calc(100vw - 16px));
 }
+.mm-times .gt-box {
+  width: max-content;
+  max-width: calc(100vw - 42px);
+}
+.gt {
+  border-collapse: collapse;
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gt th,
+.gt td {
+  padding: 3px 18px 3px 0;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.gt td:last-child,
+.gt th:last-child {
+  padding-right: 6px;
+}
+.gt th[scope=col] {
+  font-size: 11px;
+  color: var(--muted);
+}
+.gt tr + tr {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+.gt th .surf-chip {
+  padding: 1px 7px;
+  font-size: 10px;
+}
+.gt-time {
+  display: block;
+  font-weight: 600;
+}
+.gt-gap {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+.gt-none {
+  color: var(--faint);
+}
+.gt-mine .gt-time,
+.gt-mine .gt-gap {
+  color: rgb(var(--pct-rgb, 232, 137, 216));
+}
+.gt-note {
+  margin: 8px 0 0;
+  font-size: 10px;
+  color: var(--muted);
+  max-width: 270px;
+}
+.mp-groups .gt-note {
+  max-width: none;
+  font-size: 11px;
+}
 .mm-tracks {
   margin-top: 10px;
   padding-top: 8px;

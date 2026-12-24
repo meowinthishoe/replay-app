@@ -20,7 +20,8 @@ const down = () => { throw new Error("net::ERR_INTERNET_DISCONNECTED"); };
 
 test("which questions are about me", () => {
   for (const s of ["", "all=1", "step=1&t=5", "share=surf_x", "share=surf_x&track=s2", "share=surf_x&track=main&cmp=pb", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "maps=1", "mappage=surf_x", "goals=surf_x", "closecalls=1", "runs=5", "ksf-maps=all"]) assert.equal(isMine(q(s)), true, s);
-  for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc", "ksf-maps=1"]) assert.equal(isMine(q(s)), false, s);
+  for (const s of ["share=surf_x&track=wr", "share=surf_x&track=s2_wr", "share=surf_x&user=5", "share=surf_x&track=main&cmp=g1", "compare=bob&solo=1", "compare=bob&with=al", "recommend=bob", "completion=bob", "ksf=bob", "ksf-board=surf_x", "board=surf_x", "boards=1", "mappage=surf_x&player=5", "goals=surf_x&user=5", "runs=5&user=6", "run=abc", "ksf-maps=1", "groups=surf_x"]) assert.equal(isMine(q(s)), false, s);
+  assert.equal(isBase(q("groups=surf_x")), false);
   assert.equal(isBase(q("t=1&all=1")), true);
   assert.equal(isBase(q("ksf=bob")), false);
 });

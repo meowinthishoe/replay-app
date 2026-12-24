@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-24",
+    "changes": [
+      "group times: tap the group on a map (like g5) in your momentum mod or ksf lists to see the time for the record, the top 10 and every group on it, on both games, and how much faster you'd need to be. it's also on every map's page, and behind “groups” in the all maps pages. ksf doesn't say where its groups end, so those are estimates (marked ≈).",
+      "fixed: refreshing updates your ranks, for momentum mod and ksf. a momentum rank could stay up to 6 hours old (a day on older maps), so on a new map it could say rank 20 when you were 109th.",
+      "ranks on new momentum maps are checked again every half hour instead of once a day."
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-24",
     "changes": [

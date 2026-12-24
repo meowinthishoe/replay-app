@@ -13,7 +13,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 
 const LISTED = ["ksf-replay", "share", "boards", "board", "mappage", "maps", "run", "completion", "recommend", "recent", "ksf", "ksf-board", "ksf-parses",
-  "ksf-records", "ksf-zones", "ksf-maps", "closecalls", "goals", "compare", "runs"];
+  "ksf-records", "ksf-zones", "ksf-maps", "closecalls", "goals", "compare", "runs", "groups"];
 // my own page: nothing named, or only all / step
 export const isBase = (q) => !LISTED.some((k) => q.has(k));
 // whether the answer depends on who "me" is
@@ -64,6 +64,7 @@ export function notOwners(data, me) {
 export const isAnswer = (path, data) => {
   if (/[?&]ksf-zones=/.test(path)) return !!data?.maps || Array.isArray(data?.matches);
   if (/[?&]ksf-maps=all\b/.test(path)) return !!data?.maps?.[0]?.map;
+  if (/[?&]groups=/.test(path)) return typeof data?.map === "string";
   return !/[?&]ksf-records=/.test(path) || Array.isArray(data?.maps) || Array.isArray(data?.matches);
 };
 
