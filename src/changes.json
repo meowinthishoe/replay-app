@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-24",
+    "changes": [
+      "the second screen does ksf too. on a ksf server it shows the map, how long is left, your pb and group there, the stage you're furthest from the record on, and which stages and bonuses you've done. your new pbs show up a few minutes after you set them, stages and bonuses included. ksf only keeps best times, so a run that isn't a pb doesn't show.",
+      "it picks the game you're playing by itself. right-click the second screen, or go to the settings, to keep it on momentum mod or ksf. it's the same in OBS."
+    ]
+  },
+  {
     "version": "1.8.1",
     "date": "2026-12-24",
     "changes": [

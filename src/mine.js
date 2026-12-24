@@ -1,6 +1,7 @@
 // What the app's own pages about my runs ask for: get faster, the map diary, my year, and the second screen. Everything
 // comes from the replays in the game's folder and what's kept in the settings; the page adds what Momentum and ksf know.
 import { best, bests } from "./best.js";
+import { gameNow } from "./ksf-now.js";
 import { same } from "./library.js";
 import { isTonight, session } from "./session.js";
 
@@ -10,8 +11,9 @@ const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track }
 
 export class Mine {
   // recapOf(id): a run's recap (src/main.js) · history(): every run of mine on Momentum (src/history.js)
-  constructor({ settings, library, practice, study, recapOf, history, now = Date.now }) {
-    Object.assign(this, { settings, library, practice, study, recapOf, history, now, recap: null, played: null });
+  // ksf: src/ksf-now.js
+  constructor({ settings, library, practice, study, recapOf, history, ksf = null, now = Date.now }) {
+    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, now, recap: null, played: null });
   }
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
@@ -87,10 +89,14 @@ export class Mine {
     return { name: this.settings.get("me")?.alias || "", ...(await this.#everything()) };
   }
 
-  // ── the second screen ── the last run, and what was played in this session
+  // ── the second screen ── the last run, and what was played in this session. Or what there is of ksf, when that's
+  // where I am, or what's picked in the settings
   // (asked for every few seconds: worked out again when there's another run)
   async screen() {
-    const runs = this.#runs, last = runs[0] || null, now = this.now(), key = `${last?.id} ${last?.date} ${runs.length}`;
+    const picked = this.settings.get("screenGame"), now = this.now(), k = picked === "momentum" ? null : this.ksf?.view() || null;
+    const list = this.settings.get("tonight"), tonight = list && now - list.at < 24 * 3600000 ? list.items : [];
+    if (gameNow(picked, k, this.#runs[0]?.date, now) === "ksf") return { at: now, game: "ksf", ksf: k && { ...k, at: undefined }, last: null, session: null, tonight, practice: [] };
+    const runs = this.#runs, last = runs[0] || null, key = `${last?.id} ${last?.date} ${runs.length}`;
     if (this.played?.key !== key) {
       const s = session(runs.map(thin), [], now);
       // (a new best: faster than every run there was before it, and not the first on that map)
@@ -103,15 +109,14 @@ export class Mine {
       Object.assign(mine, { d: got || mine.d, asked: null });
     }
     const d = this.recap?.key === key ? this.recap.d : null;
-    const list = this.settings.get("tonight"), fresh = list && now - list.at < 24 * 3600000;
     return {
-      at: now,
+      at: now, game: "momentum",
       last: !last || !on ? null : {
         ...thin(last), vsPb: d?.vsPb ?? null, vsWr: d?.vsWr ?? null, isPb: !!(d?.pb && d.isPb), isWr: !!d?.isWr, worst: d?.worst ? { label: d.rows[d.worst.i].label, ...d.worst } : null,
         rows: (d?.rows || []).map(({ label, secs, pb, wr }) => ({ label, secs, pb, wr })), best: last.track === "main" ? this.best(last.map)?.total ?? null : null,
       },
       session: on ? { runs: s.runs, maps: s.maps.length, from: s.from, bests: better.slice(0, 5).map(thin), bestsN: better.length } : null,
-      tonight: fresh ? list.items : [],
+      tonight,
       practice: this.practice.items.filter((x) => !x.done).slice(0, 5).map(({ map, label, goal }) => ({ map, label, goal })),
     };
   }

@@ -26,6 +26,7 @@ export const DEFAULTS = {
   practice: [], // stages to get better at (src/practice.js)
   notes: {}, // my notes on maps: { map: { text, at } } (src/mine.js)
   screen: null, // the second screen: { x, y, width, height, top: over other windows }
+  screenGame: "auto", // which game it's about: "auto" (the one being played), "momentum" or "ksf" (src/ksf-now.js)
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };

@@ -204,6 +204,7 @@ async function drawSettings() {
   $("used").textContent = `now: ${size(s.used)}.`;
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
+  $("screen-game").value = s.screenGame;
   $("overlay").checked = s.overlay.on;
   $("overlay-at").hidden = !s.overlay.on || !!s.overlay.error;
   $("overlay-url").textContent = s.overlay.url;
@@ -229,6 +230,7 @@ function drawPages() {
   if (/^(?:show|pin)-/.test(had)) $(had)?.focus();
 }
 $("start-since").addEventListener("change", (ev) => surf.set({ startSince: ev.target.checked }));
+$("screen-game").addEventListener("change", (ev) => surf.set({ screenGame: ev.target.value }));
 $("overlay").addEventListener("change", async (ev) => (await surf.set({ overlay: ev.target.checked }), drawSettings()));
 $("overlay-copy").addEventListener("click", async () => {
   await surf.copy($("overlay-url").textContent);
