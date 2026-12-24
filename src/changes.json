@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-24",
+    "changes": [
+      "the points plan compares your times on momentum mod and ksf. if you have a 1:00 on one and you're slower on the other, or never finished it there, that map can be in the plan, with about the place and the points it's worth.",
+      "under the plan: every map where the other game has your better time, both ways, the ones worth the most first.",
+      "tonight can pick those maps too.",
+      "a map you've only finished on one game gets a guess for the other: the time you'd likely get, from how your times on the two usually compare, with the place or group and the points.",
+      "a map's page says whether it's on ksf, your time there, and that same guess, both ways."
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2026-12-24",
     "changes": [

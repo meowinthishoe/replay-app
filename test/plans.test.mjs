@@ -17,7 +17,8 @@ import { join } from "../src/join.js";
 import { Lists, mapName } from "../src/lists.js";
 import { Mine } from "../src/mine.js";
 import { Moments } from "../src/moments.js";
-import { onKsf, onMomentum, plan, usualGroup } from "../src/points.js";
+import { around, betterOn, fromKsf, fromMomentum, groupAt, pairs, placeFor, pointsAt, roughPlace } from "../src/both.js";
+import { onKsf, onMomentum, plan, usualGroup, withOther } from "../src/points.js";
 import { Practice } from "../src/practice.js";
 import { starts } from "../src/recap.js";
 
@@ -85,6 +86,88 @@ test("more points on ksf: the next group, maps to finish with the group I usuall
   assert.equal(got.surf_top.gain, 750); // the top 10 is 1,000 where g1 is 250
   assert.deepEqual([got.surf_hard, got["surf_bonus b2"], got["surf_bonus b3"]], [undefined, undefined, undefined]);
   assert.equal(onKsf(d, "push", site).find((x) => x.key === "surf_hard").gain, 50);
+});
+
+test("both games: the maps I have a time on in one of them, under each one's name, and only when it's the same map", () => {
+  const k = (map, time, wr = 40, label = time && "g5") => ({ map, time, wr, label }), r = (map, time, more) => ({ map, time, mapID: 1, tier: 2, rank: 50, total: 900, wrDiff: "20.000", ...more });
+  const got = pairs(
+    [r("surf_mesa", "1:00.000"), r("Surf_New", "1:01.000"), r("surf_mine", "50.000"), r("surf_other", "2:00.000"), r("surf_short", "20.000", { rank: null, wrDiff: null })],
+    [{ id: 7, map: "surf_theirs", tier: 3, finishers: 500 }, { id: 8, map: "surf_neither", tier: 1 }],
+    [k("surf_mesa_fixed", "1:12.500"), k("surf_new", null), k("surf_theirs", "45.000"), k("surf_neither", null), k("surf_other", "50.000"), k("surf_short", "50.000")],
+  );
+  assert.deepEqual(got.map((x) => [x.map, x.ksf, x.id, x.on.momentum, x.on.ksf]), [["surf_theirs", "surf_theirs", 7, null, 45], ["surf_mesa", "surf_mesa_fixed", 1, 60, 72.5], ["Surf_New", "surf_new", 1, 61, null]]);
+  assert.deepEqual(got.map((x) => [betterOn(x, "momentum"), betterOn(x, "ksf")]), [[false, true], [true, false], [true, false]]);
+});
+
+test("a guess of my time on the game I haven't finished a map on: by how my times on both usually compare", () => {
+  const mine = (n, secs) => ({ map: `surf_${n}`, time: `${secs}.000`, mapID: n }), k = (n, secs, wr = 20) => ({ map: `surf_${n}`, time: secs && `${secs}.000`, wr, label: null });
+  const both = [50, 40, 30, 50, 40], there = [55, 44, 33, 55, 59], rows = (n) => pairs([...both.slice(0, n).map((s, i) => mine(i, s)), mine(8, 50)], [{ id: 9, map: "surf_9", tier: 1 }], [...there.slice(0, n).map((s, i) => k(i, s)), k(8, null), k(9, 44)]);
+  const guess = (n) => rows(n).filter((r) => r.guess).map((r) => [r.map, +r.guess.toFixed(3)]);
+  assert.deepEqual(guess(5), [["surf_9", 40], ["surf_8", 55]]);
+  assert.deepEqual(guess(4), [["surf_9", 44], ["surf_8", 50]]); // (too few to go by)
+  assert.equal(around(59.97), "1:00.0");
+  assert.deepEqual([around(64.56), around(119.97), around(48.123)], ["1:04.6", "2:00.0", "48.1"]);
+});
+
+test("the place a time would get on a leaderboard, in a few looks", async () => {
+  for (const total of [0, 1, 99, 100, 101, 1234]) {
+    const times = Array.from({ length: total }, (_, i) => 40 + i);
+    for (const secs of [30, 40, 40.5, 138.5, 139, 139.5, 140, 900.2, 5000]) {
+      let looks = 0;
+      const got = await placeFor(secs, async (n) => (looks++, { total, times: times.slice(n * 100, n * 100 + 100) }));
+      assert.deepEqual(got, { rank: times.filter((t) => t <= secs).length + 1, total, wr: times[0] ?? null }, `${secs} of ${total}`);
+      assert.ok(looks <= 6);
+    }
+  }
+});
+
+// (the site doesn't hand its rules out, so src/both.js has them too: they have to say the same)
+test("what a place on momentum gives is what the site says", async () => {
+  const was = process.env.DEMO;
+  process.env.DEMO = "1";
+  try {
+    const { default: surf } = await import("../site/api/surf.js"), d = JSON.parse(await new Promise((ok) => surf({ url: "/api/surf?recommend=", method: "GET", headers: {} }, { setHeader() {}, end: (b) => ok(String(b)) })));
+    for (const { likely: l } of [...d.next.level, ...d.next.harder, ...Object.values(d.mmNew).flat()]) assert.equal(pointsAt(l.rank, l.total, "mm"), l.pointsBy.mm, `#${l.rank} of ${l.total}`);
+    assert.ok(d.improve.length > 2);
+    for (const m of d.improve) assert.equal(groupAt(m.rank, m.total), m.group);
+    // (v1 goes by the map: close is enough)
+    for (const m of d.improve) for (const [sys, off] of [["mm", 0], ["ksf", 0], ["ksf1", 0.3]]) {
+      const gain = Math.max(0, pointsAt(m.target.rank, m.total, sys) - pointsAt(m.rank, m.total, sys));
+      assert.ok(Math.abs(gain - m.gainBy[sys]) <= off * m.gainBy[sys] + 1e-9, `#${m.rank} to #${m.target.rank} of ${m.total} (${sys}): ${gain}, not ${m.gainBy[sys]}`);
+    }
+  } finally {
+    if (was == null) delete process.env.DEMO;
+    else process.env.DEMO = was;
+  }
+});
+
+test("faster on the other game: what that time would give here, both ways", async () => {
+  const site = await ksfSite(), m = (map, time, label) => ({ map, tier: 1, time, label, points: null, stages: [], bonus: [], fin: 1000, wr: 40, r10: 42 });
+  const row = (map, momentum, ksf, more) => ({ map, ksf: map, tier: 1, on: { momentum, ksf }, ...more });
+  const maps = [m("surf_slow", "1:12.500", "g6"), m("surf_top", "50.000", "g5"), m("surf_new", null, null), m("surf_same", "50.000", "g5"), m("surf_ahead", "45.000", "g4"), m("surf_none", "9:00.000", "no group")], d = { maps, finish: { 1: 11 } };
+  const rows = [row("surf_slow", 44, 72.5), row("surf_top", 41.5, 50), row("surf_new", 44, null, { guess: 45 }), row("surf_same", 49.9, 50), row("surf_ahead", 46, 45), row("surf_none", 500, 540)], ksf = fromMomentum(rows, d, site), of = (l) => Object.fromEntries(l.map((x) => [x.key, x]));
+  const got = of(ksf);
+  assert.equal(got.surf_ahead, undefined);
+  assert.equal(got.surf_top.gain, 980);
+  assert.equal(got.surf_same.gain, 0);
+  const g = Number(/about g(\d), from g6$/.exec(got.surf_slow.why)[1]);
+  assert.equal(got.surf_slow.gain, [250, 150, 80, 40, 20][g - 1] - 10);
+  assert.match(got.surf_slow.why, /^1:12\.500 here, 44\.000 on momentum mod: 28\.500 s faster\. /);
+  assert.ok(got.surf_new.fresh && got.surf_new.gain > 11);
+  assert.match(got.surf_new.why, /^44\.000 on momentum mod, so a guess for here is 45\.0: about g\d$/);
+  assert.equal(ksf[0].key, "surf_top");
+
+  const back = of(fromKsf([row("surf_a", 60, 50, { rank: 500, total: 1000, would: { rank: 20, total: 1000 } }), row("surf_b", null, 50, { guess: 48, would: { rank: 200, total: 1001, about: true } }), row("surf_c", 60, 50), row("surf_d", 50, 60, { would: { rank: 1, total: 9 } })], "mm"));
+  assert.deepEqual(Object.keys(back).sort(), ["surf_a", "surf_b"]);
+  assert.equal(back.surf_a.gain, pointsAt(20, 1000, "mm") - pointsAt(500, 1000, "mm"));
+  assert.match(back.surf_a.why, /that time is about #20 \(g1\), from #500 \(g6\)$/);
+  assert.match(back.surf_b.why, /a guess for here is 48\.0: roughly #200 \(g5\)$/);
+  assert.equal(of(fromKsf([row("surf_b", null, 50, { guess: 48, would: { rank: 5, total: 100 } })], "ksf", { 1: 11 })).surf_b.gain, 3011);
+
+  // in the plan: instead of a guess about a new map, but a climb that gives more stays
+  const x = (key, gain, kind) => ({ key, map: key, gain, kind }), all = of(withOther([x("a", 90, "new"), x("b", 90, "climb"), x("c", 5, "climb")], [x("a", 30, "other"), x("b", 30, "other"), x("c", 30, "other"), x("e", 0, "other")]));
+  assert.deepEqual(Object.values(all).map((i) => [i.key, i.gain]), [["a", 30], ["b", 90], ["c", 30]]);
+  assert.deepEqual(roughPlace({ on: { momentum: null, ksf: 50 }, label: "g3", finishers: 999 }), { rank: 70, total: 1000 });
 });
 
 test("my lists: made, filled, renamed, and one map isn't on it twice under ksf's name", () => {

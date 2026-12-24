@@ -343,6 +343,8 @@ async function cleaned({ days, go }) {
   await library.scan();
   return { ...look().d, moved: runs.length - failed, failed };
 }
+// my times on both games, for the one that's to be played (src/both.js)
+const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
 // my places in the top 10, and who's right behind (src/risk-page.js)
 const atRisk = ({ game, again }) => backend.job("atRisk", { game: game === "ksf" ? "ksf" : "momentum", again: !!again });
 // tonight's page (src/tonight-page.js): the list is kept here
@@ -440,7 +442,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, both: onBoth, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));

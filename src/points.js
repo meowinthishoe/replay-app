@@ -64,6 +64,13 @@ function only(all) {
   }
   return [...best.values()];
 }
+// with the maps where the other game has my better time (src/both.js). What that time gives says more than a guess about a
+// map I haven't finished here; a place to climb to stays when it gives more
+export function withOther(all, other) {
+  const best = new Map(all.map((x) => [x.key, x]));
+  for (const x of other) if (x.gain > 0 && !(best.get(x.key)?.kind === "climb" && best.get(x.key).gain > x.gain)) best.set(x.key, x);
+  return [...best.values()];
+}
 
 // the plan: as few of them as it takes to get `want` points, and of those the easiest. skip: keys that aren't wanted
 // → { items (the most points first), sum, enough, left: how many more there are }

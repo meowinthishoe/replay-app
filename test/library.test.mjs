@@ -140,6 +140,7 @@ test("tonight's list: some of each kind, every map once, and another one is diff
   assert.deepEqual(one.map((x) => x.map), ["surf_n0", "surf_a0", "surf_i0", "surf_n1", "surf_a1"]);
   assert.equal(new Set(two.map((x) => x.map)).size, 5);
   assert.notDeepEqual(one, two);
+  assert.equal(pick({ ...from, other: l("o", 3) })[1].map, "surf_o0");
   assert.deepEqual(pick({}), []);
   assert.equal(pick({ next: l("n", 2) }).length, 2);
 });

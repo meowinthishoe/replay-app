@@ -1,10 +1,11 @@
 // Tonight (/surf?tonight): a short list of maps to play, ticked off as they're done, and what was played, as a picture to
 // share. What's in both is worked out in src/session.js.
 import { isTonight, long, pickFrom, sessions } from "/__app/session.js";
-import { recommend as ksfRecommend } from "/surf-ksf.js";
+import { groupEnd, groupEnds, recommend as ksfRecommend } from "/surf-ksf.js";
 import { stagesLeft } from "/surf-depth.js";
 import { $, INK, ask, board, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
-import { SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
+import { SYS, SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
+import { fromKsf, fromMomentum } from "/__app/both.js";
 
 const { app } = document.documentElement.dataset;
 const NAMES = { momentum: "momentum mod", ksf: "ksf" };
@@ -28,7 +29,7 @@ function drawList() {
     const href = x.game === "ksf" ? `/surf/ksf-maps?q=${encodeURIComponent(x.map)}` : `/surf/map/${encodeURIComponent(x.map.toLowerCase())}`;
     return el("li", x.done ? "done" : "", box, el("span", "ton-what", Object.assign(el("a", "lib-map", x.map), { href }), el("small", "", `${x.why} · ${NAMES[x.game]}`)));
   }));
-  $("list-note").textContent = !items.length ? "a few maps from your goals, what you've almost finished, where you're closest to a better place, and what's next" : left ? `${left} to go` : "all done, nice";
+  $("list-note").textContent = !items.length ? "a few maps from your goals, what you're faster on in the other game, what you've almost finished, where you're closest to a better place, and what's next" : left ? `${left} to go` : "all done, nice";
   $("list-new").textContent = items.length ? "[another list]" : "[make a list]";
 }
 const goalsOf = () => {
@@ -39,12 +40,16 @@ const goalsOf = () => {
   }
 };
 const faster = (gap, to, tier, about) => `${gap < 0.0015 ? "a hair" : `${about ? "about " : ""}${gap.toFixed(about ? 1 : 3).replace(/^0\.0$/, "0.1")} s`} faster is ${to} · t${tier}`;
+// where the other game has my better time
+const both = (game) => ask("/__app/both", { game }).catch(() => ({ rows: [] }));
+const others = (list, game) => list.filter((x) => x.gain > 0).slice(0, 20).map((x) => ({ map: x.map, game, why: `${x.why}${x.tier == null ? "" : ` · t${x.tier}`}` }));
 const FROM = {
   async momentum() {
     const goals = goalsOf(), keyOf = (g) => (g.kind === "place" ? `${g.map}:${g.place}` : g.map);
-    const [rec, states] = await Promise.all([
+    const [rec, states, times] = await Promise.all([
       ask("/api/surf?recommend=").catch(none),
       goals.length ? ask(`/api/surf?goals=${encodeURIComponent([...new Set(goals.map(keyOf))].sort().join(","))}`).catch(none) : null,
+      both("momentum"),
     ]);
     const todo = goals.filter((g) => {
       const s = states?.goals?.[keyOf(g)];
@@ -52,15 +57,17 @@ const FROM = {
     });
     return {
       goals: todo.map((g) => ({ map: g.map, game: "momentum", why: `your goal: ${g.kind === "place" ? { top10: "top 10", wr: "the wr" }[g.place] || g.place : `under ${g.secs} s`}` })),
+      other: others(fromKsf(times.rows, SYS, times.finish), "momentum"),
       improve: (rec?.improve || []).map((m) => ({ map: m.map, game: "momentum", why: faster(m.gap, m.target?.label || "a better place", m.tier) })),
       next: (rec?.next?.level || []).slice(0, 20).map((m) => ({ map: m.map, game: "momentum", why: `not finished yet, at your level · t${m.tier}` })),
     };
   },
   async ksf() {
-    const all = await ksfRecords();
+    const [all, times] = await Promise.all([ksfRecords(), both("ksf")]);
     if (!all?.maps) return {};
     const rec = ksfRecommend(all);
     return {
+      other: others(fromMomentum(times.rows, all, { groupEnd, groupEnds }), "ksf"),
       almost: rec.almost.slice(0, 20).map((m) => ({ map: m.map, game: "ksf", why: `almost finished: ${stagesLeft(m) ? `${stagesLeft(m)} stage${stagesLeft(m) === 1 ? "" : "s"} left` : "only a full run left"} · t${m.tier}` })),
       // (ksf doesn't say where its groups end: those are estimates)
       improve: [...rec.top, ...rec.groups, ...rec.wr].sort((a, b) => a.of - b.of).slice(0, 20).map((u) => ({ map: u.r.map, game: "ksf", why: faster(u.gap, u.to === "wr" ? "the wr" : u.to, u.r.tier, u.about) })),

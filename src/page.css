@@ -148,7 +148,7 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-notes p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-notes a { color: var(--muted); }
 /* the points plan, places at risk, my lists of maps and "+ list" (points, risk, lists -page.js, kit.js toList) */
-:is(#plan-game, #plan-effort, #risk-game, #room-days) { margin: 10px 0; }
+:is(#plan-game, #plan-effort, #other-which, #risk-game, #room-days) { margin: 10px 0; }
 .plan-want { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .lib-filters .plan-want .mm-vs-input { flex: 0 0 auto; width: 110px; }
 .risk-place { min-width: 2.2em; }
