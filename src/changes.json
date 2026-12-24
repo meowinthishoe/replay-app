@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.6",
+    "date": "2026-12-24",
+    "changes": [
+      "the ksf map goes off your discord profile within seconds of closing the game. before, it stayed until ksf noticed you were gone, a minute or two later. (on windows)"
+    ]
+  },
+  {
     "version": "1.13.5",
     "date": "2026-12-24",
     "changes": [
