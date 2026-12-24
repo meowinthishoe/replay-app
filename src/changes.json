@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.8",
+    "date": "2026-12-24",
+    "changes": [
+      "fixed: a new momentum pb could show as points lost, like “worth 442 · -883”. other players' runs were counted as if your pb did it. on new maps, or when others took more points than your pb gave, the number is an estimate now, marked ≈."
+    ]
+  },
+  {
     "version": "1.13.7",
     "date": "2026-12-24",
     "changes": [
