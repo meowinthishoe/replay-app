@@ -85,7 +85,7 @@ test("discord: not open, or an application it doesn't know", async () => {
   }
   assert.deepEqual([isAppId(ID), isAppId("abc"), isAppId(null), isAppId("12345")], [true, false, false, false]);
   assert.equal(pipes("win32")[0], "\\\\?\\pipe\\discord-ipc-0");
-  assert.ok(pipes("linux", { XDG_RUNTIME_DIR: "/run/user/1" }).includes("/run/user/1/discord-ipc-0"));
+  assert.ok(pipes("linux", { XDG_RUNTIME_DIR: "/run/user/1" }).includes(join("/run/user/1", "discord-ipc-0")));
   assert.deepEqual([activityOf(null), activityOf({ map: "surf_a", tier: null, server: "EU", known: false }).state, activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null }).state], [null, "on ksf EU", "not finished yet"]);
 });
 test("discord: my times on ksf are only asked for while I'm on one of its servers", async () => {
