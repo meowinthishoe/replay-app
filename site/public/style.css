@@ -8250,6 +8250,22 @@ html.mb-open main > .surf-section {
 .mb-more {
   display: block;
 }
+.mb-pick {
+  margin: 0 0 8px;
+}
+.mb-pick[hidden],
+.mb-picked[hidden] {
+  display: none;
+}
+.mb-pick .more {
+  margin: 0;
+}
+.mb-picked {
+  margin: 4px 0 0;
+}
+.mb-picked .surf-row {
+  background: rgba(255, 255, 255, 0.06);
+}
 @media (max-width: 640px) {
   .mb-new {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -11404,6 +11420,13 @@ a.act-name:hover {
   color: var(--faint);
   font-size: 12px;
   line-height: 30px;
+  text-decoration: none;
+}
+.wall-when:hover,
+.wall-when:focus-visible {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .wall-pager {
   display: flex;

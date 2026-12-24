@@ -1014,6 +1014,9 @@ async function firstFinishes(userID, limit, env = null) {
   }
   return out;
 }
+var PB_TYPES = [4, 5];
+var isPbActivity = (a) => PB_TYPES.includes(a?.type) && typeof a.data === "number";
+var pbFeedUrl = (userID, type, skip = 0) => `${MOMENTUM_API}/users/${userID}/activities?type=${type}&take=100&skip=${skip}`;
 var BETA_TTL_S = 30 * 60;
 var BETA_RETRY_S = 2 * 60;
 async function betaRuns(userID, limit, db, maxSkip = 5e3) {
@@ -1027,23 +1030,24 @@ async function betaRuns(userID, limit, db, maxSkip = 5e3) {
     } catch {
     }
   }
-  let complete = false;
   let failed = false;
-  const [pbs, acts] = await Promise.all([allPBs(userID, limit), (async () => {
+  const feed = async (type) => {
     const out = [];
     for (let skip = 0; skip < maxSkip; skip += 100) {
-      const page = await limit(() => get(`${MOMENTUM_API}/users/${userID}/activities?type=4&take=100&skip=${skip}`));
+      const page = await limit(() => get(pbFeedUrl(userID, type, skip)));
       out.push(...page?.data || []);
       if (!page?.data?.length || skip + 100 >= (page.totalCount || 0)) {
-        complete = Array.isArray(page?.data) && Number.isFinite(page.totalCount) && skip + page.data.length >= page.totalCount;
-        failed = !complete;
+        out.complete = Array.isArray(page?.data) && Number.isFinite(page.totalCount) && skip + page.data.length >= page.totalCount;
+        if (!out.complete) failed = true;
         break;
       }
     }
     return out;
-  })()]);
+  };
+  const [pbs, ...feeds] = await Promise.all([allPBs(userID, limit), ...PB_TYPES.map(feed)]);
+  let complete = feeds.every((f) => f.complete);
   const have = new Set(pbs.filter(isSurfMain).map((r) => r.mapID));
-  const missing = [...new Set(acts.filter((a) => a.type === 4).map((a) => a.data))].filter((id) => typeof id === "number" && !have.has(id));
+  const missing = [...new Set(feeds.flat().filter(isPbActivity).map((a) => a.data))].filter((id) => !have.has(id));
   const found = await Promise.all(missing.map((id) => limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&userIDs=${userID}`)).then((l) => {
     if (!Array.isArray(l?.data)) failed = true;
     return l?.data?.[0] || null;
@@ -3364,13 +3368,15 @@ async function betaPBKeys(env, userID, betaIDs, limit) {
     partial = true;
     return null;
   };
-  const url = (skip) => `${MOMENTUM_API}/users/${userID}/activities?type=4&take=100&skip=${skip}`;
-  const first = await limit(() => get(url(0)));
-  const total = Math.min(first?.totalCount || 0, COMP_BETA_SKIP);
-  const rest = [];
-  for (let skip = 100; skip < total; skip += 100) rest.push(limit(() => get(url(skip))).catch(failed));
-  for (const p of [first, ...await Promise.all(rest)]) {
-    for (const a of p?.data || []) if (a.type === 4 && betaIDs.has(a.data)) played.add(a.data);
+  const feeds = await Promise.all(PB_TYPES.map(async (type) => {
+    const first = await limit(() => get(pbFeedUrl(userID, type)));
+    const total = Math.min(first?.totalCount || 0, COMP_BETA_SKIP);
+    const rest = [];
+    for (let skip = 100; skip < total; skip += 100) rest.push(limit(() => get(pbFeedUrl(userID, type, skip))).catch(failed));
+    return [first, ...await Promise.all(rest)];
+  }));
+  for (const p of feeds.flat()) {
+    for (const a of p?.data || []) if (isPbActivity(a) && betaIDs.has(a.data)) played.add(a.data);
   }
   await Promise.all([...played].map((mapID) => limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&mapID=${mapID}&isPB=true&gamemode=${SURF}&style=0&take=100`)).then((p) => {
     for (const r of p?.data || []) if (r.gamemode === SURF && r.style === 0) out.add(`${r.mapID}:${r.trackType}:${r.trackNum}`);
