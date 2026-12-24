@@ -12,8 +12,10 @@ import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { Look } from "./look.js";
 import { SITE } from "./net.js";
 import { pageFile, pageOf } from "./pages.js";
+import { Pictures } from "./pictures.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Settings, withRecent } from "./settings.js";
 import { CHANGES, missed } from "./news.js";
@@ -41,7 +43,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null;
 let tray = null; // its icon next to the clock
 let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
 let covered = false; // the window can't be seen, says the sidebar (minimized, or all of it behind another one)
@@ -92,6 +94,15 @@ async function start() {
   ses.setPermissionCheckHandler((_wc, what) => ["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what));
   ses.on("will-download", download);
   backend = new Backend({ dir: join(dir, "surf"), me: whoAmI(), fork: (...a) => utilityProcess.fork(...a) });
+  pictures = new Pictures({ files, fetch: (url) => outside(url), small: (big, width) => {
+    const img = nativeImage.createFromBuffer(big), { width: w } = img.getSize();
+    return img.isEmpty() ? null : (w > width ? img.resize({ width, quality: "good" }) : img).toJPEG(80);
+  } });
+  look = new Look({ file: join(dir, "surf", "look.json"), ask: async () => {
+    const res = await outside(`${SITE}/api/songs?surf=1`);
+    if (!res.ok) throw new Error(`the site answered ${res.status}`);
+    return res.text();
+  } });
   updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
   following = new Following({
     settings, find: findMe, steamOf, momentumOf: async (steam) => (await backend.job("steam", { text: steam }))?.me?.id ?? null,
@@ -324,6 +335,14 @@ async function answer(request) {
     }
     // (the site's page counter: what's opened in the app isn't a visit)
     if (path === "/api/hit") return new Response(null, { status: 204 });
+    if (path === "/api/songs") {
+      const d = await look.get();
+      return d ? Response.json(d) : Response.error();
+    }
+    if (path === "/_vercel/image") {
+      const jpeg = await pictures.get(url);
+      return jpeg ? new Response(jpeg, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=604800" } }) : new Response(null, { status: 404 });
+    }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -336,7 +355,10 @@ async function answer(request) {
     }
     const me = settings.get("me"), file = await pageFile(path, { search: url.search, me: me && { id: me.id, owner: me.id === OWNER }, following: following.list() });
     if (file) return new Response(file.body, { headers: { "Content-Type": file.type, "Cache-Control": "no-cache" } });
-    return await ses.fetch(request, { bypassCustomProtocolHandlers: true });
+    // (nothing else is worth the site's time: what the app doesn't have, its pages do without. Only pictures the site's
+    // owner put up are fetched)
+    if (request.method === "GET" && /\.(?:png|jpe?g|webp|gif|avif)$/i.test(path)) return await ses.fetch(request, { bypassCustomProtocolHandlers: true });
+    return Response.json({ error: "not in the app" }, { status: 404 });
   } catch (err) {
     console.error(path, err.message);
     return Response.json({ error: String(err.message || err) }, { status: 502 });
@@ -359,8 +381,7 @@ function toResponse({ status, headers, body, file }) {
 
 // (the list that comes with the app, brought up to date)
 async function loadMaps() {
-  const { body } = await backend.request({ method: "GET", url: `${SITE}/api/surf?boards=1`, headers: {}, quiet: true }).catch(() => ({}));
-  const list = body && JSON.parse(Buffer.from(body).toString());
+  const list = await askHere("/api/surf?boards=1", true).catch(() => null);
   const found = (Array.isArray(list) ? list : list?.maps || []).map((m) => m.map).filter(Boolean);
   if (found.length) maps = found;
 }

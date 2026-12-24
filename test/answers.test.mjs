@@ -259,3 +259,35 @@ test("the app's own checks are worked out here only, and my stats without the si
   assert.ok(!said || said.status >= 400);
   assert.equal(broken.seen.site.length, 0);
 });
+test("the site isn't asked again about what isn't there, and isn't asked for being slow when there's an older answer", async () => {
+  const { a, seen } = rig({ owner: true, local: (p) => good({ error: /share/.test(p) ? "I don't have a pb on surf_x." : "api.momentum-mod.org answered 503" }), site: () => good({ n: "site" }) });
+  assert.match(body(await a.get(q("share=surf_x&track=wr"))).error, /don't have/);
+  assert.equal(seen.site.length, 0);
+  assert.equal(body(await a.get(q("board=surf_x"))).n, "site");
+  let slow = false, let_go;
+  const old = rig({ local: () => (slow ? new Promise((r) => (let_go = () => r(good({ n: 2 })))) : good({ n: 1 }, "public, s-maxage=10, stale-while-revalidate=10")), site: () => good({ n: "site" }), wait: (ms) => new Promise((r) => setTimeout(r, ms / 1000)) });
+  assert.equal(body(await old.a.get(q("boards=1"))).n, 1);
+  slow = true;
+  old.later(100);
+  assert.equal(body(await old.a.get(q("boards=1"))).n, 1); // (the old one, as the new one takes long)
+  let_go();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(body(await old.a.get(q("boards=1"))).n, 2);
+  assert.equal(old.seen.site.length, 0);
+});
+
+test("the site's part of my points is asked for once an hour, also after the process was let go", async () => {
+  const mine = (from) => good({ ksf: { from }, momentum: { from, pending: 0, points: { total: 1, v: from, history: [] } } }), rest = { local: () => mine("here"), site: () => mine("site") };
+  const { a, seen, store, later } = rig({ owner: true, ...rest });
+  store.run([["SET", "app:filled:7", "1"]]);
+  const b = answers({ store, me: 7, owner: true, now: () => 1e12 + 600000, wait: () => new Promise(() => {}), local: rest.local, site: async (p) => (seen.site.push(p), rest.site()) });
+  assert.equal(body(await b.get(q(""))).momentum.points.v, "site");
+  assert.equal(seen.site.length, 1);
+  b.renewAll();
+  await b.get(q(""));
+  const c = answers({ store, me: 7, owner: true, now: () => 1e12 + 1200000, wait: () => new Promise(() => {}), local: rest.local, site: async (p) => (seen.site.push(p), rest.site()) });
+  c.renewAll();
+  assert.equal(body(await c.get(q(""))).momentum.points.v, "site");
+  assert.equal(seen.site.length, 1);
+  void a, later;
+});

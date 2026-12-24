@@ -1,6 +1,8 @@
 // /api/surf's answers: worked out on this computer by the site's own code, kept, and shown again while they're
-// recent. The site is asked when that fails, and for the things only it has:
-//   - my points history: it saves the totals every hour, the app only while it's open;
+// recent. The site costs its owner server time, so it's only asked for what can't be had here:
+//   - when something fails here (Momentum or ksf not answering; not when their answer is "there's no such thing"), or
+//     when it has never been here before and still isn't after FIRST_MS;
+//   - my points history: it saves the totals every hour, the app only while it's open. Asked for once an hour;
 //   - my play time, when Steam doesn't say it (a profile only shows the three games played last): the site has it from
 //     when it did;
 //   - my ranks the first time, while the app works out its own (a few maps every few seconds).
@@ -32,7 +34,11 @@ export function answerKey(q) {
   const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v", "now"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
   return `/api/surf?${new URLSearchParams(p)}`;
 }
-const SLOW_MS = 4000;
+const SLOW_MS = 4000; // then the last answer is shown, if there is one
+const FIRST_MS = 20000; // and without one the site is asked too
+const SITE_MS = 3600000; // it saves my points once an hour
+// an answer that stays the same whoever is asked, the site too: no such map, no pb on it, …
+const FINAL = /^(?:Bad |No (?!Momentum Mod account)|That |Type |Set |Second player|I don't have|Momentum has no|ksf has no|Couldn't find)|hasn't played on ksf\.$|haven't played|ksf doesn't have/;
 const seconds = (cache, name) => Number(new RegExp(`(?:^|[\\s,])${name}=(\\d+)`).exec(cache || "")?.[1] || 0);
 
 export const WHO = "say who you are first: press “my stats” on the left";
@@ -154,13 +160,26 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
       return { status: 502, headers: {}, data, body: Buffer.from(JSON.stringify(data)), ok: false };
     }
   };
-  // the site's copy of my stats, asked for at most every 5 minutes
+  // the site's copy of my stats, asked for at most every 5 minutes while my ranks aren't in, then every hour (kept: this
+  // process is let go in between)
   let siteMine = null;
+  const siteKey = `app:site:${me}`;
   const siteBase = async () => {
-    if (!siteMine || now() - siteMine.at > 300000) siteMine = { at: now(), answer: ask(standIn, "/api/surf") };
+    if (filled && !siteMine) {
+      const row = store.answer(siteKey);
+      if (row) siteMine = { at: row.at, answer: Promise.resolve(read({ status: 200, headers: {}, body: gunzipSync(row.body) })) };
+    }
+    if (!siteMine || now() - siteMine.at > (filled ? SITE_MS : 300000)) {
+      const at = now();
+      siteMine = { at, answer: ask(standIn, "/api/surf").then((a) => {
+        if (a.ok) store.saveAnswer(siteKey, { at, fresh: SITE_MS / 1000, stale: 0, body: gzipSync(a.body, { level: 1 }) });
+        return a;
+      }) };
+    }
     const mine = siteMine, a = await mine.answer;
     if (!a.ok && siteMine === mine) siteMine = null;
-    return a;
+    // (it's changed by whoever gets it: a copy each)
+    return a.ok ? { ...a, data: structuredClone(a.data) } : a;
   };
 
   // nobody said who they are
@@ -172,14 +191,15 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   };
 
   // here: only what this computer can work out, never the site (src/alerts.js and src/following.js, with nobody waiting)
-  async function work(asked, here = false) {
+  // had: there's an older answer to show meanwhile
+  async function work(asked, here = false, had = false) {
     const q = new URLSearchParams(asked);
     q.delete("now");
     const path = `/api/surf?${q}`, base = isBase(q), mine = isMine(q);
     if (mine && me == null) {
       // (/surf still has ksf's tools under it)
       if (base) return told({ ksf: { error: WHO } });
-      if (q.has("maps") || q.has("mappage") || q.has("ksf-maps")) return either(path, cleaned(q));
+      if (q.has("maps") || q.has("mappage") || q.has("ksf-maps")) return either(path, had, cleaned(q));
       return q.has("recent") ? ask(local, path) : told({ error: WHO });
     }
     if (here) return ask(local, path);
@@ -205,16 +225,16 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
       const a = await ask(site, path);
       return a.ok ? a : ask(local, path);
     }
-    if (!mine || owner) return either(path);
+    if (!mine || owner) return either(path, had);
     const named = namedFor(q, me);
-    return named ? either(path, undefined, named) : ask(local, path);
+    return named ? either(path, had, undefined, named) : ask(local, path);
   }
-  // (something big for the first time, like the list of every map: the site is asked as well after a few seconds,
-  // and the first good answer wins. What was read here is kept, so the next time is quick)
-  async function either(path, as = (a) => a, sitePath = path) {
+  // here, and only when that fails from the site. (Something big that was never here before, like the list of every map:
+  // the site is asked as well after a while, and the first good answer wins. What was read here is kept for the next time)
+  async function either(path, had, as = (a) => a, sitePath = path) {
     const here = ask(local, path).then(as);
-    const first = await Promise.race([here, wait(SLOW_MS)]);
-    if (first?.ok) return first;
+    const first = await (had ? here : Promise.race([here, wait(FIRST_MS)]));
+    if (first?.ok || FINAL.test(first?.data?.error || "")) return first;
     const there = ask(site, sitePath).then((a) => (owner ? a : { ...a, data: notOwners(a.data, me) })).then(as);
     const quick = await Promise.race([here.then((a) => (a.ok ? a : there)), there.then((a) => (a.ok ? a : here))]);
     return quick.ok ? quick : here;
@@ -242,7 +262,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   function renew(key, q, here = false) {
     const as = here ? `${key} here` : key;
     if (!busy.has(as)) {
-      const job = work(q, here).then((a) => {
+      const job = work(q, here, !!store.answer(key)).then((a) => {
         const cache = a.headers["cache-control"], body = Buffer.from(JSON.stringify(a.data));
         const fresh = seconds(cache, "s-maxage") || seconds(cache, "max-age");
         // (my stats without the site's part of them, its points history, aren't kept in place of the ones with it)
@@ -271,8 +291,11 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
           return savedReply(row, age);
         }
       }
-      const a = await renew(key, q, here);
-      if (a.ok || !row) return reply(a);
+      // (slow: the old one now, and the new one the next time. Not after "reload", which is for the newest)
+      const job = renew(key, q, here), old = row && row.at >= renewed && !q.has("now");
+      const a = await (old ? Promise.race([job, wait(SLOW_MS)]) : job);
+      if (!a) job.catch(() => {});
+      if (a?.ok || !row) return reply(a);
       return savedReply(row, age, { "x-surf-saved": String(row.at) });
     },
     renewAll() {
