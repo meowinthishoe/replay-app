@@ -18,7 +18,7 @@ const pageAt = (path) => {
   if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["following", "following"], ["tonight", "tonight"], ["my-replays", "replays"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["my-replays", "replays"], ["faster", "faster"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
 function draw(s) {
@@ -54,6 +54,7 @@ $("who").addEventListener("click", () => (shown === "ask" ? $("me-q").focus() : 
 $("fold").addEventListener("click", () => surf.sidebar());
 for (const n of ["back", "forward", "reload"]) $(n).addEventListener("click", () => surf[n]());
 $("open-file").addEventListener("click", () => surf.openFile());
+$("second").addEventListener("click", () => surf.screen());
 
 // ── the search box ──
 const q = $("q"), found = $("found");
@@ -114,8 +115,21 @@ async function drawSettings() {
   $("used").textContent = `now: ${size(s.used)}.`;
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
+  $("overlay").checked = s.overlay.on;
+  $("overlay-at").hidden = !s.overlay.on || !!s.overlay.error;
+  $("overlay-url").textContent = s.overlay.url;
+  $("overlay-say").textContent = s.overlay.on && s.overlay.error ? `it couldn't be started: ${s.overlay.error}` : "";
   drawAlerts(s);
 }
+$("overlay").addEventListener("change", async (ev) => (await surf.set({ overlay: ev.target.checked }), drawSettings()));
+$("overlay-copy").addEventListener("click", async () => {
+  await surf.copy($("overlay-url").textContent);
+  $("overlay-say").textContent = "copied: in OBS, add a browser source with it, 420 wide and 720 high";
+});
+for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
+  $("backup-say").textContent = "";
+  $("backup-say").textContent = (await surf[what]()).said;
+});
 // ── notifications ──
 function drawAlerts(s) {
   $("tray").checked = s.tray;

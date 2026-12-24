@@ -1,0 +1,113 @@
+// What the app's own pages (src/links.js OWN_PAGES) have in common: making elements, times as text, asking the app, the
+// picture to share, and opening a run of mine in 3d.
+import { race } from "/__app/viewer.js";
+
+export const $ = (id) => document.getElementById(id);
+export const el = (tag, className = "", ...kids) => {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  n.append(...kids.filter((k) => k != null && k !== false && k !== ""));
+  return n;
+};
+export const button = (className, text, does) => {
+  const b = el("button", className, text);
+  b.type = "button";
+  b.addEventListener("click", does);
+  return b;
+};
+export const link = (className, text, href, title = "") => Object.assign(el("a", className, text), { href, title });
+export const mapLink = (map) => link("lib-map", map, `/surf/map/${encodeURIComponent(map.toLowerCase())}`, `${map}: its page`);
+export const chip = (text, more = "", title = "") => Object.assign(el("span", `surf-chip ${more}`.trim(), text), { title });
+export const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
+export const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
+export const fmt = (n) => Number(n).toLocaleString("en-US");
+export const many = (n, one, more = `${one}s`) => `${fmt(n)} ${n === 1 ? one : more}`;
+export const day = (d, hour = true) => (d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", ...(new Date(d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }), ...(hour && { hour: "numeric", minute: "2-digit" }) }).toLowerCase() : "");
+export const trackName = (t) => (t === "main" ? "" : `${t[0] === "s" ? "stage" : "bonus"} ${t.slice(1)}`);
+export const none = () => null;
+export const stored = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+export const ask = async (path, what) => {
+  const d = await (await fetch(path, what ? { method: "POST", body: JSON.stringify(what) } : {})).json();
+  if (d?.error) throw new Error(d.error);
+  return d;
+};
+// a row of [buttons], one of them on
+export function choices(box, options, on, does) {
+  box.replaceChildren(...options.map(([k, name]) => {
+    const b = button("more", `[${name}]`, () => {
+      for (const x of box.children) x.setAttribute("aria-pressed", String(x === b));
+      does(k);
+    });
+    b.setAttribute("aria-pressed", String(k === on));
+    return b;
+  }));
+}
+
+// opens the first of these runs of mine in 3d. ghosts: { hash, time, label }, beside the other runs · more: "&a=…&b=…", "&t=…"
+export async function watch(ids, tell, { ghosts = [], more = "" } = {}) {
+  tell("opening…");
+  try {
+    const { runs: files } = await ask("/__app/replays", { open: ids });
+    const [first, ...others] = files.filter((f, i) => files.findIndex((x) => x.hash === f.hash) === i);
+    race(first, [...others.map((f) => ({ hash: f.hash, time: f.time, label: `${f.mine ? "" : `${f.player} `}${clock(f.time)}` })), ...ghosts.filter((g) => g?.hash && g.hash !== first.hash)], more);
+  } catch (err) {
+    tell(`couldn't open it :( ${err.message}`);
+  }
+}
+
+// ── pictures to share ──
+export const INK = { back: "#1b1a1b", text: "#ece5e1", muted: "#a89a95", faint: "#8b7f7b", pink: "#e889d8" };
+// → { c: a canvas, g, text(t, x, y, size, colour, weight, align), fit(t, size, width, weight): the text, cut to a width }
+export function board(W, H) {
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), g = c.getContext("2d");
+  const font = (weight, size) => (g.font = `${weight} ${size}px "JetBrains Mono", monospace`);
+  g.fillStyle = INK.back;
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = INK.pink;
+  g.fillRect(0, 0, W, 8);
+  return {
+    c, g,
+    text(t, x, y, size, colour, weight = 700, align = "left") {
+      font(weight, size);
+      g.fillStyle = colour;
+      g.textAlign = align;
+      g.fillText(t, x, y);
+    },
+    fit(t, size, width, weight = 700) {
+      font(weight, size);
+      while (t.length > 1 && g.measureText(t).width > width) t = `${t.slice(0, -2)}…`;
+      return t;
+    },
+  };
+}
+// [[number, what it is]] in a row of their own
+export function numbersOn({ text, fit }, all, y, W) {
+  const each = (W - 120) / all.length;
+  all.forEach(([n, what], i) => {
+    text(fit(n, 44, each - 16, 800), 60 + i * each, y, 44, INK.pink, 800);
+    text(fit(what, 19, each - 16, 500), 60 + i * each, y + 32, 19, INK.muted, 500);
+  });
+}
+// the picture with its two buttons
+export function sharing(c, name, about) {
+  const note = el("span", "lib-say"), blob = new Promise((r) => c.toBlob(r, "image/png"));
+  note.setAttribute("role", "status");
+  c.className = "ton-picture";
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", about);
+  return [c, el("div", "lib-actions",
+    button("mm-vs-go", "copy picture", async () => {
+      note.textContent = await navigator.clipboard.write([new ClipboardItem({ "image/png": await blob })]).then(() => "copied: paste it anywhere", () => "couldn't copy it, save it instead");
+    }),
+    button("mm-vs-go", "save picture", async () => {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await blob), download: name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }), note)];
+}

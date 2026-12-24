@@ -31,8 +31,9 @@ input::placeholder { color: var(--faint); }
 
 .scroll { flex: 1; min-height: 0; margin: 8px -8px 0; padding: 0 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a373a transparent; }
 .scroll :focus-visible { outline-offset: -2px; } /* (inside: around it, the list would cut it off) */
-nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-nav a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
+nav a, nav button, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav button { width: 100%; background: none; text-align: left; }
+nav a:hover, nav button:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
 nav a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
 nav h2 { margin: 10px 0 4px; padding: 10px 10px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text); }
 #unseen { float: right; margin-left: 8px; padding: 0 7px; border-radius: 6px; background: var(--pick); color: var(--text); font-size: 11px; line-height: 19px; }
@@ -105,3 +106,7 @@ select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; ba
 .news li + li { margin-top: 8px; }
 .news li::before { content: "-"; position: absolute; left: 2px; color: var(--pink); }
 #news-all { margin-top: 14px; }
+#overlay-at { margin-top: 12px; }
+code { padding: 5px 9px; border-radius: 6px; background: #151415; color: var(--text); user-select: text; }
+[role="status"]:empty { display: none; }
+.inner section p:last-child { margin-bottom: 0; }

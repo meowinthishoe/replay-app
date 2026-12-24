@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>rivals · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/rivals-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">rivals</h2>
+        <p class="surf-all-note">someone you're close to: the maps they're ahead of you on, the ones you could take back first at the top.</p>
+        <div class="surf-sort" id="rivals-who" role="group" aria-label="who"></div>
+        <form class="lib-filters" id="rivals-form" autocomplete="off">
+          <input class="mm-vs-input" id="rivals-q" type="text" maxlength="200" spellcheck="false" placeholder="anyone else: a name, a steam or momentum profile link, or a steam id" aria-label="anyone else: a name, a profile link or a steam id" />
+          <button type="submit" class="mm-vs-go">show</button>
+        </form>
+        <div class="surf-sort" id="rivals-game" role="group" aria-label="game" hidden></div>
+        <p class="surf-all-note" id="rivals-note" role="status"></p>
+        <div id="rivals"></div>
+      </section>
+    </main>
+  </body>
+</html>

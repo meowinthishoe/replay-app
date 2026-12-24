@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>map diary · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/diary-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">map diary</h2>
+        <div id="diary-list">
+          <p class="surf-all-note" id="diary-note" role="status">looking at your runs…</p>
+          <form class="lib-filters" id="diary-form" autocomplete="off">
+            <input class="mm-vs-input" id="diary-q" type="text" maxlength="64" spellcheck="false" placeholder="a map, or a word in your notes" aria-label="search: a map, or a word in your notes" />
+          </form>
+          <ul class="lib-list" id="diary-maps"></ul>
+          <button type="button" class="more" id="diary-more" hidden>[show more]</button>
+        </div>
+        <div id="diary-map" hidden></div>
+      </section>
+    </main>
+  </body>
+</html>

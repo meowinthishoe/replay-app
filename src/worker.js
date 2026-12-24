@@ -1,6 +1,8 @@
 // A background process of the app (src/backend.js starts it), so working things out never makes the window stutter.
-// role "stats": /api/surf's answers and replay files. role "maps": converts maps; there can be a few.
+// role "stats": /api/surf's answers and replay files. role "maps": converts maps; there can be a few. role "runs": looks
+// at the movement in my own runs.
 import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { net } from "electron";
 import { Files } from "./files.js";
@@ -29,6 +31,13 @@ if (role === "maps") {
       return json(err.status || 502, { error: String(err.message || err).slice(0, 200) });
     }
   };
+} else if (role === "runs") {
+  const { studyRun } = await import("./study-run.js");
+  handle = async ({ path, wr }) => {
+    const theirs = wr ? await replays.momentum(wr).catch(() => null) : null, seen = studyRun(await readFile(path), theirs);
+    // (without the record's replay there's nothing to say yet: src/study.js asks again)
+    return { ...seen, again: !!wr && !theirs };
+  };
 } else {
   mkdirSync(dir, { recursive: true });
   const { Store } = await import("./store.js");
@@ -44,6 +53,8 @@ if (role === "maps") {
   const { default: surf } = await import("../site/api/surf.js");
   const { parseReplay } = await import("../site/public/surf-mtv.js");
   const { answers } = await import("./answers.js");
+  const { History } = await import("./history.js");
+  const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
     const res = await out(SITE + path, { signal: AbortSignal.timeout(60000), ...init });
@@ -106,6 +117,18 @@ if (role === "maps") {
       const record = track === "main" ? "wr" : `${track}_wr`;
       const [pb, wr] = await Promise.all([me.id == null ? null : one(track === "main" ? "pb" : track).catch(() => null), one(record).catch(() => new Promise((r) => setTimeout(r, 2000)).then(() => one(record))).catch((err) => (console.error("couldn't read the record:", err.message), null))]);
       return { pb, wr };
+    },
+    // every run of mine on Momentum: [{ map, time, date, track }], newest first (map: null when it isn't on its list)
+    async history() {
+      const [runs, list] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null)]);
+      const names = new Map((list || []).map((m) => [m.id, m.map.toLowerCase()]));
+      return runs.map(([, id, kind, num, time, date]) => ({ map: names.get(id) || null, time, date, track: kind === 1 ? `s${num}` : kind === 2 ? `b${num}` : "main" }));
+    },
+    // the hash of a map's world record's replay, or null: it has none
+    async record({ map }) {
+      const d = JSON.parse((await local(`/api/surf?share=${encodeURIComponent(map)}&track=wr`)).body.toString()), hash = /\/runs\/([0-9a-f]{40})$/.exec(d.replay || "")?.[1];
+      if (!hash && !/^(?:No |Momentum has no)/.test(d.error || "")) throw new Error(d.error || "no answer");
+      return hash || null;
     },
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {

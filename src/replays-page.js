@@ -1,50 +1,16 @@
 // The replays in Momentum Mod's folder (/surf?my-replays): watch one, race a few of the same map against each other, and
 // see where a run lost its time (&recap=<id>, which the notification after a run opens too). Read by src/library.js.
 import { race } from "/__app/viewer.js";
+import { $, ask, button, chip, clock, day, el, link, signed, trackName, watch } from "/__app/kit.js";
 
-const $ = (id) => document.getElementById(id);
-const el = (tag, className = "", ...kids) => {
-  const n = document.createElement(tag);
-  if (className) n.className = className;
-  n.append(...kids.filter((k) => k != null && k !== false));
-  return n;
-};
-const button = (className, text, does) => {
-  const b = el("button", className, text);
-  b.type = "button";
-  b.addEventListener("click", does);
-  return b;
-};
-const chip = (text, more = "") => el("span", `surf-chip ${more}`.trim(), text);
-const clock = (t) => `${t >= 60 ? `${Math.floor(t / 60)}:` : ""}${(t % 60).toFixed(3).padStart(t >= 60 ? 6 : 1, "0")}`;
-const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
-const day = (d) => (d ? new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", ...(new Date(d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }), hour: "numeric", minute: "2-digit" }).toLowerCase() : "");
-const trackName = (t) => (t === "main" ? "" : `${t[0] === "s" ? "stage" : "bonus"} ${t.slice(1)}`);
 const MOST = 6, SHOWN = 100;
 
-async function say(what = null) {
-  const res = await fetch("/__app/replays", what ? { method: "POST", body: JSON.stringify(what) } : {});
-  const d = await res.json();
-  if (d.error) throw new Error(d.error);
-  return d;
-}
+const say = (what) => ask("/__app/replays", what);
 
 let runs = [], who = "mine", sort = "date", shown = SHOWN;
 const picked = new Set();
 const query = () => $("lib-q").value.trim().toLowerCase();
 const byId = (id) => runs.find((r) => r.id === id);
-
-// opens the first one; the rest are ghosts in it. more: a loop (&a=…&b=…)
-async function watch(ids, tell, more = "") {
-  tell("opening…");
-  try {
-    const { runs: files } = await say({ open: ids });
-    const [first, ...others] = files.filter((f, i) => files.findIndex((x) => x.hash === f.hash) === i);
-    race(first, others.map((f) => ({ hash: f.hash, time: f.time, label: `${f.mine ? "" : `${f.player} `}${clock(f.time)}` })), more);
-  } catch (err) {
-    tell(`couldn't open it :( ${err.message}`);
-  }
-}
 
 // ── the list ──
 function visible() {
@@ -72,7 +38,7 @@ function row(r, best) {
   li.append(...[
     el("label", "lib-pick", box), map, r.track !== "main" && chip(trackName(r.track), "dim"), el("span", "lib-time", clock(r.time)),
     best.get(`${r.map} ${r.track}`) === r.id && Object.assign(chip("fastest here"), { title: `the fastest of ${r.mine ? "your" : "these"} runs in the folder` }), !r.mine && chip(r.player || "somebody", "dim"), el("span", "lib-date", day(r.date)), note,
-    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more", "[recap]", () => showRecap(r.id))),
+    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more", "[recap]", () => showRecap(r.id)), link("more", "[diary]", `/surf?diary&map=${encodeURIComponent(r.map)}`, "your notes and every run on this map")),
   ].filter(Boolean));
   return li;
 }
@@ -133,16 +99,30 @@ async function showRecap(id) {
       tell(`couldn't open it :( ${err.message}`);
     }
   };
+  // (a stage to get better at: the list's on "get faster")
+  const practice = button("mm-vs-go", "practice this", async () => {
+    practice.disabled = true;
+    try {
+      const said = await ask("/__app/faster", { add: { recap: run.id, i: worst.i } });
+      note.replaceChildren(said.already ? "it's on your " : "added to your ", link("", "practice list", "/surf?faster"));
+    } catch (err) {
+      practice.disabled = false;
+      tell(err.message);
+    }
+  });
+  practice.title = "puts it on your practice list, ticked off once you're faster there than your best";
   const bad = worst && rows[worst.i], round = (t) => Math.round(t * 1000) / 1000;
   const table = el("table", "lib-table", el("thead", "", el("tr", "", ...["", "time", pb && (d.isPb ? "vs old pb" : "vs pb"), wr && "vs wr"].filter((x) => x != null && x !== false).map((t) => el("th", "", t)))));
   const cell = (v) => el("td", v == null ? "" : v <= 0 ? "lib-won" : "lib-lost", v == null ? "–" : signed(v));
   table.append(el("tbody", "", ...rows.map((r, i) => el("tr", worst?.i === i ? "worst" : "", el("td", "", r.label), el("td", "", r.secs == null ? "–" : clock(r.secs)), pb && cell(r.pb), wr && cell(r.wr)))));
+  const sum = run.track === "main" && (await ask("/__app/faster", { map: run.map }).catch(() => null))?.best;
   box.replaceChildren(...[
     el("div", "lib-recap-head", el("h3", "surf-sub", `${run.map}${run.track === "main" ? "" : ` ${trackName(run.track)}`}`), el("span", "lib-time", clock(run.time)), d.isWr && chip("the wr!", "lib-won"), !d.isWr && d.isPb && pb && chip("new pb", "lib-won"), vs(d.vsPb, d.isPb ? "vs old pb" : "vs pb"), vs(d.vsWr, "vs wr"), el("span", "lib-date", day(run.date)), close),
     bad ? el("p", "lib-worst", `most time lost ${/^to /.test(bad.label) ? `on the way ${bad.label}` : `in ${bad.label}`}: ${signed(worst.lost)} against ${worst.vs === "pb" ? "your pb" : "the wr"}`) : "",
     table,
+    sum?.runs > 1 && sum.total != null && sum.gap > 0 ? el("p", "surf-all-note", `your best on each part, over ${sum.runs} saved runs, adds up to ${clock(sum.total)}. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(run.map)}`)) : "",
     !wr && !d.isWr ? el("p", "surf-all-note", `the record couldn't be read right now${pb ? "" : ", and there's no pb of yours to compare it with yet"}`) : "",
-    el("div", "lib-actions", bad && button("mm-vs-go", `loop ${bad.label.replace(/^to /, "the way to ")}`, () => open(`&a=${round(bad.from)}&b=${round(bad.to)}`)), button("mm-vs-go", "watch it", () => open()), note),
+    el("div", "lib-actions", bad && button("mm-vs-go", `loop ${bad.label.replace(/^to /, "the way to ")}`, () => open(`&a=${round(bad.from)}&b=${round(bad.to)}`)), bad && run.track === "main" && practice, button("mm-vs-go", "watch it", () => open()), note),
   ].filter(Boolean));
 }
 

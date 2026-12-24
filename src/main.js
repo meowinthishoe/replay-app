@@ -1,27 +1,32 @@
 // The app's window: a sidebar (src/shell) next to the site's surf pages. Those come from the copy in site/ and are
 // answered on this computer (src/backend.js), at the site's own address, so their links work anywhere.
 import { createReadStream, mkdirSync, readFileSync, statSync } from "node:fs";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
+import { PAGE_KEYS, backup, readBackup } from "./backup.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Look } from "./look.js";
+import { Mine } from "./mine.js";
 import { SITE } from "./net.js";
+import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
 import { Pictures } from "./pictures.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
+import { Practice } from "./practice.js";
 import { Settings, withRecent } from "./settings.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
 import { CONNECT, serversIn } from "./servers.js";
 import { momentumReplays, replaysIn } from "./steam.js";
+import { Study } from "./study.js";
 import { Updates, updaterFor } from "./updates.js";
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -43,7 +48,8 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null;
+let second = null; // the second screen's window
 let tray = null; // its icon next to the clock
 let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
 let covered = false; // the window can't be seen, says the sidebar (minimized, or all of it behind another one)
@@ -81,7 +87,7 @@ app.on("window-all-closed", () => {
   settings.set({ trayTold: true });
   tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings" });
 });
-app.on("quit", () => backend?.stop());
+app.on("quit", () => (backend?.stop(), overlay?.set(false)));
 
 async function start() {
   const dir = app.getPath("userData");
@@ -115,11 +121,7 @@ async function start() {
   });
   alerts = new Alerts({
     settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
-    servers: async () => {
-      const res = await outside(CONNECT, { headers: { RSC: "1" } });
-      if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
-      return serversIn(await res.text());
-    },
+    servers,
   });
   library = new Library({
     file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
@@ -128,6 +130,11 @@ async function start() {
       page?.webContents.send("replays");
     },
   });
+  practice = new Practice({ settings, library, done: practiced });
+  const study = new Study({ file: join(dir, "surf", "study.json"), library, look: (what) => backend.study(what), record: (map) => backend.job("record", { map }) });
+  mine = new Mine({ settings, library, practice, study, recapOf, history: () => backend.job("history") });
+  overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
+  overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
   Menu.setApplicationMenu(menu());
   drawTray();
   createWindow();
@@ -146,6 +153,30 @@ async function start() {
 // an answer of /api/surf's, for the app itself. quiet: nobody is waiting for it, and only this computer is asked
 async function askHere(path, quiet = false) {
   return JSON.parse(Buffer.from((await backend.request({ method: "GET", url: SITE + path, headers: {}, quiet, here: quiet })).body).toString());
+}
+
+// ksf's servers right now
+async function servers() {
+  const res = await outside(CONNECT, { headers: { RSC: "1" } });
+  if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
+  return serversIn(await res.text());
+}
+
+// ── the second screen ── a small window of its own, for next to the game
+function openScreen() {
+  if (second) return second.isMinimized() ? second.restore() : second.focus();
+  const was = settings.get("screen"), seen = was && screen.getAllDisplays().some(({ workArea: a }) => was.x < a.x + a.width - 60 && was.x + was.width > a.x + 60 && was.y >= a.y - 20 && was.y < a.y + a.height - 60);
+  second = new BrowserWindow({
+    width: was?.width || 420, height: was?.height || 720, ...(seen && { x: was.x, y: was.y }), minWidth: 260, minHeight: 200, title: "Surf: second screen", backgroundColor: "#1b1a1b", autoHideMenuBar: true, alwaysOnTop: !!was?.top,
+    ...(!mac && { icon: here("shell/icon.png") }), webPreferences: { session: ses, sandbox: true, contextIsolation: true, spellcheck: false },
+  });
+  const w = second, keep = () => settings.set({ screen: { ...w.getNormalBounds(), top: w.isAlwaysOnTop() } });
+  w.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  w.webContents.on("context-menu", () => Menu.buildFromTemplate([{ label: "Stay over other windows", type: "checkbox", checked: w.isAlwaysOnTop(), click: (item) => (w.setAlwaysOnTop(item.checked), keep()) }]).popup({ window: w }));
+  w.on("close", keep);
+  w.on("closed", () => (second = null));
+  w.loadURL(`${SITE}/surf?second-screen`);
 }
 
 // ── next to the clock, and notifications ──
@@ -170,6 +201,7 @@ function drawTray() {
     { label: "Open Surf", click: show },
     { label: "Tonight", click: () => openAt("/surf?tonight") },
     { label: "Your replays", click: () => openAt("/surf?my-replays") },
+    { label: "Second screen", click: openScreen },
     ...(last ? [{ label: `Replay finder: ${last}`, click: findLast }] : []),
     { type: "separator" },
     { label: "Settings…", click: openSettings },
@@ -221,8 +253,13 @@ const recapRows = (run, pb, wr) => {
   const r = recap(run, { pb, wr });
   return { rows: r.rows, vsPb: r.pb, vsWr: r.wr, worst: r.worst };
 };
+// something on the practice list is done (not told about when it was a run from earlier, with the app closed)
+function practiced(x) {
+  if (Date.now() - x.done.at < 3600000) tell({ title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster" });
+}
 // the game has just saved a run of mine
 async function ran(run) {
+  practice.check();
   if (settings.get("alerts").runs === false) return;
   const d = await recapOf(run.id).catch(() => null), worst = d?.worst && d.rows[d.worst.i];
   tell({
@@ -344,6 +381,8 @@ async function answer(request) {
       return jpeg ? new Response(jpeg, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=604800" } }) : new Response(null, { status: 404 });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
     if (path === "/__app/tonight") return Response.json(tonight(await posted()));
@@ -700,11 +739,16 @@ on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
+  overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
 on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });
     await files.prune(changes.keepGB * 1e9);
+  }
+  if (typeof changes?.overlay === "boolean") {
+    settings.set({ overlay: changes.overlay });
+    await overlay.set(changes.overlay);
   }
   if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
   if (["people", "places", "goals", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
@@ -712,6 +756,49 @@ on("set", async (changes) => {
   if (Array.isArray(changes?.serverMaps)) settings.set({ serverMaps: changes.serverMaps.map((m) => String(m).toLowerCase()).filter((m) => /^[\w.-]{1,64}$/.test(m)).slice(0, 30) });
 });
 on("clear-files", () => files.clear());
+on("screen", openScreen);
+on("copy", (text) => clipboard.writeText(String(text).slice(0, 500)));
+// everything that's only here, in a file (src/backup.js). → { said }: what to show
+on("backup", async () => {
+  const { filePath } = await dialog.showSaveDialog(win, { title: "Save a backup", defaultPath: join(app.getPath("documents"), `surf backup ${new Date().toLocaleDateString("en-CA")}.json`), filters: [{ name: "Surf backup", extensions: ["json"] }] });
+  if (!filePath) return { said: "" };
+  try {
+    await writeFile(filePath, backup(settings, await pageKept()));
+    return { said: `saved as ${filePath}` };
+  } catch (err) {
+    return { said: `couldn't save it: ${err.message}` };
+  }
+});
+on("restore", async () => {
+  const { filePaths } = await dialog.showOpenDialog(win, { title: "Open a backup", properties: ["openFile"], filters: [{ name: "Surf backup", extensions: ["json"] }] });
+  if (!filePaths[0]) return { said: "" };
+  try {
+    if ((await stat(filePaths[0])).size > 20e6) throw new Error("that isn't a backup of this app");
+    const back = readBackup(await readFile(filePaths[0], "utf8")), n = Object.keys(back.settings).length;
+    if (!n) throw new Error("there's nothing in it that can be put back");
+    const { response } = await dialog.showMessageBox(win, {
+      type: "question", buttons: ["Put it back", "Cancel"], defaultId: 0, cancelId: 1, noLink: true, message: `Put back the backup${back.made ? ` from ${new Date(back.made).toLocaleDateString()}` : ""}?`,
+      detail: "Your goals, notes, practice list, the players you follow and whose app it is now are replaced by the ones in it.",
+    });
+    if (response !== 0) return { said: "" };
+    await putBack(back);
+    return { said: `it's all back${back.left.length ? `, except for ${back.left.join(", ")}: that part of the file is damaged` : ""}` };
+  } catch (err) {
+    return { said: `couldn't put it back: ${err.message}` };
+  }
+});
+// what the pages keep in their own storage (goals)
+const inPage = (code) => (page ? page.webContents.executeJavaScript(code) : Promise.reject(new Error("no page is open yet, try again in a moment")));
+const pageKept = () => inPage(`Object.fromEntries(${JSON.stringify(PAGE_KEYS)}.map((k) => [k, localStorage.getItem(k)]))`);
+async function putBack({ settings: parts, page: kept }) {
+  await inPage(`for (const [k, v] of Object.entries(${JSON.stringify(kept)})) localStorage.setItem(k, v)`);
+  settings.set({ ...parts, ...(parts.me && { asked: true }) });
+  if (parts.me) backend.setMe(whoAmI());
+  recaps.clear();
+  following.forgetMine();
+  load(home());
+  tellShell();
+}
 on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings" }));
 on("pick-replays-folder", async () => {
   const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory", "createDirectory"] });

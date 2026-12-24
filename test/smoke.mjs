@@ -1,6 +1,6 @@
 // Starts the real app and checks the things that matter on every system: the first start's question, my stats, goals,
-// following somebody, a 3D replay, a replay file from the computer, the ones in the game's folder, tonight, the search box,
-// porting a map, staying in the tray. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
+// following somebody, a 3D replay, a replay file from the computer, the ones in the game's folder, tonight, the app's own
+// pages, the second screen, a backup, the search box, porting a map, staying in the tray. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
 // Needs a connection. Pictures of what it saw go to test-output/.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -174,6 +174,61 @@ try {
       await until(`a list for ${game}`, () => page(`!document.getElementById("list-new").disabled && [...document.querySelectorAll("#list small")].length > 0 && [...document.querySelectorAll("#list small")].every((x) => x.textContent.endsWith("· ${game}"))`));
     }
     await shoot("tonight");
+  });
+  await step("practice, best times, the diary, my year, servers and rivals", async () => {
+    const open = async (name, css, what) => {
+      await shell.click(`#nav a[data-page=${name}]`);
+      await until(what, () => page(`document.querySelectorAll(${JSON.stringify(css)}).length > 0`));
+      await shoot(name);
+    };
+    await open("faster", "#practice-note:not(:empty)", "get faster");
+    // (looked at in the background: a run that can't be read would never get done)
+    await until("the runs looked at", () => page(`fetch("/__app/faster").then((r) => r.json()).then((d) => d.study.left === 0)`));
+    await open("diary", "#diary-maps li", "the diary's maps");
+    await page(`document.querySelector("#diary-maps a").click()`);
+    await until("a map's notes", () => page(`!!document.querySelector(".diary-text")`));
+    await page(`(() => { const t = document.querySelector(".diary-text"); t.value = "from the smoke test"; t.dispatchEvent(new Event("input")); })()`);
+    await until("the note kept", () => page(`document.querySelector(".diary-text + .lib-say").textContent === "saved"`));
+    await shoot("diary-map");
+    await open("year", ".year-days", "the calendar");
+    await open("ksf-servers", "#servers li", "the servers");
+    await open("rivals", "#rivals-who button", "who I follow");
+    await page(`document.querySelector("#rivals-who button").click()`);
+    await until("the maps we've both finished", () => page(`/in common/.test(document.getElementById("rivals-note").textContent)`), 90000);
+    if (/object/.test(await page(`document.getElementById("rivals").textContent`))) throw new Error("the times aren't times");
+    await shoot("rivals");
+  });
+  await step("the second screen, in its window and for OBS", async () => {
+    await shell.click("#second");
+    const second = await until("its window", async () => app.windows().find((w) => w.url().includes("second-screen")));
+    await until("what's on it", () => second.evaluate(`!!document.querySelector("section, .quiet") && !/looking/.test(document.body.textContent)`));
+    await second.screenshot({ path: join(OUT, "screen.png") });
+    await second.close();
+    await shell.click("#settings");
+    await shell.click("#overlay");
+    await shell.waitForSelector("#overlay-at:not([hidden])");
+    const url = await shell.textContent("#overlay-url"), said = await (await fetch(`${url}__app/screen`)).json();
+    if (!said.at) throw new Error("the page for OBS says nothing");
+    await shell.click("#overlay");
+    await shell.waitForFunction(() => document.getElementById("overlay-at").hidden);
+    if (await fetch(url).then(() => true, () => false)) throw new Error("it's still there after it was turned off");
+  });
+  await step("a backup, and back", async () => {
+    const file = join(data, "backup.json");
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showSaveDialog = async () => ({ filePath: file });
+      dialog.showOpenDialog = async () => ({ filePaths: [file] });
+      dialog.showMessageBox = async () => ({ response: 0 });
+    }, file);
+    await shell.click("#backup");
+    await shell.waitForFunction(() => /^saved/.test(document.getElementById("backup-say").textContent));
+    const d = JSON.parse(readFileSync(file, "utf8"));
+    if (!/600/.test(d.page["surf-goals"]) || !Object.values(d.settings.notes).some((n) => n.text === "from the smoke test") || !d.settings.following.length) throw new Error("something isn't in the backup");
+    const [map] = Object.keys(d.settings.notes);
+    d.settings.notes[map].text = "from the backup";
+    writeFileSync(file, JSON.stringify(d));
+    await shell.click("#restore");
+    await until("the note from the backup", () => page(`fetch("/__app/diary", { method: "POST", body: JSON.stringify({ map: ${JSON.stringify(map)}, note: null }) }).then((r) => r.json()).then((d) => d.note === "from the backup")`));
   });
   await step("a ksf map, straight into momentum mod", async () => {
     await shell.click("#nav a[data-page=port]");

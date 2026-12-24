@@ -44,12 +44,13 @@ export function partOf(path) {
 }
 // the players followed, on a page of the app's own (src/following.html)
 export const isFollowing = (path) => !!surfQuery(path)?.has("following");
-// the other pages of its own: the replays in the game's folder, and tonight (what was played, what to play)
-export const ownPage = (path) => ["following", "my-replays", "tonight"].find((k) => surfQuery(path)?.has(k)) || null;
+// the pages of its own (src/pages.js OWN)
+export const OWN_PAGES = ["following", "rivals", "my-replays", "faster", "diary", "tonight", "year", "ksf-servers", "second-screen"];
+export const ownPage = (path) => OWN_PAGES.find((k) => surfQuery(path)?.has(k)) || null;
 // the pages that are about me: my stats, the search in my maps, and ksf's "you vs me"
 export const needsMe = (path) => {
   const q = surfQuery(path), part = partOf(path);
-  if (isFollowing(path) || ownPage(path) === "my-replays") return false;
+  if (isFollowing(path) || ["my-replays", "diary", "ksf-servers", "second-screen"].includes(ownPage(path))) return false;
   if (!q || part !== "momentum") return part === "mine" || part === "compare";
   return ![...q.keys()].some((k) => TOOLS.includes(k) || k === "map" || k === "map-page");
 };

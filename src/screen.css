@@ -1,0 +1,26 @@
+/* the second screen (screen.html): read from a distance, in a window of any size or in OBS */
+:root { --text: #ece5e1; --muted: #a89a95; --pink: #e889d8; --won: #7ee08a; --lost: #ff9d94; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { font-size: clamp(11px, 3.8vw, 26px); scrollbar-width: none; }
+body { margin: 0; padding: 1.1rem 1.2rem; background: #1b1a1b; color: var(--text); font: 500 1rem/1.4 "JetBrains Mono", monospace; }
+/* in OBS it lies over the game */
+.obs body { background: transparent; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.obs section { background: rgba(27, 26, 27, .78); }
+section { margin: 0 0 .8rem; padding: .8rem 1rem; border-radius: .7rem; background: #262325; }
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1 { font-size: 1.15rem; overflow-wrap: anywhere; }
+h1 small { color: var(--muted); font-weight: 500; }
+h2 { margin-bottom: .35rem; font-size: .8rem; font-weight: 600; color: var(--muted); }
+ul { list-style: none; }
+li { display: flex; justify-content: space-between; gap: 1em; }
+li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.time { font-size: 3rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tag { color: var(--pink); font-weight: 700; }
+.vs { display: flex; flex-wrap: wrap; gap: .1em 1.2em; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs small { font-size: .85rem; font-weight: 500; color: var(--muted); }
+.won { color: var(--won); }
+.lost { color: var(--lost); }
+.worst { margin-top: .4rem; }
+.quiet, .done { color: var(--muted); }
+.done > :first-child { text-decoration: line-through; }

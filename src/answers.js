@@ -35,7 +35,7 @@ export function answerKey(q) {
   return `/api/surf?${new URLSearchParams(p)}`;
 }
 const SLOW_MS = 4000; // then the last answer is shown, if there is one
-const FIRST_MS = 20000; // and without one the site is asked too
+const FIRST_MS = 45000; // and without one the site is asked too (comparing two players can take half of that the first time)
 const SITE_MS = 3600000; // it saves my points once an hour
 // an answer that stays the same whoever is asked, the site too: no such map, no pb on it, …
 const FINAL = /^(?:Bad |No (?!Momentum Mod account)|That |Type |Set |Second player|I don't have|Momentum has no|ksf has no|Couldn't find)|hasn't played on ksf\.$|haven't played|ksf doesn't have/;
