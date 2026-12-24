@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { background, gate, kind } from "../src/gate.js";
+import { background, call, gate, kind } from "../src/gate.js";
 
 const at = (what) => `https://api.momentum-mod.org/v1/runs?${what}`;
 
@@ -66,6 +66,22 @@ test("background work leaves room, and what's on screen goes ahead of it", async
   assert.ok(r.seen.filter((s) => s.url.includes("?b") && s.at < first + 59000).length <= 131);
   await r.run(() => quiet === 180);
   assert.equal(quiet, 180);
+});
+
+test("a page that asks a lot leaves room for the next click, and gets everything in the end", async () => {
+  const r = rig();
+  let many = 0, asked = null;
+  call.run(new Map(), () => {
+    for (let i = 0; i < 300; i++) r.ask(at(`m${i}`)).then(() => many++);
+  });
+  await r.run(() => many >= 170);
+  const t = r.clock();
+  call.run(new Map(), () => r.ask(at("click"))).then(() => (asked = r.clock()));
+  await r.run(() => asked);
+  assert.ok(asked - t < 1500, `took ${asked - t} ms`);
+  await r.run(() => many === 300);
+  assert.equal(many, 300);
+  assert.equal(r.refused.length, 0);
 });
 
 test("something else used the minute up: waits for the next one and asks again", async () => {

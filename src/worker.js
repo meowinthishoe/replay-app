@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { net } from "electron";
 import { Files } from "./files.js";
-import { API, background, gate } from "./gate.js";
+import { API, background, call as asking, gate } from "./gate.js";
 import { HASH, SITE, STORE_URL, call, install, replayFiles, sha1 } from "./net.js";
 
 // (a Momentum ID nobody has: a player without runs, for when nobody said who they are)
@@ -297,13 +297,13 @@ if (role === "maps") {
       const list = d.mine ? null : await all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null);
       return { momentum: { ...d, tier: list?.find((m) => m.id === id)?.tier ?? null } };
     },
-    // the same for my best possible times, kept for a day. maps: [{ map, secs, pb: my best run's time }]
-    worth: ({ maps }) => forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs)),
+    // the same for my best possible times, kept for a day, in the background: there can be many. maps: [{ map, secs, pb: my best run's time }]
+    worth: ({ maps }) => background.run(true, () => forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs))),
     // how fast each map's record left the start, kept for a week
-    recordStarts: ({ maps }) => forMaps("starts", maps.map((map) => ({ map })), 7 * 24 * HOUR, () => "", async (id) => {
+    recordStarts: ({ maps }) => background.run(true, () => forMaps("starts", maps.map((map) => ({ map })), 7 * 24 * HOUR, () => "", async (id) => {
       const d = await recordStart(id, { get, fetch: out, parse: parseReplay });
       return d && { ...d, mine: d.user === me.id };
-    }),
+    })),
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {
       const run = parseReplay(await replays.momentum(hash));
@@ -337,7 +337,7 @@ process.parentPort.on("message", async ({ data: { id, ...req } }) => {
   // (src/backend.js: can it be let go?)
   if (req.idle) return process.parentPort.postMessage({ id, result: !asked && !working() });
   try {
-    process.parentPort.postMessage({ id, result: await handle(req) });
+    process.parentPort.postMessage({ id, result: await asking.run(new Map(), () => handle(req)) });
   } catch (err) {
     process.parentPort.postMessage({ id, error: String(err?.message || err).slice(0, 300) });
   }
