@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-DHBFGHXM.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-W7T5YZHZ.js";
 import "../lib/shared-BVSX3JX5.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -309,7 +309,7 @@ async function handler(req, res) {
   }
   const all = q.get("all") === "1";
   const step = q.get("step") === "1";
-  const data = await getSurf(env, { all, step });
+  const data = await getSurf(env, { all, step, both: q.get("both") === "1" });
   const failed = (data.ksf?.error ?? true) && data.momentum?.error;
   res.setHeader("Cache-Control", failed ? "public, s-maxage=30" : step ? "public, s-maxage=10" : all ? "public, s-maxage=1800, stale-while-revalidate=3600" : data.momentum?.pending > 0 ? "public, s-maxage=15" : "public, s-maxage=300, stale-while-revalidate=21600");
   res.end(JSON.stringify(data));

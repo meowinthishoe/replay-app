@@ -408,6 +408,7 @@ function ksfRankLabel(rank) {
 var noSecs = ({ secs, ...m }) => m;
 var KSF_LAST = "surf:ksf:last";
 var KSF_LAST_MAX = 6 * 60 * 60 * 1e3;
+var KSF_NOW_MS = 60 * 1e3;
 var ksfSecs = (s) => {
   if (typeof s !== "string") return null;
   let t = 0, any = false;
@@ -427,9 +428,18 @@ function ksfMark(out, at) {
   return { play: ksfSecs(out?.stats?.playtime), online: ago == null ? null : at - ago * 1e3, newest: Math.max(0, ...(out?.recent || []).map((r) => r.date || 0)) };
 }
 var ksfBehind = (a, b) => a.play != null && b.play != null && a.play < b.play || a.newest < b.newest || a.online != null && b.online != null && a.online < b.online - 2 * 60 * 1e3;
-async function getKsf(env = {}, who = null, records = null) {
+async function getKsf(env = {}, who = null, records = null, { maxAge = 0 } = {}) {
   if (who) return readKsf(env, who, records);
   const db = redis(env);
+  const asKept = (saved2) => {
+    const kept = saved2.data;
+    if (kept?.stats && saved2.mark?.online != null) kept.stats.lastOnline = ksfAgo((Date.now() - saved2.mark.online) / 1e3);
+    return kept;
+  };
+  if (maxAge && db) {
+    const kept = await pipeline(db, [["GET", KSF_LAST]]).then(([raw]) => JSON.parse(raw || "null")).catch(() => null);
+    if (kept?.data && Date.now() - kept.at < maxAge) return asKept(kept);
+  }
   const savedP = db ? pipeline(db, [["GET", KSF_LAST]]).then(([raw]) => JSON.parse(raw || "null")).catch(() => null) : null;
   let at = Date.now();
   let recs = records || ksfRecords(env);
@@ -444,11 +454,7 @@ async function getKsf(env = {}, who = null, records = null) {
     recs.catch(() => {
     });
     const again = await readKsf(env, null, recs).catch(() => null);
-    if (!again || !current(again, at)) {
-      const kept = saved.data;
-      if (kept?.stats && saved.mark.online != null) kept.stats.lastOnline = ksfAgo((Date.now() - saved.mark.online) / 1e3);
-      return kept;
-    }
+    if (!again || !current(again, at)) return asKept(saved);
     out = again;
   }
   out.points = await ksfPoints(env, db, out.stats?.points, (await recs.catch(() => null))?.maps).catch(() => null);
@@ -725,6 +731,10 @@ var STEP_MAPS = 10;
 var STEP_LOCK_S = 15;
 var STEP_BUDGET_MS = 6e3;
 var RANK_STALE_MS = 24 * 60 * 60 * 1e3;
+var SHOWN_STALE_MS = 2 * 60 * 1e3;
+var NEW_MAP_STALE_MS = 30 * 60 * 1e3;
+var NEW_MAP_MS = 14 * 24 * 60 * 60 * 1e3;
+var rankMaxAge = (e, now = Date.now()) => e?.beta || e?.approved && now - e.approved < NEW_MAP_MS ? NEW_MAP_STALE_MS : RANK_STALE_MS;
 var SURF = 1;
 var POINTS_HISTORY = { ksf: "points4", ksf1: "points3", mm: "mmxp1" };
 var POINTS_MAPS_DAYS = 9;
@@ -1153,9 +1163,10 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const ranked1 = (old, e) => {
     if (db && leftBoard(old, e) && !(kept.get(e.mapID)?.time === old.time)) leftBeta.push(old);
   };
+  const shownAge = step && !guest ? SHOWN_STALE_MS : 6 * 60 * 60 * 1e3;
   const live = newest.slice(0, db ? MOMENTUM_SHOWN : MOMENTUM_RANKED);
   await Promise.all(live.map(async (r) => {
-    if (fresh(store.get(r.mapID), r, 6 * 60 * 60 * 1e3)) return;
+    if (fresh(store.get(r.mapID), r, shownAge)) return;
     const e = await rankRun(r, userID, limit, store.get(r.mapID));
     ranked1(store.get(r.mapID), e);
     store.set(r.mapID, e);
@@ -1187,7 +1198,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
           });
         }
       }
-      const todo = every.filter((r) => !fresh(store.get(r.mapID), r, RANK_STALE_MS)).sort((a, b) => (store.has(a.mapID) ? 1 : 0) - (store.has(b.mapID) ? 1 : 0)).slice(0, guest && !step ? 0 : STEP_MAPS);
+      const todo = every.filter((r) => !fresh(store.get(r.mapID), r, guest ? RANK_STALE_MS : rankMaxAge(store.get(r.mapID)))).sort((a, b) => (store.has(a.mapID) ? 1 : 0) - (store.has(b.mapID) ? 1 : 0)).slice(0, guest && !step ? 0 : STEP_MAPS);
       const started = Date.now();
       const checkWrs = full?.complete && !(guest && !step);
       const wrFirst2 = checkWrs && wrPending > 0 && todo.every((r) => store.has(r.mapID));
@@ -3528,10 +3539,14 @@ function demoAll() {
     return { map: m.map, mapID: 100 + i, image: null, url: null, num: 1 + i % 2, time: fmtTime(9 + i * 2.3), date: m.date - DAY2, tier, letter, points: BONUS_POINTS[letter] };
   }) } };
 }
-async function getSurf(env = {}, { all = false, step = false } = {}) {
+async function getSurf(env = {}, { all = false, step = false, both = false } = {}) {
   const wrap = (p) => p.catch((err) => ({ error: String(err.message || err).slice(0, 200) }));
   if (step) {
-    if (env.DEMO === "1") return { momentum: demo().momentum };
+    if (env.DEMO === "1") return both ? demo() : { momentum: demo().momentum };
+    if (both) {
+      const [ksf2, momentum3] = await Promise.all([wrap(getKsf(env, null, null, { maxAge: KSF_NOW_MS })), wrap(getMomentum(env, { step: true, withHistory: true }))]);
+      return { ksf: ksf2, momentum: momentum3 };
+    }
     const [momentum2] = await Promise.all([wrap(getMomentum(env, { step: true, withHistory: true })), keepKsfPoints(env).catch(() => {
     })]);
     return { momentum: momentum2 };
