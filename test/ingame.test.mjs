@@ -52,7 +52,7 @@ test("discord: says hello, then where I am, once each time it's different", asyn
   });
   const d = new Discord({ paths: [join(tmpdir(), "nobody-here"), at.path], pid: 5 }), on = activityOf({ map: "surf_a", tier: 3, server: "EU", since: 1000, known: true, pb: { time: 62.5, label: "g2" } });
   try {
-    assert.deepEqual(on, { details: "surf_a · tier 3", state: "pb 1:02.500 · g2", timestamps: { start: 1000 } });
+    assert.deepEqual(on, { details: "surf_a", state: "tier 3 · pb 1:02.500 (g2)", assets: { large_image: "ksf", large_text: "ksf EU" }, timestamps: { start: 1000 } });
     assert.deepEqual([await d.there(), await new Discord({ paths: [join(tmpdir(), "nobody-here")] }).there()], [true, false]);
     assert.equal(await d.show(ID, null), false);
     assert.equal(at.got.length, 0); // (nothing to say: it isn't even opened)
@@ -86,21 +86,28 @@ test("discord: not open, or an application it doesn't know", async () => {
   assert.match(APP, /^\d{17,20}$/);
   assert.equal(pipes("win32")[0], "\\\\?\\pipe\\discord-ipc-0");
   assert.ok(pipes("linux", { XDG_RUNTIME_DIR: "/run/user/1" }).includes(join("/run/user/1", "discord-ipc-0")));
-  assert.deepEqual([activityOf(null), activityOf({ map: "surf_a", tier: null, server: "EU", known: false }).state, activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null }).state], [null, "on ksf EU", "not finished yet"]);
+  const of = (more) => activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null, ...more }).state;
+  assert.deepEqual([activityOf(null), of(), of({ known: false }), of({ tier: null, known: false }), of({ pb: { time: 62.5, label: "no group" } })], [null, "tier 1 · not finished yet", "tier 1", "on ksf", "tier 1 · pb 1:02.500"]);
+  assert.deepEqual(activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null }, "https://ksf.surf/images/surf_a.jpg").assets, { large_image: "https://ksf.surf/images/surf_a.jpg", large_text: "ksf EU", small_image: "ksf", small_text: "ksf.surf" });
 });
 test("discord: my times on ksf are only asked for while I'm on one of its servers", async () => {
-  const server = (map, who = "") => `{"serverID":1,"name":"EU","ip":"1.2.3.4","port":27015,"map":"${map}","isLinear":false,"tier":2,"cp_count":3,"b_count":1,"time_left":600,"updated":1,"playerCount":1,"private":false,"players":[${who && `{"player_id":1,"steamid":"${who}","playername":"x","zone":1}`}]}`;
-  const w = { now: 1.8e12, page: server("surf_a"), times: 0 }, k = new KsfNow({ settings: { get: () => ({ steam: "76561197960265733" }) }, now: () => w.now, connect: async () => w.page, times: async () => (w.times++, { maps: [{ map: "surf_a", time: "1:00.500", label: "g4", date: 5 }], zones: {} }) });
+  const server = (map, who = "", ip = "1.2.3.4") => `{"serverID":1,"name":"EU","ip":"${ip}","port":27015,"map":"${map}","isLinear":false,"tier":2,"cp_count":3,"b_count":1,"time_left":600,"updated":${w.now / 1000 - 40},"playerCount":1,"private":false,"players":[${who && `{"player_id":1,"steamid":"${who}","playername":"x","timeconnected":25,"zone":1}`}]}`;
+  const w = { now: 1.8e12, page: "", times: 0, told: 0 }, k = new KsfNow({ changed: () => w.told++, settings: { get: () => ({ steam: "76561197960265733" }) }, now: () => w.now, connect: async () => w.page, times: async () => (w.times++, { maps: [{ map: "surf_a", time: "1:00.500", label: "g4", date: 5 }], zones: {} }) });
   const see = async (ms) => ((w.now += ms), k.here(), await wait(), k.here(), await wait(), k.here());
+  w.page = server("surf_a");
   assert.deepEqual([await see(0), w.times], [null, 0]);
+  // (joined: found the next time, half a minute later, with how long I've been there. The list was 40 seconds old)
   w.page = server("surf_a", "STEAM_0:1:2");
-  const on = await see(61000);
-  assert.deepEqual([on.map, on.tier, on.known, on.pb.time, on.since], ["surf_a", 2, true, 60.5, w.now]);
-  const since = on.since;
-  assert.equal((await see(61000)).since, since);
+  const joined = w.now - 65000, on = await see(31000);
+  assert.deepEqual([on.map, on.tier, on.known, on.pb.time, on.since], ["surf_a", 2, true, 60.5, joined]);
+  assert.equal(w.told, 3); // (it said so each time something was answered)
+  // (the same server: that stays, on its next map too. On another server it starts again)
+  assert.equal((await see(61000)).since, joined);
   w.page = server("surf_b", "STEAM_0:1:2");
   const next = await see(61000);
-  assert.deepEqual([next.map, next.pb, next.since], ["surf_b", null, w.now]);
+  assert.deepEqual([next.map, next.pb, next.since], ["surf_b", null, joined]);
+  w.page = server("surf_b", "STEAM_0:1:2", "1.2.3.5");
+  assert.equal((await see(61000)).since, w.now - 61000 - 65000);
 });
 
 test("my starts: from what the game writes in the replay, usual, best and in my pb", () => {

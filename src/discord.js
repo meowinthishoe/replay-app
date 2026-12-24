@@ -7,6 +7,7 @@ import { clock } from "./clock.js";
 // the application the app is at Discord (discord.com/developers/applications): its name is what's "played". It's the same for
 // everybody, whoever is logged in to Discord, and no secret
 export const APP = "1585634386890588285";
+const LOGO = "ksf"; // ksf's logo, uploaded there under this name (Rich Presence → Art Assets). Not there: Discord leaves it out
 const HELLO = 0, FRAME = 1, CLOSE = 2, PING = 3, PONG = 4, WAIT = 5000, MOST = 1 << 20;
 
 export function pipes(platform = process.platform, env = process.env) {
@@ -21,13 +22,14 @@ export function pack(op, d) {
   head.writeInt32LE(body.length, 4);
   return Buffer.concat([head, body]);
 }
-// what's said about where I am (src/ksf-now.js here), or null: nothing
-export function activityOf(on) {
+// what's said about where I am (src/ksf-now.js here), or null: nothing. picture: the address of the map's, or null
+export function activityOf(on, picture = null) {
   if (!on) return null;
-  const text = (t) => t.slice(0, 128);
+  const text = (t) => t.slice(0, 128), { pb } = on, rank = pb?.label && pb.label !== "no group" ? ` (${pb.label})` : "";
   return {
-    details: text(`${on.map}${on.tier == null ? "" : ` · tier ${on.tier}`}`),
-    state: text(on.pb ? `pb ${clock(on.pb.time)}${on.pb.label && on.pb.label !== "no group" ? ` · ${on.pb.label}` : ""}` : on.known ? "not finished yet" : `on ksf ${on.server}`),
+    details: text(on.map),
+    state: text([on.tier != null && `tier ${on.tier}`, pb ? `pb ${clock(pb.time)}${rank}` : on.known && "not finished yet"].filter(Boolean).join(" · ") || "on ksf"),
+    assets: picture ? { large_image: picture, large_text: text(`ksf ${on.server}`), small_image: LOGO, small_text: "ksf.surf" } : { large_image: LOGO, large_text: text(`ksf ${on.server}`) },
     ...(on.since && { timestamps: { start: on.since } }),
   };
 }

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.13.3",
+    "date": "2026-12-24",
+    "changes": [
+      "the ksf map on your discord profile has a picture of the map now, with your pb and how long you've been on the server.",
+      "it shows up sooner after you join a ksf server."
+    ]
+  },
+  {
     "version": "1.13.2",
     "date": "2026-12-24",
     "changes": [
