@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Since, lostPlaces } from "../src/since.js";
 import { newMaps, readRecords, recordsOf } from "../src/records.js";
-import { PAGES, cleanNav, fullName, pageNamed, sidebar, suggestPages } from "../src/sidebar.js";
+import { PAGES, cleanNav, fullName, pageNamed, rail, sidebar, suggestPages } from "../src/sidebar.js";
 import { needsMe } from "../src/links.js";
+import { iconOf } from "../src/shell/icons.js";
 
 const HOUR = 3600000, T = 1e12;
 
@@ -107,6 +108,14 @@ test("the sidebar: pinned at the top, hidden left out, and nothing that isn't a 
   assert.ok(!s.own.some((p) => p.id === "year") && !s.ksf.some((p) => p.id === "ksf-compare") && s.momentum.some((p) => p.id === "compare"));
   assert.equal(new Set(PAGES.map((p) => p.id)).size, PAGES.length);
   assert.equal(needsMe("/surf?since"), true);
+});
+
+test("the folded sidebar: pinned, my own pages and the game's main two, and every page has an icon", () => {
+  const ids = (...a) => rail(...a).map((part) => part.map((p) => p.id));
+  const own = ["since", "following", "rivals", "tonight", "replays", "faster", "diary", "year"];
+  assert.deepEqual(ids(null), [own, ["stats", "maps"]]);
+  assert.deepEqual(ids({ pinned: ["ksf-mine", "tonight"], hidden: ["year", "ksf-maps"] }, "ksf"), [["ksf-mine", "tonight"], own.filter((x) => !["year", "tonight"].includes(x))]);
+  for (const p of PAGES) assert.match(iconOf(p.id) || "", /^[Mm][\d\w .-]+$/, p.id);
 });
 
 test("pages in the search box, by the start of their words", () => {

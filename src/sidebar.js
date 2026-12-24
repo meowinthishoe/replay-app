@@ -52,6 +52,12 @@ export function sidebar(nav) {
   return { pinned: pinned.map(pageOfId), own: left.filter((p) => !p.game), momentum: left.filter((p) => p.game === "momentum"), ksf: left.filter((p) => p.game === "ksf") };
 }
 
+// folded, there's room for icons only: what's pinned, my own pages, and the two main ones of the game that's shown
+export function rail(nav, game = "momentum") {
+  const s = sidebar(nav), main = game === "ksf" ? ["ksf-mine", "ksf-maps"] : ["stats", "maps"];
+  return [s.pinned, s.own, s[game].filter((p) => main.includes(p.id))].filter((part) => part.length);
+}
+
 const plain = (text) => String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
 // the page with exactly this name, or null ("compare" is momentum's, "ksf compare" ksf's)
 export function pageNamed(typed) {

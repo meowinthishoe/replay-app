@@ -1,6 +1,7 @@
 // The sidebar and the settings. window.surf (preload.cjs) is the way to the app itself (src/main.js).
 import { partOf } from "../links.js";
-import { PAGES, cleanNav, fullName, sidebar } from "../sidebar.js";
+import { PAGES, cleanNav, fullName, rail, sidebar } from "../sidebar.js";
+import { icon } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -43,8 +44,28 @@ function drawNav(nav) {
   drawGame(game);
   if (shown === "settings") drawPages();
 }
-$("nav").addEventListener("contextmenu", (ev) => {
-  const id = ev.target.closest("a")?.dataset.page;
+// folded: the main ones as icons
+function drawRail() {
+  $("rail-pages").replaceChildren(...rail(JSON.parse(navNow), game).map((pages) => el("div", {}, ...pages.map((p) => {
+    const name = p.game === "momentum" ? `${p.name} (momentum mod)` : fullName(p), a = el("a", { href: p.path, title: name, ariaLabel: name, className: "icon" }, icon(p.id));
+    a.dataset.page = p.id;
+    return a;
+  }))));
+  mark();
+}
+let at = null; // the page that's open
+function mark() {
+  for (const a of $("side").querySelectorAll("a[data-page]")) a.toggleAttribute("aria-current", false), a.dataset.page === at && a.setAttribute("aria-current", "page");
+  $("rail-pages").querySelector("[data-page=following]")?.classList.toggle("news", !unseen.hidden);
+}
+$("rail-search").addEventListener("click", async () => {
+  await surf.sidebar();
+  draw(await surf.state());
+  q.focus();
+});
+$("rail-settings").addEventListener("click", () => $("settings").click());
+$("side").addEventListener("contextmenu", (ev) => {
+  const id = ev.target.closest("a[data-page]")?.dataset.page;
   if (id) (ev.preventDefault(), surf.pageMenu(id));
 });
 
@@ -52,6 +73,7 @@ $("nav").addEventListener("contextmenu", (ev) => {
 let markedAt = null;
 function drawGame(to) {
   game = to;
+  drawRail();
   const only = $("games").hidden && ["momentum", "ksf"].find((g) => $(g).children.length);
   for (const b of $("games").children) {
     b.setAttribute("aria-pressed", String(b.dataset.game === game));
@@ -72,8 +94,7 @@ function draw(s) {
   drawNav(s.nav);
   $("back").disabled = !s.back;
   $("forward").disabled = !s.forward;
-  const at = s.panel ? null : pageAt(s.path);
-  for (const a of $("nav").querySelectorAll("a")) a.toggleAttribute("aria-current", false), a.dataset.page === at && a.setAttribute("aria-current", "page");
+  at = s.panel ? null : pageAt(s.path);
   // (only when another page is opened: whoever is looking at the other game's list isn't taken away from it)
   if (at && at !== markedAt) {
     markedAt = at;
@@ -82,6 +103,7 @@ function draw(s) {
   }
   unseen.hidden = !s.unseen;
   unseen.textContent = `${s.unseen} new`;
+  mark();
   $("who").replaceChildren(...(s.me ? [...picture(s.me.avatar), s.me.alias] : ["say who you are"]));
   $("who").title = s.me ? "whose stats “my stats” are: press to change it" : "for your own stats and pbs";
   $("recent").hidden = !s.recent.length;
@@ -331,7 +353,7 @@ function show(name) {
   $("panel").hidden = name !== "settings";
   $("ask").hidden = name !== "ask";
   $("news").hidden = name !== "news";
-  $("settings").setAttribute("aria-expanded", String(name === "settings"));
+  for (const b of ["settings", "rail-settings"]) $(b).setAttribute("aria-expanded", String(name === "settings"));
   if (name === "settings") drawSettings();
   if (name === "news") drawNews(), $("news").scrollTo(0, 0);
   if (name === "ask") $("me-q").focus();

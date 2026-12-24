@@ -16,6 +16,13 @@
         <button type="button" id="reload" class="icon" aria-label="reload" title="reload, with the newest stats"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" /></svg></button>
       </div>
 
+      <!-- (only when it's folded: src/shell/icons.js) -->
+      <div class="rail" id="rail">
+        <button type="button" id="rail-search" class="icon" aria-label="search" title="search"><svg viewBox="0 0 16 16"><path d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM10.3 10.3l3.7 3.7" /></svg></button>
+        <nav aria-label="pages" id="rail-pages"></nav>
+        <button type="button" id="rail-settings" class="icon" aria-label="settings" title="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" /><circle cx="9" cy="4.5" r="1.8" /><circle cx="7" cy="11.5" r="1.8" /></svg></button>
+      </div>
+
       <form class="find" id="find" autocomplete="off" role="search">
         <input id="q" type="text" maxlength="500" spellcheck="false" placeholder="map, player, page, link" aria-label="search: a map, a player, a page of the app, or a replay or profile link"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found" />

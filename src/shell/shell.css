@@ -40,9 +40,9 @@ input::placeholder { color: var(--faint); }
 @keyframes fade { from, 90% { --fade: 28px; } to { --fade: 0px; } }
 .scroll { mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); animation: fade linear both; animation-timeline: scroll(self); }
 .scroll :focus-visible { outline-offset: -2px; } /* (inside: around it, the list would cut it off) */
-nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-nav a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
-nav a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
+#nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nav a:hover, .rail a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
+#nav a[aria-current="page"], .rail a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
 .games { display: flex; gap: 2px; margin: 14px 0 8px; padding: 3px; border-radius: 9px; background: var(--card); }
 .games button { flex: 1; padding: 4px 0; border-radius: 6px; background: none; color: var(--muted); }
 .games button:hover { color: var(--text); }
@@ -68,7 +68,14 @@ nav a[aria-current="page"] #unseen { background: #6b4a66; }
 .foot > :first-child { flex: 1; }
 
 body.folded .side { width: 44px; }
-body.folded .side > :not(.bar), body.folded .bar > :not(#fold) { display: none; }
+body:not(.folded) .rail { display: none; }
+.rail { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rail nav { flex: 1; min-height: 0; margin: 4px -8px; padding: 0 8px; overflow-y: auto; scrollbar-width: none; }
+.rail nav > div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.rail nav a { position: relative; height: 30px; padding: 0; border-radius: 7px; }
+.rail nav .news::after { content: ""; position: absolute; top: 4px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); }
+.rail button[aria-expanded="true"] { background: var(--pick); color: var(--text); }
+body.folded .side > :not(.bar, .rail), body.folded .bar > :not(#fold) { display: none; }
 
 .settings { position: fixed; inset: 0 0 0 236px; overflow-y: auto; }
 body.folded .settings { left: 44px; }

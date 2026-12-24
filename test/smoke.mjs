@@ -150,6 +150,14 @@ try {
     await shell.click("#pages-all");
     await shell.waitForSelector("#own [data-page=year]");
     await shell.click("#done");
+    // folded: the icons
+    await shell.click("#fold");
+    await shell.click("#rail a[data-page=tonight]");
+    await until("tonight", () => page(`location.search === "?tonight"`));
+    await shell.waitForSelector("#rail a[data-page=tonight][aria-current]");
+    await shell.screenshot({ path: join(OUT, "folded.png") });
+    await shell.click("#rail-search");
+    await until("the search box", () => shell.evaluate(() => document.activeElement?.id === "q" && !document.body.classList.contains("folded")));
   });
   await step("the records a map has had", async () => {
     await shell.fill("#q", "surf_surreal");
