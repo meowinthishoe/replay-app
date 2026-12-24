@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseReplay } from "../site/public/surf-mtv.js";
-import { Discord, activityOf, isAppId, pack, pipes } from "../src/discord.js";
+import { APP, Discord, activityOf, pack, pipes } from "../src/discord.js";
 import { isKeys, keysOf } from "../src/hotkey.js";
 import { KsfNow } from "../src/ksf-now.js";
 import { Library } from "../src/library.js";
@@ -83,7 +83,7 @@ test("discord: not open, or an application it doesn't know", async () => {
   } finally {
     at.close();
   }
-  assert.deepEqual([isAppId(ID), isAppId("abc"), isAppId(null), isAppId("12345")], [true, false, false, false]);
+  assert.match(APP, /^\d{17,20}$/);
   assert.equal(pipes("win32")[0], "\\\\?\\pipe\\discord-ipc-0");
   assert.ok(pipes("linux", { XDG_RUNTIME_DIR: "/run/user/1" }).includes(join("/run/user/1", "discord-ipc-0")));
   assert.deepEqual([activityOf(null), activityOf({ map: "surf_a", tier: null, server: "EU", known: false }).state, activityOf({ map: "surf_a", tier: 1, server: "EU", known: true, pb: null }).state], [null, "on ksf EU", "not finished yet"]);

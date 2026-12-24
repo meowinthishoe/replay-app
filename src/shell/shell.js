@@ -269,23 +269,13 @@ $("keys-set").addEventListener("keydown", async (ev) => {
 });
 $("keys-off").addEventListener("click", async () => (await surf.set({ screenKey: null }), drawSettings()));
 // ── discord ──
-function drawDiscord({ on, app, own, says }) {
+function drawDiscord({ on, says }) {
   $("discord").checked = on;
-  $("discord-app").hidden = !on || own;
-  if (document.activeElement !== $("discord-id")) $("discord-id").value = app || "";
   $("discord-say").textContent = on ? says : "";
 }
 // (it finds out while the settings are open: looked at again)
 setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = (await surf.settings()).discord.says), 5000);
 $("discord").addEventListener("change", async (ev) => (await surf.set({ discord: ev.target.checked }), drawSettings()));
-$("discord-open").addEventListener("click", () => surf.discordApps());
-$("discord-form").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const id = $("discord-id").value.trim();
-  if (id && !/^\d{17,20}$/.test(id)) return void ($("discord-say").textContent = "that isn't an application id: it's a long number, 17 to 20 digits");
-  await surf.set({ discordApp: id || null });
-  drawSettings();
-});
 for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
   $("backup-say").textContent = "";
   $("backup-say").textContent = (await surf[what]()).said;

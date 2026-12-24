@@ -9,7 +9,7 @@ import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboar
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { PAGE_KEYS, backup, readBackup } from "./backup.js";
-import { APP as DISCORD_APP, Discord, activityOf, isAppId } from "./discord.js";
+import { APP as DISCORD_APP, Discord, activityOf } from "./discord.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { GAMES, KsfNow } from "./ksf-now.js";
@@ -248,16 +248,15 @@ function setKey(keys) {
 }
 
 // ── discord ── the ksf map I'm on, on my profile (src/discord.js)
-const discordApp = () => DISCORD_APP || settings.get("discordApp");
 let telling = null;
 const onDiscord = () => (telling ??= tellDiscord().finally(() => (telling = null)));
 async function tellDiscord() {
-  if (!settings.get("discord") || !isAppId(discordApp())) return void (discord.stop(), (discordSays = ""));
+  if (!settings.get("discord")) return void (discord.stop(), (discordSays = ""));
   try {
     // (nobody to tell: then ksf isn't asked either)
     if (!(await discord.there())) return void (discordSays = "discord isn't open on this computer");
     const on = ksf.here();
-    const open = await discord.show(discordApp(), activityOf(on));
+    const open = await discord.show(DISCORD_APP, activityOf(on));
     discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : !on ? (ksf.checked ? "you're not on a ksf server right now" : "looking which server you're on…") : open ? `on your profile now: ${on.map}` : "discord isn't open on this computer";
   } catch (err) {
     discordSays = err.message;
@@ -882,7 +881,7 @@ on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
-  screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), app: settings.get("discordApp"), own: !!DISCORD_APP, says: discordSays },
+  screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
 on("set", async (changes) => {
@@ -892,8 +891,8 @@ on("set", async (changes) => {
   }
   if (GAMES.includes(changes?.screenGame)) settings.set({ screenGame: changes.screenGame });
   if (changes?.screenKey === null || isKeys(changes?.screenKey)) (settings.set({ screenKey: changes.screenKey }), setKey(changes.screenKey));
-  if (typeof changes?.discord === "boolean" || changes?.discordApp === null || isAppId(changes?.discordApp)) {
-    settings.set({ ...("discord" in changes && { discord: changes.discord }), ...("discordApp" in changes && { discordApp: changes.discordApp }) });
+  if (typeof changes?.discord === "boolean") {
+    settings.set({ discord: changes.discord });
     await onDiscord();
     await onDiscord();
   }
@@ -910,7 +909,6 @@ on("set", async (changes) => {
 });
 on("clear-files", () => files.clear());
 on("screen", () => openScreen());
-on("discord-apps", () => shell.openExternal("https://discord.com/developers/applications"));
 on("copy", (text) => clipboard.writeText(String(text).slice(0, 500)));
 // everything that's only here, in a file (src/backup.js). → { said }: what to show
 on("backup", async () => {

@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.2",
+    "date": "2026-12-24",
+    "changes": [
+      "the ksf map you're on, on your discord profile: just tick it in the settings now. you don't have to make an application at discord any more."
+    ]
+  },
+  {
     "version": "1.13.1",
     "date": "2026-12-24",
     "changes": [
