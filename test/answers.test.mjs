@@ -176,6 +176,45 @@ test("slow here: the site is asked too, and the first good answer wins", async (
   assert.equal(other.seen.site.length, 0);
 });
 
+test("one player's stats, slow here: the site is asked much sooner than for the rest", async () => {
+  const waits = [], soon = (ms) => (waits.push(ms), new Promise((r) => setTimeout(r, Math.min(ms, 5))));
+  const { a } = rig({ local: () => new Promise(() => {}), site: () => good({ user: { id: 9 }, momentum: { n: "site" } }), wait: soon });
+  assert.equal(body(await a.get(q("compare=9&solo=1"))).momentum.n, "site");
+  assert.ok(Math.max(...waits) <= 15000);
+});
+
+test("my stats, slow here with the ranks in: the site's copy instead of an empty page, and the ones from here the next time", async () => {
+  for (const owner of [true, false]) {
+    let slow = false, release;
+    const site = () => good({ ksf: {}, momentum: { n: "site", stats: {} } });
+    const { a, later, store } = rig({
+      owner, site, standIn: site, wait: () => new Promise((r) => setTimeout(r, 5)),
+      local: () => (slow ? new Promise((r) => (release = () => r(good({ ksf: {}, momentum: { n: "here", pending: 0 } })))) : good({ ksf: {}, momentum: { n: "here", pending: 0 } })),
+    });
+    await a.fill();
+    assert.equal(a.filled, true);
+    slow = true;
+    assert.equal(body(await a.get(q(""))).momentum.n, "site");
+    release();
+    slow = false;
+    later(3600);
+    assert.equal(body(await a.get(q(""))).momentum.n, "here");
+    store.close();
+  }
+});
+
+test("reload, and it's slow: the saved answer after a while instead of nothing", async () => {
+  let slow = false;
+  const { a, later } = rig({ local: () => (slow ? new Promise(() => {}) : good({ n: 1 })), site: down, wait: () => new Promise((r) => setTimeout(r, 5)) });
+  await a.get(q("boards=1"));
+  later(1);
+  a.renewAll();
+  slow = true;
+  const got = await a.get(q("boards=1"));
+  assert.equal(body(got).n, 1);
+  assert.ok(got.headers["x-surf-saved"]);
+});
+
 test("someone else's stats: from the site's look-up of them until their ranks are in", async () => {
   let pending = 2, release;
   const { a, seen, later } = rig({

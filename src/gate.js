@@ -2,13 +2,14 @@
 // (/maps, /maps/5, /maps/5/leaderboard…). So everything the app asks it goes through here: what's on screen first,
 // and work nobody is waiting for (background.run) only while enough of the minute is left. A page that asks a lot at once
 // (call.run: my stats, for every map I've played) leaves some of it too, or the next thing that's clicked would wait for the
-// minute to end. A "too many requests" waits as long as it says and is asked again.
+// minute to end. What the site's code marks with fetch's own priority: "low" goes last and leaves over half of it: a player's
+// beta maps can be a hundred questions. A "too many requests" waits as long as it says and is asked again.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const background = new AsyncLocalStorage();
 export const call = new AsyncLocalStorage(); // a Map: how much one thing the app was asked for has asked Momentum so far
 export const API = /^https:\/\/api\.momentum-mod\.org\//;
-const MINUTE = 200, KEEP = 70, ROOM = 30, FEW = 20, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
+const MINUTE = 200, KEEP = 70, HALF = 110, ROOM = 30, FEW = 20, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
 
 // which kind of question: the address without its ids and names
 export function kind(url) {
@@ -17,7 +18,7 @@ export function kind(url) {
 }
 
 export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
-  const kinds = new Map(); // kind → { front, many, back: waiting, left: of this minute, resets: when it ends, active }
+  const kinds = new Map(); // kind → { front, many, back, low: waiting, left: of this minute, resets: when it ends, active }
   let active = 0, timer = null, wakes = 0;
   let recent = []; // when the last second's requests went out
 
@@ -35,7 +36,7 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       let next = null, soonest = Infinity;
       for (const k of kinds.values()) {
         if (t >= k.resets) [k.left, k.resets] = [MINUTE, Infinity];
-        const lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP]];
+        const lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP], [k.low, HALF]];
         if (!lines.some(([line]) => line.length)) continue;
         const first = lines.findIndex(([line, keep]) => line.length && k.left > keep);
         if (first < 0) soonest = Math.min(soonest, k.resets);
@@ -84,12 +85,13 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
   }
   return (input, init = {}) =>
     new Promise((resolve, reject) => {
+      const { priority, ...rest } = init;
       const name = kind(input?.url || input), asked = call.getStore(), n = (asked?.get(name) || 0) + 1;
       asked?.set(name, n);
-      const line = background.getStore() ? "back" : n > FEW ? "many" : "front";
-      if (!kinds.has(name)) kinds.set(name, { front: [], many: [], back: [], left: MINUTE, resets: Infinity });
+      const line = priority === "low" ? "low" : background.getStore() ? "back" : n > FEW ? "many" : "front";
+      if (!kinds.has(name)) kinds.set(name, { front: [], many: [], back: [], low: [], left: MINUTE, resets: Infinity });
       const k = kinds.get(name);
-      k[line].push({ input, init, resolve, reject, line, tries: 0 });
+      k[line].push({ input, init: rest, resolve, reject, line, tries: 0 });
       pump();
     });
 }

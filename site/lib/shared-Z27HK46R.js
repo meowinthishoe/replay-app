@@ -261,12 +261,12 @@ function parseSteamID(raw) {
   }
   return null;
 }
-async function get(url, as = "json", tries = 3) {
-  const res = await fetch(url, { headers: { "User-Agent": UA, Accept: as === "json" ? "application/json" : "text/html" }, signal: AbortSignal.timeout(TIMEOUT) });
+async function get(url, as = "json", tries = 3, low = false) {
+  const res = await fetch(url, { ...low && { priority: "low" }, headers: { "User-Agent": UA, Accept: as === "json" ? "application/json" : "text/html" }, signal: AbortSignal.timeout(TIMEOUT) });
   const waitS = res.status === 429 ? Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(res.headers.get(h)) || 0)) : 0;
   if (res.status === 429 && tries > 1 && waitS <= 5) {
     await new Promise((r) => setTimeout(r, (waitS || 1.2) * 1e3));
-    return get(url, as, tries - 1);
+    return get(url, as, tries - 1, low);
   }
   if (!res.ok) throw Object.assign(new Error(`${new URL(url).hostname} answered ${res.status}`), { status: res.status, waitS });
   return as === "json" ? res.json() : res.text();
@@ -995,15 +995,13 @@ var byPointsHigh = (a, b) => (b.points ?? -Infinity) - (a.points ?? -Infinity) |
 var byPointsLow = (a, b) => (a.points ?? Infinity) - (b.points ?? Infinity) || byTop(a, b);
 var fresh = (e, r, maxAge) => e && e.checked && "tierFrom" in e && "approved" in e && e.time === r.time && Date.now() - e.checked < maxAge;
 async function allPBs(userID, limit) {
-  const out = [];
-  let total = Infinity;
-  for (let skip = 0; skip < 2e3; skip += 100) {
-    const page = await limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100&skip=${skip}`));
-    out.push(...page?.data || []);
-    if (typeof page?.totalCount === "number") total = page.totalCount;
-    if (!page?.data?.length || skip + 100 >= (page.totalCount || 0)) break;
-  }
-  out.complete = out.length >= total;
+  const page = (skip) => limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100&skip=${skip}`));
+  const first = await page(0);
+  const rest = [];
+  if (first?.data?.length) for (let skip = 100; skip < Math.min(first.totalCount || 0, 2e3); skip += 100) rest.push(page(skip));
+  const pages = [first, ...await Promise.all(rest)];
+  const out = pages.flatMap((p) => p?.data || []);
+  out.complete = typeof first?.totalCount === "number" && out.length >= first.totalCount;
   return out;
 }
 var FIRSTS_PAGES = 40;
@@ -1033,7 +1031,9 @@ var isPbActivity = (a) => PB_TYPES.includes(a?.type) && typeof a.data === "numbe
 var pbFeedUrl = (userID, type, skip = 0) => `${MOMENTUM_API}/users/${userID}/activities?type=${type}&take=100&skip=${skip}`;
 var BETA_TTL_S = 30 * 60;
 var BETA_RETRY_S = 2 * 60;
-async function betaRuns(userID, limit, db, maxSkip = 5e3) {
+var BETA_LAST_S = 30 * 24 * 60 * 60;
+var betaLooks = /* @__PURE__ */ new Map();
+async function betaRuns(userID, limit, db, maxSkip = 5e3, { env = {}, pbs = null, whole = false } = {}) {
   const key = `surf:momentum:${userID}:beta`;
   if (db) {
     const saved = await pipeline(db, [["GET", key]]).catch(() => null);
@@ -1044,25 +1044,51 @@ async function betaRuns(userID, limit, db, maxSkip = 5e3) {
     } catch {
     }
   }
+  const wait = Number(env.BETA_WAIT_MS) || 0;
+  if (!wait) return findBetaRuns(userID, limit, db, maxSkip, { env, pbs, key });
+  const id = `${userID}:${maxSkip}`;
+  if (!betaLooks.has(id)) {
+    const look2 = findBetaRuns(userID, limiter(5), db, maxSkip, { env, pbs, key, low: true }).finally(() => betaLooks.delete(id));
+    look2.catch(() => {
+    });
+    betaLooks.set(id, look2);
+  }
+  const look = betaLooks.get(id);
+  if (whole) return look;
+  let timer;
+  const runs = await Promise.race([look, new Promise((r) => timer = setTimeout(r, wait, null))]).finally(() => clearTimeout(timer));
+  if (runs) return runs;
+  const last = db ? await pipeline(db, [["GET", `${key}:last`]]).catch(() => null) : null;
+  let had = null;
+  try {
+    had = last?.[0] ? JSON.parse(last[0]) : null;
+  } catch {
+  }
+  return Object.assign(Array.isArray(had) ? had : [], { complete: false, late: true, old: Array.isArray(had) });
+}
+async function findBetaRuns(userID, limit, db, maxSkip, { env, pbs: had, key, low = false }) {
   let failed = false;
   const feed = async (type) => {
-    const out = [];
-    for (let skip = 0; skip < maxSkip; skip += 100) {
-      const page = await limit(() => get(pbFeedUrl(userID, type, skip)));
-      out.push(...page?.data || []);
-      if (!page?.data?.length || skip + 100 >= (page.totalCount || 0)) {
-        out.complete = Array.isArray(page?.data) && Number.isFinite(page.totalCount) && skip + page.data.length >= page.totalCount;
-        if (!out.complete) failed = true;
-        break;
-      }
-    }
+    const page = (skip) => limit(() => get(pbFeedUrl(userID, type, skip)));
+    const first = await page(0);
+    const total = first?.totalCount;
+    const rest = [];
+    for (let skip = 100; skip < Math.min(total || 0, maxSkip); skip += 100) rest.push(page(skip));
+    const pages = [first, ...await Promise.all(rest)];
+    const out = pages.flatMap((p) => p?.data || []);
+    if (!Number.isFinite(total) || pages.some((p, i) => !Array.isArray(p?.data) || !p.data.length && i * 100 < total)) failed = true;
+    out.complete = !failed && total <= maxSkip;
     return out;
   };
-  const [pbs, ...feeds] = await Promise.all([allPBs(userID, limit), ...PB_TYPES.map(feed)]);
+  const [pbs, ...feeds] = await Promise.all([had || allPBs(userID, limit), ...PB_TYPES.map(feed)]);
   let complete = feeds.every((f) => f.complete);
   const have = new Set(pbs.filter(isSurfMain).map((r) => r.mapID));
-  const missing = [...new Set(feeds.flat().filter(isPbActivity).map((a) => a.data))].filter((id) => !have.has(id));
-  const found = await Promise.all(missing.map((id) => limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&userIDs=${userID}`)).then((l) => {
+  let missing = [...new Set(feeds.flat().filter(isPbActivity).map((a) => a.data))].filter((id) => !have.has(id));
+  if (pbs.complete && missing.length > 20) {
+    const ranked = new Set((await rankedSurfMaps(env, limit).catch(() => null) || []).map((m) => m.id));
+    missing = missing.filter((id) => !ranked.has(id));
+  }
+  const found = await Promise.all(missing.map((id) => limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&userIDs=${userID}`, "json", 3, low)).then((l) => {
     if (!Array.isArray(l?.data)) failed = true;
     return l?.data?.[0] || null;
   }).catch(() => {
@@ -1071,7 +1097,7 @@ async function betaRuns(userID, limit, db, maxSkip = 5e3) {
   })));
   if (failed) complete = false;
   const runs = found.filter((e) => e && typeof e.time === "number").map((e) => ({ mapID: e.mapID, gamemode: SURF, trackType: 0, trackNum: 1, style: 0, time: e.time, createdAt: e.createdAt, beta: true })).sort(byNewest);
-  if (db) await pipeline(db, [["SET", key, JSON.stringify({ runs, complete }), "EX", String(failed ? BETA_RETRY_S : BETA_TTL_S)]]).catch(() => {
+  if (db) await pipeline(db, [["SET", key, JSON.stringify({ runs, complete }), "EX", String(failed ? BETA_RETRY_S : BETA_TTL_S)], ...low && complete ? [["SET", `${key}:last`, JSON.stringify(runs), "EX", String(BETA_LAST_S)]] : []]).catch(() => {
   });
   return Object.assign(runs, { complete });
 }
@@ -1137,7 +1163,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   if (guest) await movePlayers(env, [userID]);
   const steam64 = parseSteamID(user.steamID || env.STEAM_ID)?.steam64;
   const mapsDays = pointsMapsDays();
-  const [pbs, saved, steam, betas, lastRun, keptRaw] = await Promise.all([limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100`)).catch(() => null), db ? pipeline(db, [["HGETALL", key], ["GET", `${key}:known`], ["GET", `${key}:tracks`], ["HGETALL", `${key}:pbprev`], ...SYSTEMS.flatMap((x) => [["HGETALL", `${key}:${POINTS_HISTORY[x]}`], ["HMGET", `${key}:${POINTS_HISTORY[x]}:maps`, ...mapsDays]]), ["HGETALL", `${key}:trackwr`], ...guest ? [] : SYSTEMS.map((x) => ["HGETALL", `${key}:${POINTS_HISTORY[x]}:hours`]), ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:all`]], ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:bonuses`], ["GET", `${key}:${POINTS_HISTORY.mm}:ksftiers`]]]).catch(() => null) : null, steamPlaytime(env, steam64, db, guest).catch(() => null), shared?.betas || betaRuns(userID, limit, db, guest ? GUEST_BETA_SKIP : void 0).catch(() => null), limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&take=1`)).then((d) => Date.parse(d?.data?.[0]?.createdAt) || null).catch(() => null), db ? pipeline(db, [["HGETALL", `${key}:kept`]]).catch(() => null) : null]);
+  const [pbs, saved, steam, betas, lastRun, keptRaw] = await Promise.all([limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100`)).catch(() => null), db ? pipeline(db, [["HGETALL", key], ["GET", `${key}:known`], ["GET", `${key}:tracks`], ["HGETALL", `${key}:pbprev`], ...SYSTEMS.flatMap((x) => [["HGETALL", `${key}:${POINTS_HISTORY[x]}`], ["HMGET", `${key}:${POINTS_HISTORY[x]}:maps`, ...mapsDays]]), ["HGETALL", `${key}:trackwr`], ...guest ? [] : SYSTEMS.map((x) => ["HGETALL", `${key}:${POINTS_HISTORY[x]}:hours`]), ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:all`]], ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:bonuses`], ["GET", `${key}:${POINTS_HISTORY.mm}:ksftiers`]]]).catch(() => null) : null, steamPlaytime(env, steam64, db, guest).catch(() => null), shared?.betas || betaRuns(userID, limit, db, guest ? GUEST_BETA_SKIP : void 0, { env }).catch(() => null), limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&take=1`)).then((d) => Date.parse(d?.data?.[0]?.createdAt) || null).catch(() => null), db ? pipeline(db, [["HGETALL", `${key}:kept`]]).catch(() => null) : null]);
   const kept = savedStore(keptRaw?.[0]);
   const betasOk = !!betas && betas.complete !== false;
   const betaList = betas || [];
@@ -1268,7 +1294,8 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const best = bestBy.top;
   const places = placeCounts(records);
   const of = db ? Math.max(known || 0, ranked.length) : Math.min(newest.length, MOMENTUM_RANKED);
-  const pending = db && known ? Math.max(0, known - [...store.values()].filter((e) => e.checked).length) : 0;
+  const unranked = db && known ? Math.max(0, known - [...store.values()].filter((e) => e.checked).length) : 0;
+  const pending = Math.max(unranked, betas?.late && !betas.old ? 1 : 0);
   const hashOf = (flat2) => {
     const out = {};
     for (let i = 0; i + 1 < (flat2 || []).length; i += 2) out[flat2[i]] = flat2[i + 1];
@@ -2416,7 +2443,7 @@ async function getMomentumAll(env = {}, { guest = false } = {}) {
     }
     if (!page?.data?.length || skip + 100 >= (page.totalCount || 0)) break;
   }
-  const betas = await betaRuns(user.id, limit, redis(env), guest ? GUEST_BETA_SKIP : void 0).catch(() => null) || [];
+  const betas = await betaRuns(user.id, limit, redis(env), guest ? GUEST_BETA_SKIP : void 0, { env, whole: true }).catch(() => null) || [];
   for (const r of betas) {
     if (seen.has(`${r.mapID}/${r.gamemode}`)) continue;
     seen.add(`${r.mapID}/${r.gamemode}`);
@@ -2668,7 +2695,7 @@ var VS_ONLY_MAX = 500;
 async function versus(env, meID, themID, limit, theirs0 = {}, mySaved = null, { kind = "main", meGuest = false, mine0 = {} } = {}) {
   const db = playersDb(env, meGuest ? null : meID);
   const main = kind === "main";
-  const [mine, theirs, myBetas, theirBetas, saved, mySavedNow, trackTiers] = await Promise.all([mine0.allPBs || allPBs(meID, limit), theirs0.allPBs || allPBs(themID, limit), main ? mine0.betas || betaRuns(meID, limit, db, meGuest ? GUEST_BETA_SKIP : void 0).catch(() => null) : null, main ? theirs0.betas || betaRuns(themID, limit, db, GUEST_BETA_SKIP).catch(() => null) : null, db ? pipeline(db, [["HGETALL", `surf:momentum:${themID}`]]).catch(() => null) : null, mySaved || mySavedRead(db, meID), main ? null : keptTrackTiers(env).catch(() => null)]);
+  const [mine, theirs, myBetas, theirBetas, saved, mySavedNow, trackTiers] = await Promise.all([mine0.allPBs || allPBs(meID, limit), theirs0.allPBs || allPBs(themID, limit), main ? mine0.betas || betaRuns(meID, limit, db, meGuest ? GUEST_BETA_SKIP : void 0, { env }).catch(() => null) : null, main ? theirs0.betas || betaRuns(themID, limit, db, GUEST_BETA_SKIP, { env }).catch(() => null) : null, db ? pipeline(db, [["HGETALL", `surf:momentum:${themID}`]]).catch(() => null) : null, mySaved || mySavedRead(db, meID), main ? null : keptTrackTiers(env).catch(() => null)]);
   const myStore = savedStore(mySavedNow?.[0]);
   const theirStore = savedStore(saved?.[0]);
   const a = main ? pbByMap([...mine, ...myBetas || []]) : pbByTrack(mine, VS_KINDS[kind]);
@@ -2760,17 +2787,20 @@ async function getCompare(env = {}, raw, { step = false, all = false, solo = fal
   }
   const db = playersDb(env, ownerID2);
   await movePlayers(env, [them.id, ...meGuest ? [meID] : []].filter((id) => id !== ownerID2));
-  const shared = { allPBs: allPBs(them.id, limit), betas: betaRuns(them.id, limit, db, themOwner ? void 0 : GUEST_BETA_SKIP).catch(() => null) };
+  const theirPBs = allPBs(them.id, limit);
+  const shared = { allPBs: theirPBs, betas: betaRuns(them.id, limit, db, themOwner ? void 0 : GUEST_BETA_SKIP, { env, pbs: theirPBs }).catch(() => null) };
   shared.allPBs.catch(() => {
   });
   const vsMe = !self && !solo;
   const mySaved = vsMe ? mySavedRead(db, meID) : null;
-  const mine0 = vsMe ? { allPBs: allPBs(meID, limit), betas: betaRuns(meID, limit, db, meGuest ? GUEST_BETA_SKIP : void 0).catch(() => null) } : null;
+  const myPBs = vsMe ? allPBs(meID, limit) : null;
+  const mine0 = vsMe ? { allPBs: myPBs, betas: betaRuns(meID, limit, db, meGuest ? GUEST_BETA_SKIP : void 0, { env, pbs: myPBs }).catch(() => null) } : null;
   mine0?.allPBs.catch(() => {
   });
   const meProfile = !vsMe ? null : meGuest ? limit(() => get(`${MOMENTUM_API}/users/${meID}?expand=userStats`)).catch(() => null) : meUser || momentumUser(env, limit).catch(() => null);
   const [momentum, vs, mine] = await Promise.all([wrap(getMomentum(genv, { guest: !themOwner, limit, shared })), vsMe ? wrap(versus(env, meID, them.id, limit, shared, mySaved, { meGuest, mine0 })) : null, vsMe ? Promise.all([meProfile, mySaved, mine0.allPBs.catch(() => null), mine0.betas]).then(([u, saved, pbs, betas]) => mySummary(u, saved, pbs && Object.assign([...pbs, ...betas || []], { complete: !!pbs.complete && !!betas && betas.complete !== false }))).catch(() => null) : null]);
-  return { user: publicUser(them), self, momentum, versus: vs, ...mine ? { mine } : {}, ...two };
+  const late = (await Promise.all([shared.betas, mine0?.betas])).some((b) => b?.late);
+  return { user: publicUser(them), self, momentum, versus: vs, ...mine ? { mine } : {}, ...two, ...late ? { late } : {} };
 }
 var REC_MAPS_KEY = "surf:recommend:maps1";
 var REC_MAPS_TTL_S = 6 * 60 * 60;
@@ -2928,7 +2958,8 @@ async function recommendBase(env, raw, { step = false, limit }) {
   const self = meID != null && them.id === meID;
   const genv = { ...env, MOMENTUM_USER_ID: String(them.id), STEAM_ID: "", KSF_STEAM_ID: "" };
   const db = redis(env);
-  const shared = { allPBs: allPBs(them.id, limit), betas: betaRuns(them.id, limit, db, self ? void 0 : GUEST_BETA_SKIP).catch(() => null) };
+  const theirPBs = allPBs(them.id, limit);
+  const shared = { allPBs: theirPBs, betas: betaRuns(them.id, limit, db, self ? void 0 : GUEST_BETA_SKIP, { env, pbs: theirPBs }).catch(() => null) };
   shared.allPBs.catch(() => {
   });
   const [m, maps, full] = await Promise.all([getMomentum(genv, { step, guest: !self, limit, shared, withStore: true }), rankedSurfMaps(env, limit), shared.allPBs]);

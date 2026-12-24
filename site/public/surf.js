@@ -2980,7 +2980,7 @@ worth ${fmt(pts)}: ${p.title}`;
     return wrap;
   }
   const vsCtx = { sort: "top", req: () => vsReq, timer: null, you: false, side: null, sideRows: null };
-  const etaMins = (m) => (m?.pending || 0) / 30 + (m?.wrPending || 0) / 60;
+  const etaMins = (m) => (m?.pending || 0) / 60 + (m?.wrPending || 0) / 120;
   const fillEta = (m) => `about ${Math.max(1, Math.ceil(etaMins(m)))} min`;
   function fillThem(box, m, u, ctx = vsCtx) {
     const who = { id: u.id, alias: u.alias, you: ctx.you };
@@ -3048,8 +3048,8 @@ worth ${fmt(pts)}: ${p.title}`;
           if (s.momentum && !s.momentum.error) return fillThem(box, s.momentum, u, ctx);
         } catch {
         }
-        ctx.timer = setTimeout(step, 2e4);
-      }, 2e4 + (ctx.offset || 0));
+        ctx.timer = setTimeout(step, 1e4);
+      }, 1e4 + (ctx.offset || 0));
       ctx.offset = 0;
     }
   }
