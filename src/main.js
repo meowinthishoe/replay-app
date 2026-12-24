@@ -26,6 +26,7 @@ import { SITE } from "./net.js";
 import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
 import { Pictures } from "./pictures.js";
+import { playing } from "./playing.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Practice } from "./practice.js";
 import { Settings, withRecent } from "./settings.js";
@@ -262,9 +263,10 @@ async function tellDiscord() {
   try {
     // (nobody to tell: then ksf isn't asked either)
     if (!(await discord.there())) return void (discordSays = "discord isn't open on this computer");
-    const on = ksf.here();
+    // (ksf says I'm there for a while after I closed the game)
+    const there = ksf.here(), closed = !!there && (await playing()) === false, on = closed ? null : there;
     const activity = activityOf(on, on && (await pictureFor(on.map)), settings.get("discordShows")), open = await discord.show(DISCORD_APP, activity);
-    discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : !on ? (ksf.checked ? "you're not on a ksf server right now. it can take a minute or two after you join: that's how often ksf says who's on" : "looking which server you're on…") : open ? `on your profile now: ${on.map}, ${activity.state}` : "discord isn't open on this computer";
+    discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : closed ? "counter-strike: source isn't open on this computer, so there's nothing on your profile" : !on ? (ksf.checked ? "you're not on a ksf server right now. it can take a minute or two after you join: that's how often ksf says who's on" : "looking which server you're on…") : open ? `on your profile now: ${on.map}, ${activity.state}` : "discord isn't open on this computer";
   } catch (err) {
     discordSays = err.message;
   }

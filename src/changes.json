@@ -1,10 +1,17 @@
 [
   {
-    "version": "1.13.6",
+    "version": "1.13.7",
     "date": "2026-12-24",
     "changes": [
       "fixed: a momentum beta map you hold the world record on was missing from your activity, best records, points and completion.",
       "a [random map] button over the list on both all maps pages: it picks from the maps your search and filters show."
+    ]
+  },
+  {
+    "version": "1.13.6",
+    "date": "2026-12-24",
+    "changes": [
+      "the ksf map goes off your discord profile within seconds of closing the game. before, it stayed until ksf noticed you were gone, a minute or two later. (on windows)"
     ]
   },
   {
