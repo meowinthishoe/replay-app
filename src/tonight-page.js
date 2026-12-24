@@ -11,7 +11,9 @@ const NAMES = { momentum: "momentum mod", ksf: "ksf" };
 
 // ── the list ──
 const FROM_KEY = "app-tonight-from";
-let list = null, turn = 0, from = ["momentum", "ksf"].find((k) => k === stored(FROM_KEY)) || "both";
+// (my own lists of maps too, as "list:<id>": src/lists.js)
+const lists = (await ask("/__app/lists").catch(none))?.lists?.filter((l) => l.maps.length) || [], listOf = (k) => lists.find((l) => `list:${l.id}` === k);
+let list = null, turn = 0, from = ["momentum", "ksf", ...lists.map((l) => `list:${l.id}`)].find((k) => k === stored(FROM_KEY)) || "both";
 function drawList() {
   const items = list?.items || [], left = items.filter((x) => !x.done).length;
   $("list").replaceChildren(...items.map((x, i) => {
@@ -68,10 +70,10 @@ const FROM = {
 };
 let making = 0;
 async function make() {
-  const b = $("list-new"), mine = ++making, games = from === "both" ? ["momentum", "ksf"] : [from];
+  const own = listOf(from), b = $("list-new"), mine = ++making, games = own ? [own.game] : from === "both" ? ["momentum", "ksf"] : [from];
   b.disabled = true;
   $("list-note").textContent = "picking maps…";
-  const kinds = await Promise.all(games.map((g) => FROM[g]().catch(() => ({}))));
+  const kinds = await Promise.all(games.map((g) => (own ? { goals: own.maps.map((map) => ({ map, game: g, why: `from “${own.name}”` })) } : FROM[g]().catch(() => ({})))));
   if (mine !== making) return; // (another game was picked meanwhile)
   const made = pickFrom(Object.fromEntries(games.map((g, i) => [g, kinds[i]])), turn++);
   b.disabled = false;
@@ -90,7 +92,7 @@ async function make() {
 }
 // which game's maps: one of them or both. It's remembered, and a list that's there is made again
 function drawFrom() {
-  choices($("list-from"), [["both", "both"], ["momentum", NAMES.momentum], ["ksf", NAMES.ksf]], from, (k) => {
+  choices($("list-from"), [["both", "both"], ["momentum", NAMES.momentum], ["ksf", NAMES.ksf], ...lists.map((l) => [`list:${l.id}`, l.name])], from, (k) => {
     if (k === from) return;
     from = k;
     turn = 0;

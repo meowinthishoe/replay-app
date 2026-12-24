@@ -141,7 +141,7 @@ export class Library {
     }
   }
   #view(path, run) {
-    return { id: idOf(path), path, file: basename(path), mine: run.steam === this.me(), ...run };
+    return { id: idOf(path), path, size: this.known.get(path)?.size || 0, file: basename(path), mine: run.steam === this.me(), ...run };
   }
   // every surf run, newest first
   get runs() {

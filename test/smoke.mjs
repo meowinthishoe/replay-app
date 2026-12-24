@@ -244,6 +244,29 @@ try {
     if (/object/.test(await page(`document.getElementById("rivals").textContent`))) throw new Error("the times aren't times");
     await shoot("rivals");
   });
+  await step("the points plan on both games, places at risk and my own lists", async () => {
+    await nav("points");
+    const planned = () => until("a plan", () => page(`document.getElementById("plan-note").textContent !== "" && !/^looking/.test(document.getElementById("plan-note").textContent)`), 120000);
+    await planned();
+    for (const game of [0, 1]) {
+      await page(`document.querySelectorAll("#plan-game button")[${game}].click()`);
+      await planned();
+      const said = await page(`document.getElementById("plan-note").textContent`);
+      // (with nothing kept yet, the ranks can still be on their way)
+      if (/NaN|undefined/.test(said) || (/couldn't/.test(said) && !/still being worked out/.test(said))) throw new Error(said);
+      await shoot(`points-${game ? "ksf" : "momentum"}`);
+    }
+    await nav("risk");
+    await until("who's behind me", () => page(`document.getElementById("risk-note").textContent !== "" && !/^looking/.test(document.getElementById("risk-note").textContent)`), 120000);
+    if (/couldn't look/.test(await page(`document.getElementById("risk-note").textContent`))) throw new Error("places at risk didn't work");
+    await nav("lists");
+    await until("the lists", () => page(`document.getElementById("lists-note").textContent !== ""`));
+    await page(`(() => { document.getElementById("lists-name").value = "to learn"; document.getElementById("lists-new").requestSubmit(); })()`);
+    await until("a list", () => page(`!!document.querySelector(".map-list-add input")`));
+    await page(`(() => { const box = document.querySelector(".map-list-add input"); box.value = "mesa surf_surreal"; box.form.requestSubmit(); })()`);
+    await until("its maps", () => page(`document.querySelectorAll(".map-list li").length === 2`));
+    await shoot("lists");
+  });
   await step("the second screen, in its window and for OBS", async () => {
     await shell.click("#second");
     const second = await until("its window", async () => app.windows().find((w) => w.url().includes("second-screen")));

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>points plan · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/points-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">points plan</h2>
+        <div class="surf-sort" id="plan-game" role="group" aria-label="game"></div>
+        <form class="lib-filters" id="plan-form" autocomplete="off">
+          <label class="plan-want"><input class="mm-vs-input" id="plan-want" type="number" min="1" max="100000" step="1" required /> more points</label>
+          <button type="submit" class="mm-vs-go">make a plan</button>
+        </form>
+        <div class="surf-sort" id="plan-effort" role="group" aria-label="how hard it may be"></div>
+        <p class="surf-all-note" id="plan-note" role="status"></p>
+        <ul class="lib-list" id="plan"></ul>
+        <div class="lib-actions" id="plan-do"></div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -5,6 +5,8 @@ import { split } from "./best.js";
 export const MOST = 40;
 const KEPT = 20; // done ones that stay on the list
 const HASH = /^[0-9a-f]{40}$/;
+// who to race there: the record, the next group up, or a run just above mine that's faster on that part (src/ahead.js)
+export const GHOSTS = ["wr", "next", "near"];
 
 export class Practice {
   // settings: src/settings.js · library: src/library.js · done(item): one was just done, whoever noticed it first
@@ -34,6 +36,11 @@ export class Practice {
     }, ...this.items.filter((x) => !(x.map === run.map && x.key === row.key))]);
     return { added: true };
   }
+  // ghost: { hash, time, label, secs } of src/ahead.js, or null: the record again
+  setGhost(id, which, ghost) {
+    const its = which === "wr" || !HASH.test(ghost?.hash || "") ? null : { kind: which, hash: ghost.hash, time: ghost.time, label: String(ghost.label).slice(0, 80), secs: ghost.secs ?? null, ...(ghost.slower && { slower: true }) };
+    this.#save(this.items.map((x) => (x.id === id ? { ...x, ghost: its } : x)));
+  }
   remove(id) {
     this.#save(this.items.filter((x) => x.id !== id));
   }
@@ -55,8 +62,8 @@ export class Practice {
   view() {
     this.check();
     return this.items.map((x) => {
-      const since = this.#mine(x.map).filter((r) => r.date > x.at).map((r) => split(r, x.key)).filter((t) => t != null);
-      return { ...x, tries: since.length, closest: since.length ? Math.min(...since) : null, there: !!this.library.find(x.run) };
+      const mine = this.#mine(x.map), pb = Math.min(...mine.map((r) => r.time)), since = mine.filter((r) => r.date > x.at).map((r) => split(r, x.key)).filter((t) => t != null);
+      return { ...x, tries: since.length, closest: since.length ? Math.min(...since) : null, there: !!this.library.find(x.run), passed: !!x.ghost && !x.ghost.slower && pb <= x.ghost.time };
     });
   }
 }

@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-24",
+    "changes": [
+      "race your best stages: in get faster, open a map and your best go at every stage, from all your saved runs, is one ghost to race your pb against or watch on its own. it jumps a little where two runs meet.",
+      "ghosts you can catch: every stage on your practice list can race the wr, someone just ahead of you who's faster on that stage, or the next group up. it tells you when you've passed them.",
+      "your usual time next to your best on every stage, and which stage you're the least steady on.",
+      "notes at a moment: “add note” under a replay pins one to where you are, and it shows over the view when playback gets there. they're listed under the replay and in the map diary.",
+      "points plan, a new page: say how many more points you want and it finds the fewest maps likely to get you there, on momentum mod or ksf. pick how hard it may be, leave maps out, and save it as a list.",
+      "places at risk, a new page: your top 10 places on momentum mod and ksf, the ones where someone is closest behind you first.",
+      "your map lists, a new page: lists like “to learn” or “with friends”. tonight can pick from them, and you can be told when a ksf server plays a map on one. “+ list” on a map's page adds it.",
+      "make room, under your replays: how much space they take, and a button that moves your old, slower runs to the recycle bin. your fastest runs, the ones your best stages come from, your practice list, runs with notes and the newest five on every map stay."
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-24",
     "changes": [

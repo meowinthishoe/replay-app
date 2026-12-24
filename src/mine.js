@@ -3,6 +3,7 @@
 import { best, bests } from "./best.js";
 import { gameNow } from "./ksf-now.js";
 import { same } from "./library.js";
+import { GHOSTS } from "./practice.js";
 import { isTonight, session } from "./session.js";
 
 const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000;
@@ -11,9 +12,10 @@ const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track }
 
 export class Mine {
   // recapOf(id): a run's recap (src/main.js) · history(): every run of mine on Momentum (src/history.js)
-  // ksf: src/ksf-now.js
-  constructor({ settings, library, practice, study, recapOf, history, ksf = null, now = Date.now }) {
-    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, now, recap: null, played: null });
+  // ksf: src/ksf-now.js · join({ base, pieces }): the files of my best stages → one replay (src/join.js), { hash, time }
+  // ahead({ map, key, under, which }): somebody to chase (src/ahead.js) · moments: src/moments.js
+  constructor({ settings, library, practice, study, recapOf, history, ksf = null, join = null, ahead = null, moments = null, now = Date.now }) {
+    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, join, ahead, moments, now, recap: null, played: null });
   }
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
@@ -32,10 +34,13 @@ export class Mine {
 
   // ── get faster ── what to do, if anything → what to show
   // add: { recap: a run's id, i: which row } or { map, i } (of its best possible time) · remove: an id · map: its stages
-  async faster({ add, remove, map } = {}) {
+  // ghost: { id, which }: who to race in that part · join: a map, my best stages there as one replay
+  async faster({ add, remove, map, ghost, join } = {}) {
     let said = null;
     if (add) said = await this.#add(add);
     if (typeof remove === "string") this.practice.remove(remove);
+    if (ghost) return this.#ghost(ghost);
+    if (join) return this.#joined(String(join));
     if (map) return { best: MAP.test(map) ? this.best(map) : null };
     if (add) return said;
     this.study.go().catch((err) => console.error("couldn't look at the runs:", err.message));
@@ -51,6 +56,21 @@ export class Mine {
     if (!run) return { error: "that replay isn't in the folder any more" };
     const d = await this.recapOf(id), row = key ? d.rows.find((r) => r.key === key) : d.rows[i];
     return row ? this.practice.add(run, row, { wr: d.wr }) : { error: "that part isn't in this run" };
+  }
+
+  async #ghost({ id, which }) {
+    const x = this.practice.items.find((x) => x.id === id && !x.done);
+    if (!x || !GHOSTS.includes(which)) return { error: "that isn't on the list any more" };
+    const g = which === "wr" ? null : await this.ahead({ map: x.map, key: x.key, under: x.goal, which });
+    this.practice.setGhost(id, which, g);
+    return { ghost: g };
+  }
+  // → { pb: the id of my fastest run there, hash, time, map }
+  async #joined(map) {
+    const b = MAP.test(map) ? this.best(map) : null;
+    if (b?.total == null || !(b.gap > 0)) return { error: "your pb has every best part already" };
+    const path = (id) => this.library.find(id).path;
+    return { map: b.map, pb: b.pb.id, ...(await this.join({ base: path(b.pb.id), pieces: b.rows.map((r) => path(r.id)) })) };
   }
 
   // ── the map diary ──
@@ -69,7 +89,7 @@ export class Mine {
       }
       // (just the note: beside a replay, src/viewer.js)
       if (note === null) return { map, note: this.notes[map]?.text || "" };
-      return { map, note: this.notes[map]?.text || "", ...(await this.#everything(map)), best: this.best(map) };
+      return { map, note: this.notes[map]?.text || "", ...(await this.#everything(map)), best: this.best(map), moments: this.moments?.on(map).sort((a, b) => b.at - a.at) || [] };
     }
     const { runs, all } = await this.#everything();
     const maps = new Map(), of = (m) => maps.get(m) || maps.set(m, { map: m, runs: 0, best: null, last: 0, note: "" }).get(m);

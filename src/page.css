@@ -52,7 +52,7 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .lib-row input, .ton-list input { accent-color: #e889d8; width: 15px; height: 15px; margin: 0; }
 .lib-map { color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .lib-map:hover { text-decoration: underline; }
-.lib-time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.lib-time { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 700; }
 .lib-date, .lib-say { font-size: 12px; color: var(--muted); }
 .lib-do { display: flex; gap: 10px; margin-left: auto; }
 .lib-do .more { margin: 0; text-decoration: none; }
@@ -147,3 +147,35 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-notes summary { color: var(--muted); cursor: pointer; }
 .app-notes p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-notes a { color: var(--muted); }
+/* the points plan, places at risk, my lists of maps and "+ list" (points, risk, lists -page.js, kit.js toList) */
+:is(#plan-game, #plan-effort, #risk-game, #room-days) { margin: 10px 0; }
+.plan-want { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.lib-filters .plan-want .mm-vs-input { flex: 0 0 auto; width: 110px; }
+.risk-place { min-width: 2.2em; }
+.app-to-list { field-sizing: content; max-width: 170px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.app-to-list:hover, .app-to-list:focus-visible { color: var(--text); }
+.app-to-list option { background: #2a2628; color: var(--text); }
+.app-listed { margin: 0 0 6px; }
+.map-list { margin: 18px 0; padding: 14px 16px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.map-list-head, .map-list-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.map-list-head .map-list-name { flex: 1 1 180px; font-weight: 700; }
+.map-list-head :is(.surf-sort, .more) { margin: 0; }
+.map-list-add .mm-vs-input { flex: 0 1 260px; }
+.map-list-tell { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.map-list-tell input { width: 15px; height: 15px; margin: 0; accent-color: #e889d8; }
+/* who to race on the practice list */
+.fast-ghosts { flex: 1 0 100%; align-items: baseline; row-gap: 2px; margin: 0 0 0 calc(1.2em + 10px); }
+.fast-ghosts .more { margin: 0; }
+.fast-ghosts .lib-say { flex: 1 0 100%; }
+.fast-ghosts .lib-say:empty { display: none; }
+/* notes at a moment of a replay (viewer.js) */
+.app-moment { position: absolute; z-index: 6; left: 50%; top: 14%; max-width: min(560px, 84%); padding: 9px 15px; border-radius: 10px; transform: translateX(-50%); background: rgba(27, 26, 27, .88); color: #ece5e1; font-size: 15px; font-weight: 600; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.app-moment-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: max-content; font-size: 13px; pointer-events: auto; }
+.app-moment[hidden], .app-notes[hidden] { display: none; }
+.app-moment-new input { width: min(280px, 60vw); padding: 6px 9px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 7px; background: rgba(255, 255, 255, .07); color: inherit; font: inherit; }
+.app-moment-new button { padding: 6px 10px; border: 0; border-radius: 7px; background: rgba(255, 255, 255, .12); color: inherit; font: inherit; cursor: pointer; }
+.app-moment-new span:empty { display: none; }
+.app-notes .app-moment-row { display: flex; align-items: baseline; gap: 12px; }
+.app-moment-row .more { margin: 0; }
+.app-moment-row span { flex: 1; }
+.diary-moment { white-space: normal; }
