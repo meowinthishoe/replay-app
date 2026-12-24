@@ -66,3 +66,54 @@ export function pickFrom(games, turn = 0, most = 5) {
   }
   return out;
 }
+
+// ── my year ──
+const DAY = 86400000;
+// the day a run was on, here: "2026-12-24"
+export function dayOf(date) {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export const yearsOf = (runs) => [...new Set(runs.map((r) => new Date(r.date).getFullYear()))].sort((a, b) => b - a);
+// runs: [{ map, time, date, track }] · ksf: my pbs there [{ map, date }], which only count for the days
+// → { days: { day: { runs, maps, bests, ksf } }, runs, maps, ksf, played, streak, bests, firsts, most, improved, month }
+// bests: runs faster than every one before · firsts: maps finished for the first time · streak: the most days in a row
+// most: { map, runs } · improved: { map, from, to } the main time that dropped the most, for its length
+export function yearOf(runs, year, ksf = []) {
+  const days = {}, best = new Map(), first = new Map(), maps = new Map(), firsts = new Set(), months = Array(12).fill(0);
+  let count = 0, bests = 0;
+  for (const r of [...runs].filter((r) => r.date > 0).sort((a, b) => a.date - b.date)) {
+    const key = `${r.map} ${r.track}`, was = best.get(key), now = new Date(r.date).getFullYear();
+    if (now > year) break;
+    const better = r.map && was != null && r.time < was - 5e-4;
+    if (r.map && (was == null || r.time < was)) best.set(key, r.time);
+    if (now < year) continue;
+    const d = (days[dayOf(r.date)] ??= { runs: 0, maps: [], bests: 0 });
+    count++;
+    d.runs++;
+    months[new Date(r.date).getMonth()]++;
+    if (better) bests++, d.bests++;
+    if (!r.map) continue;
+    if (!d.maps.includes(r.map)) d.maps.push(r.map);
+    maps.set(r.map, (maps.get(r.map) || 0) + 1);
+    if (r.track !== "main") continue;
+    if (was == null) firsts.add(r.map);
+    // (where this year started: the best from before it, or the year's first run)
+    if (!first.has(r.map)) first.set(r.map, was ?? r.time);
+  }
+  const there = ksf.filter((r) => new Date(r.date).getFullYear() === year);
+  for (const r of there) {
+    const d = (days[dayOf(r.date)] ??= { runs: 0, maps: [], bests: 0 });
+    d.ksf = (d.ksf || 0) + 1;
+    if (!d.maps.includes(r.map)) d.maps.push(r.map);
+  }
+  let streak = 0, row = 0, last = null;
+  for (const d of Object.keys(days).sort()) {
+    const at = Date.UTC(...d.split("-").map((x, i) => Number(x) - (i === 1)));
+    row = last != null && at - last === DAY ? row + 1 : 1;
+    streak = Math.max(streak, row);
+    last = at;
+  }
+  const top = [...maps].sort((a, b) => b[1] - a[1])[0], drops = [...first].map(([map, from]) => ({ map, from, to: best.get(`${map} main`) })).filter((x) => x.from - x.to > 5e-4).sort((a, b) => (b.from - b.to) / b.from - (a.from - a.to) / a.from);
+  return { days, runs: count, maps: maps.size, ksf: there.length, played: Object.keys(days).length, streak, bests, firsts: firsts.size, most: top ? { map: top[0], runs: top[1] } : null, improved: drops[0] || null, month: count ? months.indexOf(Math.max(...months)) : null };
+}

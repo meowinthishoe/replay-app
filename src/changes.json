@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-24",
+    "changes": [
+      "get faster, a new page: a practice list (press “practice this” in a run's recap: it loops that stage with the record as a ghost, and is ticked off by itself once you're faster there), your best possible time on every map (your best go at each stage, added up), whether your strafing is getting better, and the mistakes that come back in most of your runs.",
+      "map diary: notes on a map, every run you finished there and how your time came down. the notes also show under its replays.",
+      "your year: a square for every day you played, with a picture to share.",
+      "rivals: the maps where someone you follow, or anyone, is ahead of you, the easiest to take back first.",
+      "ksf servers: what each one is playing, who's on, how long is left and whether you've finished it, with a button to join.",
+      "second screen: a small window with your last run against your pb and the record, updated after every run. it can also be used in OBS, see the settings.",
+      "backup, in the settings: goals, notes, practice list and the players you follow in one file, for a new computer.",
+      "the app asks the site for much less: map pictures are made smaller on your own computer, and the site is only asked for what it alone has, or when something you never opened before can't be worked out here."
+    ]
+  },
+  {
     "version": "1.5.4",
     "date": "2026-12-23",
     "changes": [

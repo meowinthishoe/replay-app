@@ -20,6 +20,10 @@ export const DEFAULTS = {
   told: {}, // what the notifications were about already
   goals: null, // my goals as the page has them: { who, sys, list }
   tonight: null, // tonight's list: { at, items } (src/tonight-page.js)
+  practice: [], // stages to get better at (src/practice.js)
+  notes: {}, // my notes on maps: { map: { text, at } } (src/mine.js)
+  screen: null, // the second screen: { x, y, width, height, top: over other windows }
+  overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };
 export class Settings {

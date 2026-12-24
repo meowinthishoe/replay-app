@@ -26,8 +26,13 @@
         <button type="button" class="who" id="who"></button>
         <nav aria-label="pages" id="nav">
           <a href="/surf?following" data-page="following">following<span id="unseen" hidden></span></a>
+          <a href="/surf?rivals" data-page="rivals">rivals</a>
           <a href="/surf?tonight" data-page="tonight">tonight</a>
           <a href="/surf?my-replays" data-page="replays">your replays</a>
+          <a href="/surf?faster" data-page="faster">get faster</a>
+          <a href="/surf?diary" data-page="diary">map diary</a>
+          <a href="/surf?year" data-page="year">your year</a>
+          <button type="button" id="second" title="a small window with your last run, for next to the game">second screen</button>
           <h2>momentum mod</h2>
           <a href="/surf" data-page="stats">my stats</a>
           <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
@@ -42,6 +47,7 @@
           <h2>ksf</h2>
           <a href="/surf?ksf" data-page="ksf-mine">my stats</a>
           <a href="/surf/ksf-maps" data-page="ksf-maps">all maps</a>
+          <a href="/surf?ksf-servers" data-page="ksf-servers">servers</a>
           <a href="/surf?ksf=player&amp;ksf-stats" data-page="ksf-player">look up a player</a>
           <a href="/surf?ksf=compare&amp;ksf-compare" data-page="ksf-compare">compare</a>
           <a href="/surf?ksf=recommend&amp;ksf-recommend" data-page="ksf-recommend">recommend</a>
@@ -119,6 +125,21 @@
           <form id="server-form" class="row" autocomplete="off"><label for="server-q">or always for</label><input id="server-q" type="text" maxlength="64" spellcheck="false" placeholder="surf_…" /><button type="submit">add</button></form>
           <ul class="tags" id="server-maps"></ul>
           <button type="button" id="alert-try">show one to try it</button>
+        </section>
+
+        <section>
+          <h2>second screen</h2>
+          <p>your last run against your pb and the record, updated by itself after every run. “second screen” on the left opens it as a small window: right-click it to keep it over other windows.</p>
+          <label class="check"><input type="checkbox" id="overlay" /><span>also for OBS<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
+          <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
+          <p id="overlay-say" role="status"></p>
+        </section>
+
+        <section>
+          <h2>backup</h2>
+          <p>your goals, notes, practice list, the players you follow and your notifications are only on this computer. save them in a file, for a new computer or just in case.</p>
+          <div class="row"><button type="button" id="backup">save a backup</button><button type="button" id="restore">put one back</button></div>
+          <p id="backup-say" role="status"></p>
         </section>
 
         <section id="updates" hidden>

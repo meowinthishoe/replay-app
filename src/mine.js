@@ -1,0 +1,118 @@
+// What the app's own pages about my runs ask for: get faster, the map diary, my year, and the second screen. Everything
+// comes from the replays in the game's folder and what's kept in the settings; the page adds what Momentum and ksf know.
+import { best, bests } from "./best.js";
+import { same } from "./library.js";
+import { isTonight, session } from "./session.js";
+
+const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000;
+const RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
+const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track });
+
+export class Mine {
+  // recapOf(id): a run's recap (src/main.js) · history(): every run of mine on Momentum (src/history.js)
+  constructor({ settings, library, practice, study, recapOf, history, now = Date.now }) {
+    Object.assign(this, { settings, library, practice, study, recapOf, history, now, recap: null, played: null });
+  }
+  // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
+  async #everything(only = null) {
+    const here = this.#runs.map(thin).filter((r) => !only || r.map === only), theirs = this.settings.get("me") ? await this.history().catch(() => null) : null;
+    const at = new Map();
+    for (const r of here) at.set(`${r.map} ${r.track}`, [...(at.get(`${r.map} ${r.track}`) || []), r]);
+    const more = (theirs || []).filter((r) => (!only || r.map === only) && !at.get(`${r.map} ${r.track}`)?.some((x) => same(x, r)));
+    return { runs: [...here, ...more].sort((a, b) => b.date - a.date), all: !!theirs };
+  }
+  get #runs() {
+    return this.library.runs.filter((r) => r.mine && !r.style);
+  }
+  best(map) {
+    return best(this.#runs.filter((r) => r.map === map));
+  }
+
+  // ── get faster ── what to do, if anything → what to show
+  // add: { recap: a run's id, i: which row } or { map, i } (of its best possible time) · remove: an id · map: its stages
+  async faster({ add, remove, map } = {}) {
+    let said = null;
+    if (add) said = await this.#add(add);
+    if (typeof remove === "string") this.practice.remove(remove);
+    if (map) return { best: MAP.test(map) ? this.best(map) : null };
+    if (add) return said;
+    this.study.go().catch((err) => console.error("couldn't look at the runs:", err.message));
+    return { practice: this.practice.view(), bests: bests(this.library.runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), study: this.study.view(), runs: this.#runs.length };
+  }
+  async #add({ recap, map, i }) {
+    let id = String(recap || ""), key = null;
+    if (map) {
+      const b = MAP.test(map) ? this.best(map) : null;
+      [id, key] = [b?.pb.id, b?.rows[i]?.key];
+    }
+    const run = this.library.find(id);
+    if (!run) return { error: "that replay isn't in the folder any more" };
+    const d = await this.recapOf(id), row = key ? d.rows.find((r) => r.key === key) : d.rows[i];
+    return row ? this.practice.add(run, row, { wr: d.wr }) : { error: "that part isn't in this run" };
+  }
+
+  // ── the map diary ──
+  get notes() {
+    return this.settings.get("notes") || {};
+  }
+  async diary({ map, note } = {}) {
+    if (map != null) {
+      map = String(map).toLowerCase();
+      if (!MAP.test(map)) return { error: "that isn't a map's name" };
+      if (typeof note === "string") {
+        const { [map]: _was, ...rest } = this.notes, text = note.slice(0, NOTE);
+        if (text.trim() && Object.keys(rest).length >= NOTES) return { error: "there's no room for more notes" };
+        this.settings.set({ notes: text.trim() ? { ...rest, [map]: { text, at: this.now() } } : rest });
+        return { saved: true };
+      }
+      // (just the note: beside a replay, src/viewer.js)
+      if (note === null) return { map, note: this.notes[map]?.text || "" };
+      return { map, note: this.notes[map]?.text || "", ...(await this.#everything(map)), best: this.best(map) };
+    }
+    const { runs, all } = await this.#everything();
+    const maps = new Map(), of = (m) => maps.get(m) || maps.set(m, { map: m, runs: 0, best: null, last: 0, note: "" }).get(m);
+    for (const r of runs) {
+      if (!r.map) continue;
+      const m = of(r.map);
+      m.runs++;
+      m.last = Math.max(m.last, r.date || 0);
+      if (r.track === "main") m.best = Math.min(m.best ?? Infinity, r.time);
+    }
+    for (const [map, { text, at }] of Object.entries(this.notes)) Object.assign(of(map), { note: text, last: Math.max(of(map).last, at) });
+    return { all, maps: [...maps.values()].sort((a, b) => b.last - a.last) };
+  }
+
+  // ── my year ──
+  async year() {
+    return { name: this.settings.get("me")?.alias || "", ...(await this.#everything()) };
+  }
+
+  // ── the second screen ── the last run, and what was played in this session
+  // (asked for every few seconds: worked out again when there's another run)
+  async screen() {
+    const runs = this.#runs, last = runs[0] || null, now = this.now(), key = `${last?.id} ${last?.date} ${runs.length}`;
+    if (this.played?.key !== key) {
+      const s = session(runs.map(thin), [], now);
+      // (a new best: faster than every run there was before it, and not the first on that map)
+      this.played = { key, s, better: s ? runs.filter((r) => r.date >= s.from && (this.library.before(r)?.time ?? 0) > r.time) : [] };
+    }
+    const { s, better } = this.played, on = isTonight(s, now);
+    if (last && on && (this.recap?.key !== key || (this.recap.d?.vsWr == null && !this.recap.d?.isWr && now - this.recap.at > RECAP_AGAIN))) this.recap = { key, at: now, d: this.recap?.key === key ? this.recap.d : null, asked: this.recapOf(last.id).catch(() => null) };
+    if (this.recap?.asked) {
+      const mine = this.recap, got = await mine.asked;
+      Object.assign(mine, { d: got || mine.d, asked: null });
+    }
+    const d = this.recap?.key === key ? this.recap.d : null;
+    const list = this.settings.get("tonight"), fresh = list && now - list.at < 24 * 3600000;
+    return {
+      at: now,
+      last: !last || !on ? null : {
+        ...thin(last), vsPb: d?.vsPb ?? null, vsWr: d?.vsWr ?? null, isPb: !!(d?.pb && d.isPb), isWr: !!d?.isWr, worst: d?.worst ? { label: d.rows[d.worst.i].label, ...d.worst } : null,
+        rows: (d?.rows || []).map(({ label, secs, pb, wr }) => ({ label, secs, pb, wr })), best: last.track === "main" ? this.best(last.map)?.total ?? null : null,
+      },
+      session: on ? { runs: s.runs, maps: s.maps.length, from: s.from, bests: better.slice(0, 5).map(thin), bestsN: better.length } : null,
+      tonight: fresh ? list.items : [],
+      practice: this.practice.items.filter((x) => !x.done).slice(0, 5).map(({ map, label, goal }) => ({ map, label, goal })),
+    };
+  }
+}

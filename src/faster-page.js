@@ -1,0 +1,178 @@
+// Get faster (/surf?faster): stages to practice, the best time my stages add up to, how clean my runs are over time, and
+// what goes wrong in most of them. All from the replays the game saved (src/mine.js).
+import { chart } from "/__app/chart.js";
+import { $, ask, button, chip, clock, day, el, fmt, link, many, mapLink, none, signed, watch } from "/__app/kit.js";
+
+const say = (what) => ask("/__app/faster", what);
+const round = (t) => Math.round(t * 1000) / 1000;
+const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+let d = null;
+
+// ── the practice list ──
+function drawPractice() {
+  const left = d.practice.filter((x) => !x.done).length;
+  $("practice-note").textContent = d.practice.length ? (left ? `${left} to go. each is ticked off by itself once a full run is faster there than your best was` : "all done, nice") : "stages to get better at. “practice this” in a run's recap, or below, puts one here";
+  $("practice").replaceChildren(...d.practice.map((x) => {
+    const note = el("span", "lib-say"), tell = (t) => (note.textContent = t);
+    const go = !x.done && button("mm-vs-go", "practice ▶", () => watch([x.run], tell, { ghosts: [x.wr], more: `&a=${round(x.a)}&b=${round(x.b)}` }));
+    if (go) {
+      go.disabled = !x.there;
+      go.title = x.there ? `loops this part of your run in 3d${x.wr ? ", with the record as a ghost" : ""}` : "that run isn't in the game's folder any more";
+    }
+    const how = x.done ? `done ${day(x.done.at, false)}: ${clock(x.done.secs)} (${signed(x.done.secs - x.goal)})` : `under ${clock(x.goal)}${x.tries ? ` · ${many(x.tries, "try", "tries")}, closest ${clock(x.closest)} (${signed(x.closest - x.goal)})` : " · no runs since"}`;
+    return el("li", `lib-row${x.done ? " fast-done" : ""}`, el("span", "fast-tick", x.done ? "✓" : "○"), mapLink(x.map), chip(x.label, "dim"), el("span", "lib-date", how), note,
+      el("span", "lib-do", go, button("more", "[remove]", async () => {
+        await say({ remove: x.id }).catch(none);
+        load();
+      })));
+  }));
+}
+
+// ── best possible times ──
+let shown = 12;
+const wanted = new URLSearchParams(location.search).get("map");
+const open = new Set(wanted ? [wanted.toLowerCase()] : []);
+function drawBests() {
+  const { bests } = d;
+  $("best-note").textContent = bests.length
+    ? "your fastest go at each part, out of all your saved runs, added up. on linear maps it's a bit optimistic: a fast part can leave you slower for the next one"
+    : "your fastest go at each stage, added up. it needs two full runs on the same map that the game saved a replay of";
+  const list = [...bests].sort((a, b) => (b.map === wanted) - (a.map === wanted));
+  $("bests-more").hidden = list.length <= shown;
+  $("bests").replaceChildren(...list.slice(0, shown).map((b) => {
+    const li = el("li", "lib-row fast-best"), box = el("div", "fast-parts"), more = button("more", "", () => {
+      open.has(b.map) ? open.delete(b.map) : open.add(b.map);
+      show();
+    });
+    const show = () => {
+      const on = open.has(b.map);
+      more.textContent = on ? "[hide]" : "[each part]";
+      more.setAttribute("aria-expanded", String(on));
+      more.setAttribute("aria-label", `${b.map}: each part`);
+      box.hidden = !on;
+      if (on && !box.childElementCount) parts(b.map, box);
+    };
+    li.append(mapLink(b.map), el("span", "", "pb ", el("b", "lib-time", clock(b.pb.time))), el("span", "", "best possible ", el("b", "lib-time", clock(b.total))),
+      el("span", "lib-date", b.gap > 0 ? `${b.gap.toFixed(3)} s to win${b.worst ? `, ${b.worst.lost.toFixed(3)} of it ${/^to /.test(b.worst.label) ? `on the way ${b.worst.label}` : `in ${b.worst.label}`}` : ""} · ${many(b.runs, "run")}` : `your pb has every best part · ${many(b.runs, "run")}`),
+      el("span", "lib-do", more), box);
+    show();
+    return li;
+  }));
+}
+async function parts(map, box) {
+  box.replaceChildren(el("p", "surf-all-note", "one moment…"));
+  try {
+    const { best: b } = await say({ map });
+    if (!b) return box.replaceChildren(el("p", "surf-all-note", "its runs aren't in the folder any more"));
+    const alone = b.rows.some((r) => r.alone != null), note = el("span", "lib-say");
+    note.setAttribute("role", "status");
+    const table = el("table", "lib-table", el("thead", "", el("tr", "", ...["", "your best", "in your pb", "to win", alone && "that stage alone", ""].filter((x) => x !== false).map((t) => el("th", "", t)))),
+      el("tbody", "", ...b.rows.map((r, i) => el("tr", i === b.worst ? "worst" : "", el("td", "", r.label), el("td", "", r.secs == null ? "–" : clock(r.secs)), el("td", "", r.pb == null ? "–" : clock(r.pb)), el("td", r.lost > 0 ? "lib-lost" : "", r.lost == null ? "–" : r.lost > 0 ? r.lost.toFixed(3) : "0"), alone && el("td", "", r.alone == null ? "–" : clock(r.alone)),
+        el("td", "", r.lost > 0 && Object.assign(button("more", "[practice]", async (ev) => {
+          ev.target.disabled = true;
+          note.textContent = "adding it…";
+          try {
+            const said = await say({ add: { map, i } });
+            note.textContent = `${r.label}: ${said.already ? "it's on the list already" : "added to the list"}`;
+            load();
+          } catch (err) {
+            note.textContent = err.message;
+          }
+        }), { ariaLabel: `practice ${r.label}` }))))));
+    box.replaceChildren(table, note);
+  } catch (err) {
+    box.replaceChildren(el("p", "surf-all-note", `couldn't work it out right now :( ${err.message}`));
+  }
+}
+$("bests-more").addEventListener("click", () => ((shown += 24), drawBests()));
+
+// ── am I getting better? ──
+const MOVES = {
+  sync: { name: "sync", unit: "%", about: "how much of your turning in the air has only the right strafe key held" },
+  gain: { name: "gain", unit: "%", about: "how much of the speed perfect strafing would win you get" },
+  swap: { name: "clean key swaps", unit: "%", about: "changes of direction where the key and the mouse change together (within 2 ticks)" },
+  angle: { name: "good strafe angle", unit: "%", about: "strafing at an angle that wins at least half of what's possible" },
+  board: { name: "boarding angle", unit: "°", less: true, about: "how steeply you land on ramps. lower is better" },
+};
+const AROUND = 10; // runs in the line's average
+let kind = "sync";
+const drawn = (k, v) => `${v.toFixed(1)}${MOVES[k].unit}`;
+function drawMoves() {
+  const { moves, left } = d.study, going = left ? ` looking at your runs: ${fmt(left)} to go…` : "";
+  $("moves-note").textContent = moves.length < 2 ? going.trim() || "this needs a few full runs that the game saved a replay of" : `${MOVES[kind].about}. each dot is a run, the line is the average of the last ${AROUND}. maps differ a lot, so look at the line and not at one run.${going}`;
+  const used = moves.length >= 2;
+  for (const id of ["moves", "moves-chart"]) $(id).hidden = !used;
+  $("moves-table").hidden = !used;
+  if (!used) return;
+  $("moves").replaceChildren(...Object.entries(MOVES).map(([k, m]) => {
+    const all = moves.map((r) => r[k]).filter((v) => v != null), size = Math.min(20, all.length >> 1), now = all.slice(-size), before = all.slice(-size * 2, -size);
+    if (!now.length) return "";
+    const by = mean(now) - mean(before), same = Math.abs(by) < 0.05, good = by > 0 !== !!m.less;
+    const b = button("fast-stat", "", () => ((kind = k), drawMoves(), $("moves").querySelector('[aria-pressed="true"]').focus()));
+    b.append(el("span", "", m.name), el("b", "", drawn(k, mean(now))), el("small", same ? "" : good ? "lib-won" : "lib-lost", same ? "same as before" : `${by > 0 ? "+" : "−"}${Math.abs(by).toFixed(1)} ${good ? "better" : "worse"}`));
+    b.setAttribute("aria-pressed", String(k === kind));
+    b.title = `the last ${many(size, "run")} against the ${size} before`;
+    return b;
+  }).filter(Boolean));
+  const of = moves.filter((r) => r[kind] != null);
+  $("moves-chart").replaceChildren(...(of.length ? [chart({
+    points: of.map((r) => ({ y: r[kind], date: r.date, tip: [drawn(kind, r[kind]), `${r.map} ${clock(r.time)}`, day(r.date)] })),
+    line: of.map((_, i) => (i < Math.min(AROUND, of.length) - 1 && i < 2 ? null : mean(of.slice(Math.max(0, i - AROUND + 1), i + 1).map((r) => r[kind])))),
+    text: (v) => `${+v.toFixed(1)}${MOVES[kind].unit}`, label: `${MOVES[kind].name}, ${many(of.length, "run")} from oldest to newest`,
+  })] : []));
+  const months = new Map();
+  for (const r of moves) {
+    const k = new Date(r.date).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toLowerCase();
+    months.set(k, [...(months.get(k) || []), r]);
+  }
+  $("moves-table").replaceChildren(el("summary", "", "month by month"), el("table", "lib-table", el("thead", "", el("tr", "", ...["", "runs", ...Object.values(MOVES).map((m) => m.name)].map((t) => el("th", "", t)))),
+    el("tbody", "", ...[...months].reverse().map(([m, rs]) => el("tr", "", el("td", "", m), el("td", "", fmt(rs.length)), ...Object.keys(MOVES).map((k) => {
+      const v = rs.map((r) => r[k]).filter((x) => x != null);
+      return el("td", "", v.length ? drawn(k, mean(v)) : "–");
+    }))))));
+}
+
+// ── what keeps coming back ──
+const HABITS = {
+  climb: ["you lose speed riding up ramps", "aim flatter along the ramp, and come off it as soon as it stops pushing you"],
+  landing: ["you lose speed landing on ramps", "come in along the ramp's slope, and board higher up when you can"],
+  hit: ["you clip walls and edges", "leave a bit more room there: a slightly wider line costs less than the hit"],
+  steer: ["you turn too much in the air", "one smooth turn to where you're going, without coming back"],
+  line: ["you're far off the record's line", "race the record as a ghost, and copy where it leaves each ramp"],
+  "key:ws": ["you hold w or s in the air", "it costs you strafe speed: only a or d once you've left the ramp"],
+  "key:overlap": ["you hold a and d together", "they cancel out: let go of one before you press the other"],
+  "key:noKey": ["you turn without a strafe key", "press the key on the side you're turning to, from the start of the turn"],
+  "key:wrongKey": ["you strafe against your turn", "change the key together with the mouse, not after it"],
+  "key:ground": ["you spend time on the ground", "jump the moment you land, or surf over it"],
+};
+function drawHabits() {
+  const { habits, looked, left } = d.study;
+  $("habits-note").textContent = looked ? `from your last ${many(looked, "run")}, each against its map's record.${left ? " still looking…" : ""}${habits.length ? "" : " nothing that comes back: every run had something else"}` : left ? "looking at your runs…" : "what costs you time in most of your runs. it needs full runs that the game saved a replay of, on maps with a record";
+  $("habits").replaceChildren(...habits.filter((h) => HABITS[h.kind]).slice(0, 6).map((h) => {
+    const [what, fix] = HABITS[h.kind], key = h.kind.startsWith("key:"), note = el("span", "lib-say"), { worst } = h;
+    return el("li", "", el("div", "fast-habit", el("b", "", what), el("span", "lib-date", `in ${h.runs} of ${looked} runs · ${key ? `${h.secs.toFixed(1)} s in all` : `cost about ${h.secs.toFixed(1)} s, ${many(h.n, "time")}`}`)),
+      el("div", "fast-share", Object.assign(el("i"), { style: `width: ${(100 * h.runs) / looked}%` })), el("p", "", `${fix}.`),
+      el("p", "lib-date", `worst: ${worst.map} at ${clock(worst.at)} `, button("more", "[see it ▶]", () => watch([worst.id], (t) => (note.textContent = t), { more: `&t=${round(Math.max(0, worst.at - 1))}` })), " ", note));
+  }));
+}
+
+// ── start ──
+let timer = 0, was = {};
+async function load() {
+  clearTimeout(timer);
+  try {
+    d = await say();
+  } catch (err) {
+    if (!d) $("practice-note").textContent = `couldn't look at your runs :( ${err.message}`;
+    return void (timer = setTimeout(load, 10000));
+  }
+  // (each part only when it has changed: while the runs are looked at, this comes by every few seconds)
+  for (const [k, what, draw] of [["practice", d.practice, drawPractice], ["bests", d.bests, drawBests], ["study", d.study, () => (drawMoves(), drawHabits())]]) {
+    const now = JSON.stringify(what);
+    if (was[k] !== now) draw(), (was[k] = now);
+  }
+  if (d.study.left) timer = setTimeout(load, 3000);
+}
+addEventListener("app-replays", load);
+await load();
+if (wanted) $("best").scrollIntoView();

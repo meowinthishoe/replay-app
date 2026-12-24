@@ -1,5 +1,5 @@
-// Beside the site's replay viewer: runs of my own to race the one that's open (picked on the replays page), and a
-// button that saves the part between A and B as a clip. The viewer says when it's there with "app-replay" (EDITS in
+// Beside the site's replay viewer: runs of my own to race the one that's open (picked on the replays page), a button that
+// saves the part between A and B as a clip, and my notes on the map. The viewer says when it's there with "app-replay" (EDITS in
 // scripts/sync.mjs).
 import { clipBits } from "/__app/viewer-clip.js";
 
@@ -73,7 +73,22 @@ function clipButton({ state, view3d, loop, rate, play, startClip, seek, time }) 
   draw();
 }
 
+// what I wrote in the map's diary (src/diary-page.js), under the view
+async function notes({ controls, run }) {
+  const map = String(run?.map || "").toLowerCase();
+  if (!/^[\w.-]{1,64}$/.test(map)) return;
+  const d = await (await fetch("/__app/diary", { method: "POST", body: JSON.stringify({ map, note: null }) })).json();
+  if (d.error || !controls.isConnected) return;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props), box = make("details", { className: "app-notes", open: !!d.note });
+  const text = make("p", { textContent: d.note || "nothing yet. " });
+  if (!d.note) text.append(make("a", { href: `/surf?diary&map=${encodeURIComponent(map)}`, textContent: "write some in the map diary" }));
+  box.append(make("summary", { textContent: `your notes on ${map}` }), text);
+  if (d.note) box.append(make("a", { href: `/surf?diary&map=${encodeURIComponent(map)}`, textContent: "open the diary" }));
+  (controls.closest(".r3-stage") || controls).after(box);
+}
+
 addEventListener("app-replay", ({ detail: d }) => {
+  if (window === window.top) setTimeout(() => notes(d).catch(() => {}));
   const others = racers(d.url);
   if (others.length) d.view3d.race(others.map((r) => ({ replay: CDN + r.hash, label: r.label, by: r.label, time: clock(r.time), seconds: r.time })));
   // (once its buttons are on the page)

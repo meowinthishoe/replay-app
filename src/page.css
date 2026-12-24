@@ -55,7 +55,8 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .lib-time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .lib-date, .lib-say { font-size: 12px; color: var(--muted); }
 .lib-do { display: flex; gap: 10px; margin-left: auto; }
-.lib-do .more { margin: 0; }
+.lib-do .more { margin: 0; text-decoration: none; }
+.surf-section :is(.surf-all-note, .lib-say) a { color: var(--text); }
 .lib-race { position: sticky; top: 8px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #3a2937; font-size: 13px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
 .lib-race[hidden], .lib-recap[hidden] { display: none; }
 .lib-race .more { margin: 0; }
@@ -80,3 +81,64 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .ton-list .done .lib-map { text-decoration: line-through; }
 .ton-picture { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 10px; border-radius: 10px; }
 .app-clip[hidden] { display: none; }
+
+/* get faster, the map diary, my year, ksf's servers and rivals (their *-page.js), and the charts in them (chart.js) */
+.surf-section > :is(ul, div, details)[hidden], .fast-parts[hidden] { display: none; }
+.fast-tick { width: 1.2em; color: var(--muted); }
+.fast-done { opacity: .6; }
+.fast-done .fast-tick { color: #7ee08a; }
+.fast-best > span { font-size: 12px; color: var(--muted); }
+.fast-best .lib-time { font-size: 13px; color: var(--text); }
+.fast-parts { flex: 1 0 100%; overflow-x: auto; }
+.fast-parts .more { margin: 0; }
+.fast-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.fast-stats .fast-stat { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; background: rgba(255, 255, 255, .04); color: var(--muted); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.fast-stat b { font-size: 20px; color: var(--text); }
+.fast-stat:hover { background: rgba(255, 255, 255, .07); }
+.fast-stat[aria-pressed="true"] { border-color: #d06fc0; }
+.fast-habits { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px; margin: 10px 0; padding: 0; }
+.fast-habits li { padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; }
+.fast-habits p { margin: 6px 0 0; }
+.fast-habits .more { margin: 0; }
+.fast-habit { display: grid; gap: 2px; }
+.fast-share { height: 4px; margin: 8px 0; border-radius: 2px; background: rgba(255, 255, 255, .08); }
+.fast-share i { display: block; height: 100%; border-radius: 2px; background: #d06fc0; }
+.surf-section details { margin: 8px 0; font-size: 13px; overflow-x: auto; }
+.surf-section summary { width: fit-content; color: var(--muted); cursor: pointer; }
+.run-plot { position: relative; margin: 10px 0; border-radius: 10px; }
+.run-chart { display: block; width: 100%; height: auto; }
+.run-chart .grid { stroke: rgba(255, 255, 255, .07); }
+.run-chart .axis, .year-days text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-chart .dot { fill: #a89a95; opacity: .7; }
+.run-chart .line { fill: none; stroke: #d06fc0; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.run-chart .hair { stroke: rgba(255, 255, 255, .3); }
+.run-chart .ring { fill: var(--text); stroke: #1b1a1b; stroke-width: 2; }
+.run-tip { position: absolute; z-index: 2; display: grid; width: max-content; max-width: 260px; padding: 7px 10px; border-radius: 8px; background: #3a3336; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); font-size: 12px; color: var(--muted); pointer-events: none; }
+.run-tip[hidden] { display: none; }
+.run-tip b { font-size: 14px; color: var(--text); }
+.diary-name { margin-top: 10px; }
+.diary-text { display: block; width: 100%; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; background: rgba(255, 255, 255, .04); color: var(--text); font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; }
+.diary-text::placeholder { color: var(--faint); }
+.diary-bit { flex: 1 1 200px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.year-days { display: block; width: 100%; height: auto; }
+.year-days text { font-size: 9px; }
+.year-days rect:hover { stroke: var(--text); }
+.year-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin: 0; font-size: 11px; color: var(--muted); white-space: pre; }
+.year-legend i { width: 11px; height: 11px; border-radius: 3px; }
+.year-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 14px 0; }
+.year-facts div { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.year-facts dd { margin: 0; font-size: 22px; font-weight: 700; }
+.year-facts dt { font-size: 12px; color: var(--muted); }
+.year-line { margin: 4px 0; font-size: 13px; }
+.srv-list { margin-top: 10px; }
+.srv-list .lib-row, .fast-best { position: relative; padding-right: 100px; }
+.srv-list .lib-do, .fast-best > .lib-do { position: absolute; right: 10px; top: 7px; }
+.srv-list .lib-row { min-height: 48px; }
+.srv-name { flex: 0 1 300px; }
+.srv-name small { display: block; font-size: 12px; color: var(--muted); }
+.srv-list .mm-vs-go { text-decoration: none; }
+/* my notes beside a replay (viewer.js) */
+.app-notes { margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; }
+.app-notes summary { color: var(--muted); cursor: pointer; }
+.app-notes p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.app-notes a { color: var(--muted); }

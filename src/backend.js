@@ -1,4 +1,5 @@
-// The app's background processes (src/worker.js): one for stats and replays, up to three that convert maps.
+// The app's background processes (src/worker.js): one for stats and replays, up to three that convert maps,
+// and one that looks at the movement in my runs.
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -63,6 +64,7 @@ export class Backend {
     Object.assign(this, { dir, fork });
     this.busy = new Map();
     this.maps = Array.from({ length: Math.max(1, Math.min(3, availableParallelism() - 1)) }, () => new Worker({ role: "maps", dir }, { idle: MAPS_IDLE, fork }));
+    this.runs = new Worker({ role: "runs", dir }, { idle: MAPS_IDLE, fork });
     this.setMe(me);
   }
   setMe(me) {
@@ -86,8 +88,12 @@ export class Backend {
   async job(job, body) {
     return (await this.stats).ask({ job, body });
   }
+  // src/study.js: { path, wr } → what's in that run
+  study(body) {
+    return this.runs.ask(body);
+  }
   stop() {
-    for (const w of this.maps) w.stop();
+    for (const w of [...this.maps, this.runs]) w.stop();
     this.stats.then((w) => w.stop());
   }
 }
