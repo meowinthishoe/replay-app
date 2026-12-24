@@ -105,7 +105,7 @@ body.folded .settings { left: 44px; }
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .check input, select { accent-color: var(--pink); }
 .check small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
-.check + .check { margin-top: 10px; }
+.check + .check, .row + .check { margin-top: 10px; }
 .inner section h3 { margin: 18px 0 8px; font-size: 13px; }
 #tiers { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 #tiers button { min-width: 30px; padding: 5px 8px; }

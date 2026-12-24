@@ -16,6 +16,7 @@ li { display: flex; justify-content: space-between; gap: 1em; }
 li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .time { font-size: 3rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.time.less { font-size: 2rem; }
 .tag { color: var(--pink); font-weight: 700; }
 .vs { display: flex; flex-wrap: wrap; gap: .1em 1.2em; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vs small { font-size: .85rem; font-weight: 500; color: var(--muted); }

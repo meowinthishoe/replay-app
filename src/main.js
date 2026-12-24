@@ -11,6 +11,7 @@ import { Backend } from "./backend.js";
 import { PAGE_KEYS, backup, readBackup } from "./backup.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
+import { GAMES, KsfNow } from "./ksf-now.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Look } from "./look.js";
@@ -137,7 +138,7 @@ async function start() {
   });
   practice = new Practice({ settings, library, done: practiced });
   const study = new Study({ file: join(dir, "surf", "study.json"), library, look: (what) => backend.study(what), record: (map) => backend.job("record", { map }) });
-  mine = new Mine({ settings, library, practice, study, recapOf, history: () => backend.job("history") });
+  mine = new Mine({ settings, library, practice, study, recapOf, history: () => backend.job("history"), ksf: new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") }) });
   overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
   overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
   Menu.setApplicationMenu(menu());
@@ -169,11 +170,12 @@ async function askHere(path, quiet = false) {
 }
 
 // ksf's servers right now
-async function servers() {
+async function connect() {
   const res = await outside(CONNECT, { headers: { RSC: "1" } });
   if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
-  return serversIn(await res.text());
+  return res.text();
 }
+const servers = async () => serversIn(await connect());
 
 // ── the second screen ── a small window of its own, for next to the game
 function openScreen() {
@@ -186,7 +188,11 @@ function openScreen() {
   const w = second, keep = () => settings.set({ screen: { ...w.getNormalBounds(), top: w.isAlwaysOnTop() } });
   w.webContents.on("will-navigate", (ev) => ev.preventDefault());
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  w.webContents.on("context-menu", () => Menu.buildFromTemplate([{ label: "Stay over other windows", type: "checkbox", checked: w.isAlwaysOnTop(), click: (item) => (w.setAlwaysOnTop(item.checked), keep()) }]).popup({ window: w }));
+  w.webContents.on("context-menu", () => Menu.buildFromTemplate([
+    { label: "Stay over other windows", type: "checkbox", checked: w.isAlwaysOnTop(), click: (item) => (w.setAlwaysOnTop(item.checked), keep()) },
+    { type: "separator" },
+    ...GAMES.map((g) => ({ label: { auto: "The game I'm playing", momentum: "Momentum Mod", ksf: "ksf" }[g], type: "radio", checked: settings.get("screenGame") === g, click: () => settings.set({ screenGame: g }) })),
+  ]).popup({ window: w }));
   w.on("close", keep);
   w.on("closed", () => (second = null));
   w.loadURL(`${SITE}/surf?second-screen`);
@@ -779,13 +785,14 @@ on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
-  overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
+  screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
 on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });
     await files.prune(changes.keepGB * 1e9);
   }
+  if (GAMES.includes(changes?.screenGame)) settings.set({ screenGame: changes.screenGame });
   if (typeof changes?.overlay === "boolean") {
     settings.set({ overlay: changes.overlay });
     await overlay.set(changes.overlay);

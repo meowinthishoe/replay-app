@@ -97,6 +97,12 @@ if (role === "maps") {
     // maps on Momentum that weren't there before (src/alerts.js)
     newMaps: ({ known }) => background.run(true, () => newMaps({ known, get })),
     reload: () => all.renewAll(),
+    // my times on ksf as they are now, for the second screen (src/ksf-now.js): straight from ksf, not the kept answers
+    ksfTimes: () => background.run(true, async () => {
+      const ask = async (path) => JSON.parse((await local(path)).body.toString()), [d, z] = await Promise.all([ask(`/api/surf?ksf=${me.steam}`), ask("/api/surf?ksf-zones=")]);
+      if (d.error) return { error: d.error };
+      return { maps: d.maps?.list.map(({ map, time, label, wrDiff, finishes, date }) => ({ map, time, label, wrDiff, finishes, date })) || null, zones: z.maps || null, stats: d.stats || null };
+    }),
     // a replay file from this computer: kept under its hash, like a downloaded one → what it is
     async replay({ bytes }) {
       const buf = Buffer.from(bytes), hash = sha1(buf);
