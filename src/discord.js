@@ -4,10 +4,9 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { clock } from "./clock.js";
 
-// the application the app is at Discord (discord.com/developers/applications): its name is what's "played". Empty: there's
-// none yet, so one is asked for in the settings
-export const APP = "";
-export const isAppId = (id) => /^\d{17,20}$/.test(id || "");
+// the application the app is at Discord (discord.com/developers/applications): its name is what's "played". It's the same for
+// everybody, whoever is logged in to Discord, and no secret
+export const APP = "1585634386890588285";
 const HELLO = 0, FRAME = 1, CLOSE = 2, PING = 3, PONG = 4, WAIT = 5000, MOST = 1 << 20;
 
 export function pipes(platform = process.platform, env = process.env) {
