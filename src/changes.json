@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.4",
+    "date": "2026-12-24",
+    "changes": [
+      "pick what your discord profile says about the ksf map you're on, in the settings under discord: tier, stages, pb time, group, how far you're off the record, your rank on ksf, the people on the server, the server's name, how long you've been there, and a button to the map's page."
+    ]
+  },
+  {
     "version": "1.13.3",
     "date": "2026-12-24",
     "changes": [

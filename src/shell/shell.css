@@ -142,6 +142,8 @@ select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; ba
 #news-all { margin-top: 14px; }
 #overlay-at { margin-top: 12px; }
 .row + #keys-row { margin: 10px 0; }
+#discord-parts { margin: 10px 0 0 28px; }
+#discord-parts[hidden] { display: none; }
 #discord-say { margin-top: 10px; }
 code { padding: 5px 9px; border-radius: 6px; background: #151415; color: var(--text); user-select: text; }
 [role="status"]:empty { display: none; }

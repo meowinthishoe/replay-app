@@ -22,15 +22,25 @@ export function pack(op, d) {
   head.writeInt32LE(body.length, 4);
   return Buffer.concat([head, body]);
 }
-// what's said about where I am (src/ksf-now.js here), or null: nothing. picture: the address of the map's, or null
-export function activityOf(on, picture = null) {
+// what can be said about the map I'm on, in this order. time: how long I've been on the server · link: a button to it on ksf
+export const PARTS = ["tier", "kind", "pb", "group", "wr", "rank", "players", "server", "time", "link"];
+// where I am (src/ksf-now.js here) as Discord wants it, or null: nothing. picture: the address of the map's, or null
+// shows: which PARTS I want on it
+export function activityOf(on, picture = null, shows = ["tier", "pb", "group", "time"]) {
   if (!on) return null;
-  const text = (t) => t.slice(0, 128), { pb } = on, rank = pb?.label && pb.label !== "no group" ? ` (${pb.label})` : "";
+  const text = (t) => t.slice(0, 128), of = (what, said) => shows.includes(what) && said, many = (n, what) => `${n.toLocaleString("en-US")} ${what}${n === 1 ? "" : "s"}`, { pb } = on;
+  const time = of("pb", pb && `pb ${clock(pb.time)}`), group = of("group", pb?.label && pb.label !== "no group" && pb.label);
+  const line = [
+    of("tier", on.tier != null && `tier ${on.tier}`), of("kind", on.kind),
+    pb ? (time && group ? `${time} (${group})` : time || group) : on.known && (shows.includes("pb") || shows.includes("group")) && "not finished yet",
+    of("wr", pb?.vsWr > 0 && `+${pb.vsWr.toFixed(3)} on the wr`), of("rank", on.rank && `#${on.rank.toLocaleString("en-US")} on ksf`),
+    of("players", on.players != null && many(on.players, "player")), of("server", on.server),
+  ];
   return {
-    details: text(on.map),
-    state: text([on.tier != null && `tier ${on.tier}`, pb ? `pb ${clock(pb.time)}${rank}` : on.known && "not finished yet"].filter(Boolean).join(" · ") || "on ksf"),
+    details: text(on.map), state: text(line.filter(Boolean).join(" · ") || "on ksf"),
     assets: picture ? { large_image: picture, large_text: text(`ksf ${on.server}`), small_image: LOGO, small_text: "ksf.surf" } : { large_image: LOGO, large_text: text(`ksf ${on.server}`) },
-    ...(on.since && { timestamps: { start: on.since } }),
+    ...(of("time", on.since) && { timestamps: { start: on.since } }),
+    ...(shows.includes("link") && { buttons: [{ label: "the map on ksf.surf", url: `https://ksf.surf/maps/${encodeURIComponent(on.map)}` }] }),
   };
 }
 

@@ -269,13 +269,17 @@ $("keys-set").addEventListener("keydown", async (ev) => {
 });
 $("keys-off").addEventListener("click", async () => (await surf.set({ screenKey: null }), drawSettings()));
 // ── discord ──
-function drawDiscord({ on, says }) {
+const discordParts = [...document.querySelectorAll("[data-part]")];
+function drawDiscord({ on, shows, says }) {
   $("discord").checked = on;
+  $("discord-parts").hidden = !on;
+  for (const box of discordParts) box.checked = shows.includes(box.dataset.part);
   $("discord-say").textContent = on ? says : "";
 }
 // (it finds out while the settings are open: looked at again)
 setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = (await surf.settings()).discord.says), 5000);
 $("discord").addEventListener("change", async (ev) => (await surf.set({ discord: ev.target.checked }), drawSettings()));
+for (const box of discordParts) box.addEventListener("change", async () => (await surf.set({ discordShows: discordParts.filter((b) => b.checked).map((b) => b.dataset.part) }), drawSettings()));
 for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
   $("backup-say").textContent = "";
   $("backup-say").textContent = (await surf[what]()).said;
