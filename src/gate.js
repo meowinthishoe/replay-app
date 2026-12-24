@@ -2,14 +2,16 @@
 // (/maps, /maps/5, /maps/5/leaderboard…). So everything the app asks it goes through here: what's on screen first,
 // and work nobody is waiting for (background.run) only while enough of the minute is left. A page that asks a lot at once
 // (call.run: my stats, for every map I've played) leaves some of it too, or the next thing that's clicked would wait for the
-// minute to end. What the site's code marks with fetch's own priority: "low" goes last and leaves over half of it: a player's
-// beta maps can be a hundred questions. A "too many requests" waits as long as it says and is asked again.
+// minute to end. What the site's code marks with fetch's own priority: "low" goes last: a player's beta maps can be a hundred
+// questions. It leaves over half of the minute, and then goes on slowly while what a page asks for still has room. (Momentum
+// has a few counters that don't agree, and the lowest is believed: only waiting for a minute with enough left, it would
+// hardly get anywhere.) A "too many requests" waits as long as it says and is asked again.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const background = new AsyncLocalStorage();
 export const call = new AsyncLocalStorage(); // a Map: how much one thing the app was asked for has asked Momentum so far
 export const API = /^https:\/\/api\.momentum-mod\.org\//;
-const MINUTE = 200, KEEP = 70, HALF = 110, ROOM = 30, FEW = 20, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
+const MINUTE = 200, KEEP = 70, HALF = 110, ROOM = 30, SLOWLY = 600, FEW = 20, SECOND = 16, AT_ONCE = 10, TRIES = 5, TIMEOUT = 15000;
 
 // which kind of question: the address without its ids and names
 export function kind(url) {
@@ -18,7 +20,7 @@ export function kind(url) {
 }
 
 export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
-  const kinds = new Map(); // kind → { front, many, back, low: waiting, left: of this minute, resets: when it ends, active }
+  const kinds = new Map(); // kind → { front, many, back, low: waiting, left: of this minute, resets: when it ends, lowAt: when the last low one went out }
   let active = 0, timer = null, wakes = 0;
   let recent = []; // when the last second's requests went out
 
@@ -36,10 +38,10 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       let next = null, soonest = Infinity;
       for (const k of kinds.values()) {
         if (t >= k.resets) [k.left, k.resets] = [MINUTE, Infinity];
-        const lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP], [k.low, HALF]];
+        const slowly = t - k.lowAt >= SLOWLY, lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP], [k.low, slowly ? KEEP : HALF]];
         if (!lines.some(([line]) => line.length)) continue;
         const first = lines.findIndex(([line, keep]) => line.length && k.left > keep);
-        if (first < 0) soonest = Math.min(soonest, k.resets);
+        if (first < 0) soonest = Math.min(soonest, k.low.length && k.left > KEEP ? k.lowAt + SLOWLY : k.resets);
         else if (!next || first < next.first) next = { k, first, from: lines[first][0] };
       }
       if (!next) return void (soonest < Infinity && wake(soonest));
@@ -61,6 +63,7 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
   async function send(k, job) {
     active++;
     k.left--;
+    if (job.line === "low") k.lowAt = now();
     // (a minute of our own, until an answer says when Momentum's ends)
     if (k.resets === Infinity) k.resets = now() + 60000 + TIMEOUT;
     recent.push(now());
@@ -89,7 +92,7 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       const name = kind(input?.url || input), asked = call.getStore(), n = (asked?.get(name) || 0) + 1;
       asked?.set(name, n);
       const line = priority === "low" ? "low" : background.getStore() ? "back" : n > FEW ? "many" : "front";
-      if (!kinds.has(name)) kinds.set(name, { front: [], many: [], back: [], low: [], left: MINUTE, resets: Infinity });
+      if (!kinds.has(name)) kinds.set(name, { front: [], many: [], back: [], low: [], lowAt: 0, left: MINUTE, resets: Infinity });
       const k = kinds.get(name);
       k[line].push({ input, init: rest, resolve, reject, line, tries: 0 });
       pump();

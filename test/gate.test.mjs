@@ -122,17 +122,27 @@ test("answers that don't say what's left don't stop the queue for good", async (
   assert.equal(n, 450);
 });
 
-test("priority low goes last and leaves half of the minute", async () => {
+test("priority low goes last, leaves half of the minute, and then goes on slowly", async () => {
   const r = rig();
   let low = 0, front = 0;
   for (let i = 0; i < 150; i++) r.ask(at(`low=${i}`), { priority: "low" }).then(() => low++);
   await r.run(() => low >= 85);
   const from = r.clock();
-  for (let i = 0; i < 100; i++) r.ask(at(`front=${i}`)).then(() => front++);
-  await r.run(() => front >= 95);
+  for (let i = 0; i < 80; i++) r.ask(at(`front=${i}`)).then(() => front++);
+  await r.run(() => front >= 75);
   assert.ok(r.clock() - from < 10000, `didn't wait for the minute to end (${r.clock() - from} ms)`);
-  assert.equal(low, 90);
+  assert.ok(low <= 105, `${low} low ones`);
   await r.run(() => low === 150);
   assert.equal(low, 150);
   assert.equal(r.refused.length, 0);
+});
+
+test("priority low gets there too when Momentum always says little is left", async () => {
+  const r = rig();
+  r.use(100);
+  let low = 0;
+  for (let i = 0; i < 25; i++) r.ask(at(`low=${i}`), { priority: "low" }).then(() => low++);
+  const from = r.clock();
+  await r.run(() => low >= 20);
+  assert.ok(r.clock() - from < 30000, `${r.clock() - from} ms`);
 });

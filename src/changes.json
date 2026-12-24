@@ -5,7 +5,7 @@
     "changes": [
       "fixed: looking up a player who plays a lot of beta maps could take two minutes. it takes a few seconds now, and their beta maps are added a bit later.",
       "fixed: my stats could sit on “loading…” while a player was being looked up, or after pressing reload. when momentum is slow, you see the last ones it had, or the site's, after about 12 seconds.",
-      "a looked-up player's ranks are filled in up to twice as fast."
+      "a looked-up player's ranks are filled in faster."
     ]
   },
   {

@@ -1048,12 +1048,13 @@ async function betaRuns(userID, limit, db, maxSkip = 5e3, { env = {}, pbs = null
   if (!wait) return findBetaRuns(userID, limit, db, maxSkip, { env, pbs, key });
   const id = `${userID}:${maxSkip}`;
   if (!betaLooks.has(id)) {
-    const look2 = findBetaRuns(userID, limiter(5), db, maxSkip, { env, pbs, key, low: true }).finally(() => betaLooks.delete(id));
+    const found2 = [];
+    const look2 = findBetaRuns(userID, limiter(5), db, maxSkip, { env, pbs, key, low: true, found: found2 }).finally(() => betaLooks.delete(id));
     look2.catch(() => {
     });
-    betaLooks.set(id, look2);
+    betaLooks.set(id, { look: look2, found: found2 });
   }
-  const look = betaLooks.get(id);
+  const { look, found } = betaLooks.get(id);
   if (whole) return look;
   let timer;
   const runs = await Promise.race([look, new Promise((r) => timer = setTimeout(r, wait, null))]).finally(() => clearTimeout(timer));
@@ -1064,10 +1065,16 @@ async function betaRuns(userID, limit, db, maxSkip = 5e3, { env = {}, pbs = null
     had = last?.[0] ? JSON.parse(last[0]) : null;
   } catch {
   }
-  return Object.assign(Array.isArray(had) ? had : [], { complete: false, late: true, old: Array.isArray(had) });
+  const now = betaRunsOf(found);
+  const seen = new Set(now.map((r) => r.mapID));
+  const list = [...now, ...Array.isArray(had) ? had.filter((r) => !seen.has(r.mapID)) : []].sort(byNewest);
+  return Object.assign(list, { complete: false, late: true, old: Array.isArray(had) });
 }
-async function findBetaRuns(userID, limit, db, maxSkip, { env, pbs: had, key, low = false }) {
+var BETA_SOON = 10;
+var betaRunsOf = (entries) => entries.filter((e) => e && typeof e.time === "number").map((e) => ({ mapID: e.mapID, gamemode: SURF, trackType: 0, trackNum: 1, style: 0, time: e.time, createdAt: e.createdAt, beta: true })).sort(byNewest);
+async function findBetaRuns(userID, limit, db, maxSkip, { env, pbs: had, key, low = false, found: soFar = [] }) {
   let failed = false;
+  let hidden = false;
   const feed = async (type) => {
     const page = (skip) => limit(() => get(pbFeedUrl(userID, type, skip)));
     const first = await page(0);
@@ -1083,21 +1090,23 @@ async function findBetaRuns(userID, limit, db, maxSkip, { env, pbs: had, key, lo
   const [pbs, ...feeds] = await Promise.all([had || allPBs(userID, limit), ...PB_TYPES.map(feed)]);
   let complete = feeds.every((f) => f.complete);
   const have = new Set(pbs.filter(isSurfMain).map((r) => r.mapID));
-  let missing = [...new Set(feeds.flat().filter(isPbActivity).map((a) => a.data))].filter((id) => !have.has(id));
+  let missing = [...new Set(feeds.flat().filter(isPbActivity).sort(byNewest).map((a) => a.data))].filter((id) => !have.has(id));
   if (pbs.complete && missing.length > 20) {
     const ranked = new Set((await rankedSurfMaps(env, limit).catch(() => null) || []).map((m) => m.id));
     missing = missing.filter((id) => !ranked.has(id));
   }
-  const found = await Promise.all(missing.map((id) => limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&userIDs=${userID}`, "json", 3, low)).then((l) => {
+  const found = await Promise.all(missing.map((id, i) => limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&userIDs=${userID}`, "json", 3, low && i >= BETA_SOON)).then((l) => {
     if (!Array.isArray(l?.data)) failed = true;
+    if (l?.data?.[0]) soFar.push(l.data[0]);
     return l?.data?.[0] || null;
-  }).catch(() => {
-    failed = true;
+  }).catch((err) => {
+    if (err?.status === 404) hidden = true;
+    else failed = true;
     return null;
   })));
-  if (failed) complete = false;
-  const runs = found.filter((e) => e && typeof e.time === "number").map((e) => ({ mapID: e.mapID, gamemode: SURF, trackType: 0, trackNum: 1, style: 0, time: e.time, createdAt: e.createdAt, beta: true })).sort(byNewest);
-  if (db) await pipeline(db, [["SET", key, JSON.stringify({ runs, complete }), "EX", String(failed ? BETA_RETRY_S : BETA_TTL_S)], ...low && complete ? [["SET", `${key}:last`, JSON.stringify(runs), "EX", String(BETA_LAST_S)]] : []]).catch(() => {
+  if (failed || hidden) complete = false;
+  const runs = betaRunsOf(found);
+  if (db) await pipeline(db, [["SET", key, JSON.stringify({ runs, complete }), "EX", String(failed ? BETA_RETRY_S : BETA_TTL_S)], ...low && !failed ? [["SET", `${key}:last`, JSON.stringify(runs), "EX", String(BETA_LAST_S)]] : []]).catch(() => {
   });
   return Object.assign(runs, { complete });
 }
