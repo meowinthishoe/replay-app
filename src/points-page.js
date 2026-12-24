@@ -51,7 +51,7 @@ const FROM = {
 // (planned: it's in the plan, where it can be left out; or in the list under it: does it say there that it's in the plan?)
 function row(x, planned = null) {
   const map = game === "ksf" ? link("lib-map", x.map, `/surf/ksf-maps?q=${encodeURIComponent(x.map)}`, `${x.map} on ksf`) : mapLink(x.map), at = encodeURIComponent(x.map.toLowerCase());
-  return el("li", "lib-row", map, x.tier != null && chip(`t${x.tier}`, "dim"), x.gain > 0 ? chip(`${x.about ? "≈ " : ""}+${fmt(x.gain)}`, "lib-won", "points") : chip("no new points", "dim", "about the same place as the one you have"), planned && chip("in the plan"), el("span", "lib-date", x.why),
+  return el("li", "lib-row", map, x.tier != null && chip(`t${x.tier}`, "dim"), x.gain > 0 ? chip(`${x.about ? "≈ " : ""}+${fmt(x.gain)}`, "lib-won", "points") : chip(x.unknown ? "your rank isn't in yet" : "no new points", "dim", x.unknown ? "" : "about the same place as the one you have"), planned && chip("in the plan"), el("span", "lib-date", x.why),
     el("span", "lib-do", x.see && link("more", `[watch ${x.see.name} ▶]`, x.see.wr ? `/replay/${at}_wr` : `/replay/${at}?user=${encodeURIComponent(x.see.user)}`), toList(x.map.toLowerCase()), planned == null && Object.assign(button("more", "[not this one]", () => {
       skip[game].add(x.key);
       draw();

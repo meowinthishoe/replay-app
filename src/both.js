@@ -120,7 +120,7 @@ export function fromKsf(rows, sys, finish = {}) {
   return rows.filter((r) => r.would && betterOn(r, "ksf")).map((r) => {
     const { momentum: here, ksf: there } = r.on, { rank, total, about } = r.would, now = here == null ? 0 : r.rank == null ? null : pointsAt(r.rank, r.total, sys);
     const gain = now == null ? 0 : Math.max(0, pointsAt(rank, total, sys) - now + (here == null && sys !== "mm" ? finish[r.tier] || 0 : 0)), n = (v, of) => `#${v.toLocaleString("en-US")} (${groupAt(v, of)})`, to = aim(r, "ksf"), place = `${about ? "roughly" : "about"} ${n(rank, total)}`;
-    return { key: r.map, map: r.map, tier: r.tier, gain, about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: to, place, why: why(here, there, to, "ksf", place, r.rank > rank && n(r.rank, r.total)), see: null };
+    return { key: r.map, map: r.map, tier: r.tier, gain, unknown: now == null, about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: to, place, why: why(here, there, to, "ksf", place, r.rank > rank && n(r.rank, r.total)), see: null };
   }).sort(most);
 }
 // on ksf, with my Momentum times. d: ?ksf-records= · the site's own: surf-ksf.js (ksf doesn't say where its groups end)

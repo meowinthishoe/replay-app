@@ -241,7 +241,9 @@ if (role === "maps") {
       };
       const wanted = rows.filter((r) => r.id != null && betterOn(r, "ksf")).sort((a, b) => worth(b) - worth(a)), keyOf = (r) => `${r.id}:${aim(r, "ksf").toFixed(3)}:${r.on.momentum}`;
       const board = (r, more) => get(`https://api.momentum-mod.org/v1/maps/${r.id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&${more}`);
-      await Promise.all(wanted.filter((r) => !kept[keyOf(r)]).slice(0, LOOKED).map(async (r) => {
+      // (again when my own rank there isn't known: it can be, the next time)
+      const knows = (r) => kept[keyOf(r)] && (r.on.momentum == null || (r.rank ?? kept[keyOf(r)].mine) != null);
+      await Promise.all(wanted.filter((r) => !knows(r)).slice(0, LOOKED).map(async (r) => {
         const page = async (n) => {
           const d = await board(r, `take=100&skip=${n * 100}`);
           return { total: d.totalCount || 0, times: (d.data || []).map((e) => e.time) };
