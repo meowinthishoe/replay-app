@@ -734,7 +734,8 @@ var RANK_STALE_MS = 24 * 60 * 60 * 1e3;
 var SHOWN_STALE_MS = 2 * 60 * 1e3;
 var NEW_MAP_STALE_MS = 30 * 60 * 1e3;
 var NEW_MAP_MS = 14 * 24 * 60 * 60 * 1e3;
-var rankMaxAge = (e, now = Date.now()) => e?.beta || e?.approved && now - e.approved < NEW_MAP_MS ? NEW_MAP_STALE_MS : RANK_STALE_MS;
+var isNewMap = (e, now = Date.now()) => !!(e?.beta || e?.approved && now - e.approved < NEW_MAP_MS);
+var rankMaxAge = (e, now = Date.now()) => isNewMap(e, now) ? NEW_MAP_STALE_MS : RANK_STALE_MS;
 var SURF = 1;
 var POINTS_HISTORY = { ksf: "points4", ksf1: "points3", mm: "mmxp1" };
 var POINTS_MAPS_DAYS = 9;
@@ -815,31 +816,44 @@ async function rankRun(r, userID, limit, old) {
 async function prevPlace(r, e, userID, limit) {
   if (!e?.rank || !e.total || !e.date || e.time == null) return null;
   const runs = [];
-  for (let skip = 0; skip < 500; skip += 100) {
-    const page = await limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&mapID=${r.mapID}&take=100&skip=${skip}`));
+  for (let skip2 = 0; skip2 < 500; skip2 += 100) {
+    const page = await limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&mapID=${r.mapID}&take=100&skip=${skip2}`));
     runs.push(...page?.data || []);
     if ((page?.data || []).length < 100) break;
   }
-  const before = runs.filter((x) => isSurfMain(x) && x.trackNum === r.trackNum && typeof x.time === "number" && (Date.parse(x.createdAt) || 0) < e.date).map((x) => x.time);
+  const since = e.approved && e.date > e.approved ? e.approved : 0;
+  const before = runs.filter((x) => {
+    const at2 = Date.parse(x.createdAt) || 0;
+    return isSurfMain(x) && x.trackNum === r.trackNum && typeof x.time === "number" && at2 >= since && at2 < e.date;
+  }).map((x) => x.time);
   if (!before.length) return { time: e.time, first: true };
   const prev = Math.min(...before);
   const lb = `${MOMENTUM_API}/maps/${r.mapID}/leaderboard?gamemode=${r.gamemode}&trackType=0&trackNum=${r.trackNum}&style=0`;
-  if (e.rank <= 10) {
-    const top = await limit(() => get(`${lb}&take=11`));
-    const faster = (top?.data || []).filter((x) => x.userID !== Number(userID) && x.time < prev).length;
-    if (faster < 10) return { time: e.time, rank: faster + 1, group: faster ? "top 10" : "wr" };
+  const PAGE = 100;
+  let at = e.rank;
+  let total = e.total;
+  let lo = e.rank - 1;
+  let hi = null;
+  let skip = lo;
+  for (; ; ) {
+    const page = await limit(() => get(`${lb}&skip=${skip}&take=${PAGE}`));
+    const list = page?.data || [];
+    total = page?.totalCount || total;
+    hi ??= total;
+    const me = list.findIndex((x) => x.userID === Number(userID));
+    if (me >= 0) at = list[me].rank || skip + me + 1;
+    const i = list.findIndex((x) => x.userID !== Number(userID) && x.time >= prev);
+    if (i > 0 || skip === lo) {
+      lo = skip + (i < 0 ? list.length : i);
+      if (i >= 0 || list.length < PAGE) break;
+    } else if (i === 0) hi = skip;
+    else lo = skip + list.length;
+    if (lo >= hi) break;
+    skip = hi - lo <= PAGE ? lo : Math.floor((lo + hi) / 2) - PAGE / 2;
   }
-  const within = async (R) => {
-    const k = R < e.rank ? R : R + 1;
-    if (k > e.total) return true;
-    const d = await limit(() => get(`${lb}&skip=${k - 1}&take=1`));
-    const t = d?.data?.[0]?.time;
-    return t == null || t >= prev;
-  };
-  const ends = groupEnds(e.total);
-  const cur = /^g\d$/.test(groupOf(e.rank, e.total) || "") ? Number(groupOf(e.rank, e.total)[1]) - 1 : 0;
-  for (let g = cur; g < 6; g++) if (await within(ends[g])) return { time: e.time, group: `g${g + 1}` };
-  return { time: e.time, group: "no group" };
+  const rank = Math.max(at, lo);
+  total = Math.max(total, rank);
+  return { time: e.time, at, rank, total, group: groupOf(rank, total) };
 }
 function groupEnds(total) {
   const x = Math.max(0, Math.floor(total));
@@ -1375,7 +1389,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     r.pbGainBy = {};
     for (const sys of SYSTEMS) {
       const g = pbGain(r.mapID, r.date, r.pointsBy?.[sys] ?? null, sysPoints[sys].snaps, r);
-      if (g != null) r.pbGainBy[sys] = { gain: g, estimate: false };
+      if (g != null && g >= 0) r.pbGainBy[sys] = { gain: g, estimate: false };
     }
   });
   if (db && !guest) {
@@ -1392,19 +1406,17 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     await Promise.all(recent.map(async (r) => {
       const e = store.get(r.mapID);
       const sr = scoredOf.get(r.mapID);
-      const missing = SYSTEMS.filter((sys) => !r.pbGainBy[sys] && r.pointsBy?.[sys] != null);
+      const missing = SYSTEMS.filter((sys) => (!r.pbGainBy[sys] || isNewMap(e, r.date)) && r.pointsBy?.[sys] != null);
       if (!missing.length || r.points == null || !e || !sr || !runOf.has(r.mapID)) return;
       let p = cached[r.mapID];
-      if (!p || p.time !== e.time) {
+      if (!p || p.time !== e.time || !(p.first || p.at)) {
         p = await prevPlace(runOf.get(r.mapID), e, userID, limit).catch(() => null);
         if (!p) return;
         computed.push([String(r.mapID), JSON.stringify(p)]);
       }
-      for (const sys of missing) {
-        const now = r.pointsBy[sys];
-        r.pbGainBy[sys] = { gain: p.first ? now : now - Math.round(recordPoints({ ...sr, rank: p.rank ?? null, group: p.group }, sys)), estimate: true };
-      }
-      r.pbFrom = p.first ? null : p.rank === 1 ? "wr" : p.rank ? `rank ${p.rank}` : p.group;
+      const at = (rank, sys) => Math.round(recordPoints({ ...sr, rank, total: p.total, group: groupOf(rank, p.total) }, sys));
+      for (const sys of missing) r.pbGainBy[sys] = { gain: p.first ? r.pointsBy[sys] : at(p.at, sys) - at(p.rank, sys), estimate: true };
+      r.pbFrom = p.first ? null : p.rank === 1 ? "wr" : p.rank <= 10 ? `rank ${p.rank}` : p.group;
     }));
     if (computed.length) await pipeline(db, [["HSET", `${key}:pbprev`, ...computed.flat()]]).catch(() => {
     });
