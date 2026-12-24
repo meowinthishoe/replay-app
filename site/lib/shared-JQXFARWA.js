@@ -2125,8 +2125,8 @@ async function ksfRecordRows(env, who = null) {
   return list;
 }
 var ksfZones = (r) => ({ stages: (r.stages || []).map((z) => z.complete ? 1 : 0), bonus: (r.bonuses || []).map((b) => [b.zoneID - 30, b.tier ?? null, b.complete ? 1 : 0, letterOf(r.mapName, b.zoneID - 30, b.tier)]) });
-async function ksfRecords(env, who = null) {
-  const list = await ksfRecordRows(env, who);
+async function ksfRecords(env, who = null, rows = null) {
+  const list = await (rows || ksfRecordRows(env, who));
   const done = list.filter((r) => r.time != null);
   const maps = done.sort((a, b) => (b.date || 0) - (a.date || 0)).map((r) => {
     const rank = String(r.rank ?? "");
@@ -2306,26 +2306,31 @@ async function getKsfRecords(env = {}, raw = "") {
 }
 function ksfZoneRows(payload) {
   const maps = {};
+  for (const r of zoneRecords(payload)) (maps[r.mapName] ||= []).push([r.zoneID, fmtTime(r.time), r.wrDiff > 0 ? fmtTime(r.wrDiff) : null, Number(r.rank) || null, r.completions || null, r.date ? r.date * 1e3 : null]);
+  return maps;
+}
+function zoneRecords(payload) {
+  const out = [];
   for (const m of payload.matchAll(/\{"mapName":"[^"]+","zoneID":\d+,"time":\d[^{}]*\}/g)) {
     try {
-      const r = JSON.parse(m[0]);
-      (maps[r.mapName] ||= []).push([r.zoneID, fmtTime(r.time), r.wrDiff > 0 ? fmtTime(r.wrDiff) : null, Number(r.rank) || null, r.completions || null, r.date ? r.date * 1e3 : null]);
+      out.push(JSON.parse(m[0]));
     } catch {
     }
   }
-  return maps;
+  return out;
+}
+var ksfZonePages = (env, steam) => ["stages", "bonuses"].map((zone) => `${ksfRecordsPage(env, steam)}${ksfQuery(env) ? "&" : "?"}zone=${zone}`);
+async function ksfZonePage(url) {
+  const payload = nextPayload(await get(url, "html"));
+  if (!/"zoneID":\d+,"time":/.test(payload)) throw new Error("Couldn't read ksf's stage and bonus times.");
+  return payload;
 }
 async function getKsfZones(env = {}, raw = "") {
   if (env.DEMO === "1") return { maps: { surf_fornax: [[1, "9.120", "1.204", 812, 6021, Date.now() - 3 * DAY2], [2, "12.480", "2.310", 1204, 5530, Date.now() - 3 * DAY2], [4, "8.015", null, 1, 5102, Date.now() - 2 * DAY2], [31, "14.200", "3.018", 402, 1893, Date.now() - 2 * DAY2]] } };
   const who = raw ? await ksfWho(raw, limiter(4)) : { steam: parseSteamID(env.KSF_STEAM_ID || env.STEAM_ID) };
   if (who.matches) return { matches: who.matches, total: who.total };
   if (!who.steam) throw new Error("Set STEAM_ID (or KSF_STEAM_ID) to show ksf.surf stats.");
-  const page = ksfRecordsPage(env, who.steam);
-  const [stages, bonuses] = await Promise.all(["stages", "bonuses"].map(async (zone) => {
-    const payload = nextPayload(await get(`${page}${page.includes("?") ? "&" : "?"}zone=${zone}`, "html"));
-    if (!/"zoneID":\d+,"time":/.test(payload)) throw new Error("Couldn't read ksf's stage and bonus times.");
-    return ksfZoneRows(payload);
-  }));
+  const [stages, bonuses] = await Promise.all(ksfZonePages(env, who.steam).map(async (url) => ksfZoneRows(await ksfZonePage(url))));
   for (const [map, list] of Object.entries(bonuses)) stages[map] = [...stages[map] || [], ...list];
   return { maps: stages };
 }

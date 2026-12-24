@@ -163,6 +163,8 @@ try {
     await shell.fill("#q", "surf_surreal");
     await shell.press("#q", "Enter");
     await until("the map's page", () => page(`!!document.querySelector(".app-records")`));
+    // (the site's line about the map on ksf, once: the app only adds its guess under it)
+    await until("my time on ksf", () => page(`document.querySelectorAll(".mp-ksf").length === 1 && /ksf ↗/.test(document.querySelector(".mp-ksf").textContent)`));
     await page(`document.querySelector(".app-records").scrollIntoView()`);
     await until("the records", () => page(`document.querySelectorAll(".app-records li").length > 2 && !!document.querySelector(".app-records .run-chart")`));
     await shoot("records");

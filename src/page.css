@@ -37,7 +37,7 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-get p:empty { display: none; }
 
 /* nobody said who they are: without what would say "mine" (the ranks, filters and links of nobody) */
-[data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine) { display: none; }
+[data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine, .mp-ksf) { display: none; }
 
 /* the replays in the game's folder (replays.html), and tonight (tonight.html) */
 .lib-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 10px 0; }

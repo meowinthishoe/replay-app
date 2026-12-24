@@ -8039,6 +8039,10 @@ html.mp-open main > .surf-section {
 .mp-next .mp-line-act {
   margin-left: 6px;
 }
+.mp-ksf {
+  gap: 6px 8px;
+  color: var(--muted);
+}
 .mp-boxes {
   margin-top: 10px;
 }
