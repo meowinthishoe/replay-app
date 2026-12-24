@@ -10,6 +10,7 @@ import { APP, Discord, PARTS, activityOf, pack, pipes } from "../src/discord.js"
 import { isKeys, keysOf } from "../src/hotkey.js";
 import { KsfNow } from "../src/ksf-now.js";
 import { Library } from "../src/library.js";
+import { playing } from "../src/playing.js";
 import { recordStart, startOf, startSpeeds } from "../src/speed.js";
 import { flat } from "./replays.mjs";
 
@@ -116,6 +117,17 @@ test("discord: my times on ksf are only asked for while I'm on one of its server
   w.page = server("surf_b", "STEAM_0:1:2", "1.2.3.5");
   assert.equal((await see(61000)).since, w.now - 61000 - 65000);
 });
+test("discord: is the game open? Steam says, or the programs that are open", async () => {
+  const none = "ERROR: The system was unable to find the specified registry key or value.", reg = (n) => `\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\\Apps\\240\r\n    Running    REG_DWORD    0x${n}\r\n\r\n`, list = (...names) => names.map((n) => `"${n}","1234","Console","1","99,999 K"\r\n`).join("");
+  const of = (steam, programs, platform = "win32") => playing({ platform, env: {}, run: async (file) => (/reg\.exe$/.test(file) ? steam : programs) ?? Promise.reject(new Error(none)) });
+  assert.equal(await of(reg(1), null), true);
+  assert.equal(await of(reg(0), list("System", "steam.exe", "explorer.exe")), false);
+  assert.equal(await of(null, list("steam.exe", "cstrike.exe.bak.exe")), false);
+  for (const exe of ["cstrike_win64.exe", "cstrike.exe", "hl2.exe"]) assert.equal(await of(reg(0), list("steam.exe", exe)), true, exe);
+  // (can't tell)
+  assert.deepEqual([await of(null, null), await of(reg(0), "INFO: no tasks"), await of(reg(0), list("steam.exe"), "darwin")], [null, null, null]);
+});
+test("on windows itself, that's asked for real", { skip: process.platform !== "win32" }, async () => assert.equal(await playing(), false));
 
 test("my starts: from what the game writes in the replay, usual, best and in my pb", () => {
   const run = (map, speed, time, date, more) => ({ id: `${date}`, map, time, date, mine: true, track: "main", style: 0, points: [{ speed }], ...more });
