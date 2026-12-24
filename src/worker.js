@@ -63,8 +63,10 @@ if (role === "maps") {
   const { answers } = await import("./answers.js");
   const { History } = await import("./history.js");
   const { newMaps, readRecords } = await import("./records.js");
-  const { aim, alike, betterOn, pairs, placeFor, pointsAt, roughPlace } = await import("./both.js");
-  const { ahead, behindMe, behindOnKsf, byRisk, inTop } = await import("./ahead.js");
+  const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
+  const { Worth } = await import("./worth.js");
+  const { recordStart } = await import("./speed.js");
+  const { ahead, behindMe, behindOnKsf, byRisk, byRoom, inTop } = await import("./ahead.js");
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
@@ -85,8 +87,33 @@ if (role === "maps") {
 
   const get = async (url) => {
     const res = await out(url, { signal: AbortSignal.timeout(20000) });
-    if (!res.ok) throw new Error(`momentum mod answered ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`momentum mod answered ${res.status}`), { status: res.status });
     return res.json();
+  };
+  const worth = new Worth({ get, me: me.id });
+  // → (map) → its id: from my own ranks, else asked for by name (null: not on Momentum)
+  const mapIds = () => {
+    const saved = me.id == null ? [] : store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], ids = new Map();
+    for (let i = 1; i < saved.length; i += 2) ids.set(String(JSON.parse(saved[i]).name || "").toLowerCase(), Number(saved[i - 1]));
+    return async (map) => ids.get(map) ?? worth.idOf(map).catch((err) => (err.status === 404 ? null : Promise.reject(err)));
+  };
+  // something for each of these maps, kept for a while. what: its name in the store · of(id, m): asked for when it isn't there
+  const forMaps = async (what, maps, keep, sign, of) => {
+    const key = `app:${what}:${me.id ?? "nobody"}`, now = Date.now(), read = () => Object.fromEntries(Object.entries(JSON.parse(store.run([["GET", key]])[0].result || "{}")).filter(([, x]) => now - x.at < keep));
+    const had = read(), idOf = mapIds(), out = {}, found = {};
+    await Promise.all(maps.map(async (m) => {
+      const name = m.map, k = had[name];
+      if (k && k.sign === sign(m)) return void (out[name] = k.d);
+      try {
+        const id = await idOf(name);
+        found[name] = { at: now, sign: sign(m), d: (out[name] = id == null ? null : await of(id, m)) };
+      } catch (err) {
+        console.error(`couldn't look at ${name}:`, err.message);
+      }
+    }));
+    // (read again: another batch can have been kept meanwhile)
+    if (Object.keys(found).length) store.run([["SET", key, JSON.stringify({ ...read(), ...found })]]);
+    return out;
   };
   const HOUR = 3600000, asked10 = 10 * 60000, LOOKED = 30;
   const said = async (path) => {
@@ -202,14 +229,15 @@ if (role === "maps") {
         // (my ranks are worked out in the background, which starts when my stats are asked for)
         const ranks = () => store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = [];
         if (!ranks().length) await all.get(new URLSearchParams()).catch(() => null);
-        const saved = ranks();
+        const saved = ranks(), groups = [];
         for (let i = 1; i < saved.length; i += 2) {
-          const e = JSON.parse(saved[i]);
+          const e = JSON.parse(saved[i]), left = e.name && roomIn(e.rank, e.total);
+          if (left) groups.push({ map: e.name, tier: e.tier, rank: e.rank, total: e.total, time: e.time, ...left });
           if (inTop(e) && e.name) maps.push({ id: Number(saved[i - 1]), map: e.name, tier: e.tier });
         }
         const { rows, failed } = await behindMe(maps, { get, me: me.id });
         // (pending: they aren't all in yet, so there can be more places)
-        d = { rows: byRisk(rows), failed, pending: !!all.working };
+        d = { rows: byRisk(rows), failed, groups: byRoom(groups), pending: !!all.working };
       }
       const at = Date.now();
       if (!d.failed && !d.pending) store.run([["SET", key, JSON.stringify({ at, d })]]);
@@ -260,6 +288,22 @@ if (role === "maps") {
       }
       return { rows, finish: ksf.finish };
     },
+    // the place a time would get on a map (null: the map isn't on Momentum) · src/worth.js
+    async place({ map, secs }) {
+      const id = await mapIds()(map);
+      if (id == null) return { momentum: null };
+      const d = await worth.place(id, secs);
+      // (finishing it gives points by its tier)
+      const list = d.mine ? null : await all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null);
+      return { momentum: { ...d, tier: list?.find((m) => m.id === id)?.tier ?? null } };
+    },
+    // the same for my best possible times, kept for a day. maps: [{ map, secs, pb: my best run's time }]
+    worth: ({ maps }) => forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs)),
+    // how fast each map's record left the start, kept for a week
+    recordStarts: ({ maps }) => forMaps("starts", maps.map((map) => ({ map })), 7 * 24 * HOUR, () => "", async (id) => {
+      const d = await recordStart(id, { get, fetch: out, parse: parseReplay });
+      return d && { ...d, mine: d.user === me.id };
+    }),
     // a replay known only by its hash → the map it's on
     async lookup({ hash }) {
       const run = parseReplay(await replays.momentum(hash));

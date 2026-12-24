@@ -1,8 +1,11 @@
-// Get faster (/surf?faster): stages to practice, the best time my stages add up to, how clean my runs are over time, and
+// Get faster (/surf?faster): stages to practice, the best time my stages add up to and what it would be worth, how fast I
+// leave the start next to the record, how clean my runs are over time, and
 // what goes wrong in most of them, and my best stages as one ghost. All from the replays the game saved (src/mine.js).
 import { chart } from "/__app/chart.js";
+import { groupAt, pointsAt } from "/__app/both.js";
+import { SYS } from "/__app/pbs.js";
 import { race } from "/__app/viewer.js";
-import { $, ask, button, chip, clock, day, el, fmt, link, many, mapLink, none, signed, watch } from "/__app/kit.js";
+import { $, ask, button, chip, choices, clock, day, el, fmt, link, many, mapLink, none, signed, watch } from "/__app/kit.js";
 
 const say = (what) => ask("/__app/faster", what);
 const round = (t) => Math.round(t * 1000) / 1000;
@@ -61,15 +64,48 @@ function drawPractice() {
 }
 
 // ── best possible times ──
-let shown = 12;
+let shown = 12, order = "points";
 const wanted = new URLSearchParams(location.search).get("map")?.toLowerCase();
 const open = new Set(wanted ? [wanted] : []);
+// what each of them would get on Momentum's leaderboard, looked up a few at a time: "map time pb" → src/worth.js place(), null: it isn't on it
+const AT_ONCE = 8, PRICED = 40;
+const worth = new Map(), worthKey = (b) => `${b.map} ${b.total} ${b.pb.time}`;
+let pricing = null; // pricing: how many there are to look up, while it's at it
+// → { rank, group, gain, already: a faster time of mine is on the leaderboard }, or null: not known
+function valued(b) {
+  const d = worth.get(worthKey(b));
+  if (!d) return null;
+  const { rank, total, mine } = d;
+  return { rank, group: groupAt(rank, total), already: !!mine && mine.time <= b.total + 5e-4, gain: Math.max(0, pointsAt(rank, total, SYS) - (mine ? pointsAt(mine.rank, total, SYS) : 0)), from: mine && mine.rank !== rank ? mine.rank : null };
+}
+async function price() {
+  if (pricing != null) return;
+  const next = () => d.bests.filter((b) => b.gap > 0).slice(0, PRICED).filter((b) => !worth.has(worthKey(b)));
+  for (let todo = next(); todo.length; todo = next()) {
+    pricing = todo.length;
+    drawBests();
+    const some = todo.slice(0, AT_ONCE), got = await say({ worth: some.map((b) => b.map) }).catch(() => ({}));
+    for (const b of some) worth.set(worthKey(b), got[b.map] ?? null);
+  }
+  if (pricing == null) return;
+  pricing = null;
+  drawBests();
+}
+function worthText(b) {
+  const w = valued(b);
+  if (!w) return [];
+  if (w.already) return [chip("your leaderboard pb is faster", "dim", "that run has no replay in the game's folder")];
+  return [chip(w.gain > 0 ? `+${many(w.gain, "point")}` : "no new points", w.gain > 0 ? "lib-won" : "dim"), el("span", "lib-date", `about #${fmt(w.rank)}${w.rank > 1 ? ` (${w.group})` : ""}${w.from ? `, from #${fmt(w.from)}` : ""}`)];
+}
 function drawBests() {
-  const { bests } = d;
+  const { bests } = d, priced = pricing == null;
   $("best-note").textContent = bests.length
-    ? "your fastest go at each part, out of all your saved runs, added up. on linear maps it's a bit optimistic: a fast part can leave you slower for the next one"
+    ? `your fastest go at each part, out of all your saved runs, added up, and what that time would get you on momentum mod. on linear maps it's a bit optimistic: a fast part can leave you slower for the next one${priced ? "" : `. looking up what they're worth, ${many(pricing, "map")} to go…`}`
     : "your fastest go at each stage, added up. it needs two full runs on the same map that the game saved a replay of";
-  const list = [...bests].sort((a, b) => (b.map === wanted) - (a.map === wanted));
+  $("best-order").hidden = bests.length < 2;
+  // (in one go once they're all in, and not under somebody's cursor with every answer)
+  const gain = (b) => (order === "points" && priced ? valued(b)?.already ? -1 : valued(b)?.gain ?? -1 : 0);
+  const list = [...bests].sort((a, b) => (b.map === wanted) - (a.map === wanted) || gain(b) - gain(a));
   $("bests-more").hidden = list.length <= shown;
   $("bests").replaceChildren(...list.slice(0, shown).map((b) => {
     const li = el("li", "lib-row fast-best"), box = el("div", "fast-parts"), more = button("more", "", () => {
@@ -84,7 +120,7 @@ function drawBests() {
       box.hidden = !on;
       if (on && !box.childElementCount) parts(b.map, box);
     };
-    li.append(mapLink(b.map), el("span", "", "pb ", el("b", "lib-time", clock(b.pb.time))), el("span", "", "best possible ", el("b", "lib-time", clock(b.total))),
+    li.append(mapLink(b.map), ...worthText(b), el("span", "", "pb ", el("b", "lib-time", clock(b.pb.time))), el("span", "", "best possible ", el("b", "lib-time", clock(b.total))),
       el("span", "lib-date", b.gap > 0 ? `${b.gap.toFixed(3)} s to win${b.worst ? `, ${b.worst.lost.toFixed(3)} of it ${/^to /.test(b.worst.label) ? `on the way ${b.worst.label}` : `in ${b.worst.label}`}` : ""} · ${many(b.runs, "run")}` : `your pb has every best part · ${many(b.runs, "run")}`),
       el("span", "lib-do", more), box);
     show();
@@ -133,6 +169,39 @@ async function parts(map, box) {
   }
 }
 $("bests-more").addEventListener("click", () => ((shown += 24), drawBests()));
+choices($("best-order"), [["points", "most points"], ["time", "most time"]], order, (k) => ((order = k), drawBests()));
+
+// ── my starts ──
+const records = new Map(), STARTS = 60, AT_A_TIME = 10; // map → the record's start (src/speed.js), null: there's none to go by
+let startsShown = 8, asking = 0;
+async function lookAtStarts() {
+  if (asking) return;
+  const next = () => d.starts.slice(0, STARTS).filter((s) => !records.has(s.map));
+  for (let todo = next(); todo.length; todo = next()) {
+    asking = todo.length;
+    drawStarts();
+    const some = todo.slice(0, AT_A_TIME), got = await say({ starts: some.map((s) => s.map) }).catch(() => ({}));
+    for (const s of some) records.set(s.map, got[s.map] ?? null);
+  }
+  asking = 0;
+  drawStarts();
+}
+// (the last played first until all the records are in)
+function drawStarts() {
+  const { starts } = d, known = starts.filter((s) => records.get(s.map)?.speed), behind = (s) => (records.get(s.map).mine ? 0 : records.get(s.map).speed - s.usual);
+  const list = asking ? known : known.sort((a, b) => behind(b) - behind(a)), off = list.map(behind).sort((a, b) => a - b), mid = off[off.length >> 1];
+  $("starts-note").textContent = !starts.length ? "how fast you leave the start next to the record. it needs full runs that the game saved a replay of"
+    : `how fast you go when you leave the start, next to the record, the worst ones first. it's usually easier to fix than a ramp, and you have that speed on the first one.${asking ? ` looking at the records, ${many(asking, "map")} to go…` : !list.length ? " the records couldn't be read right now" : list.length > 2 ? ` on most maps you're ${mid > 0 ? `about ${mid} u/s slower than the record` : "as fast as the record"}` : ""}`;
+  $("starts-more").hidden = list.length <= startsShown;
+  $("starts").replaceChildren(...list.slice(0, startsShown).map((s) => {
+    const wr = records.get(s.map), by = behind(s), note = el("span", "lib-say"), go = button("more", "[practice ▶]", () => watch([s.pb.id], (t) => (note.textContent = t), { ghosts: [wr.mine ? null : { hash: wr.hash, time: wr.time, label: `wr ${wr.by}` }], more: "&a=0&b=4" }));
+    go.title = "loops the first four seconds of your pb in 3d, with the record as a ghost";
+    note.setAttribute("role", "status");
+    return el("li", "lib-row fast-best fast-start", mapLink(s.map), el("b", by > 5 ? "lib-lost" : "", wr.mine ? "it's your record" : by > 0 ? `−${by} u/s` : by ? `+${-by} u/s` : "as fast"), el("span", "", s.runs > 2 ? "usually " : "", el("b", "lib-time", `${s.usual} u/s`)), el("span", "", "the wr ", el("b", "lib-time", `${wr.speed}`)),
+      el("span", "lib-date", `${s.pb.speed} in your pb${s.runs > 1 ? `, your best was ${s.best} · ${many(s.runs, "run")}` : ""}`), note, el("span", "lib-do", go));
+  }));
+}
+$("starts-more").addEventListener("click", () => ((startsShown += 24), drawStarts()));
 
 // ── am I getting better? ──
 const MOVES = {
@@ -216,7 +285,7 @@ async function load() {
     return void (timer = setTimeout(load, 10000));
   }
   // (each part only when it has changed: while the runs are looked at, this comes by every few seconds)
-  for (const [k, what, draw] of [["practice", d.practice, drawPractice], ["bests", d.bests, drawBests], ["study", d.study, () => (drawMoves(), drawHabits())]]) {
+  for (const [k, what, draw] of [["practice", d.practice, drawPractice], ["bests", d.bests, () => (drawBests(), price())], ["starts", d.starts, () => (drawStarts(), lookAtStarts())], ["study", d.study, () => (drawMoves(), drawHabits())]]) {
     const now = JSON.stringify(what);
     if (was[k] !== now) draw(), (was[k] = now);
   }

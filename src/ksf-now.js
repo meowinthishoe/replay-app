@@ -37,7 +37,7 @@ export class KsfNow {
     this.#forget(null);
   }
   #forget(steam) {
-    Object.assign(this, { steam, on: null, seen: 0, list: null, stats: null, error: null, reads: 0, was: new Map(), looked: { servers: 0, times: 0 }, busy: {} });
+    Object.assign(this, { steam, on: null, seen: 0, list: null, stats: null, error: null, reads: 0, joined: 0, checked: false, was: new Map(), looked: { servers: 0, times: 0 }, busy: {} });
   }
   // asks again when it's time, with nobody waiting for it
   #look(what, every, read) {
@@ -51,8 +51,9 @@ export class KsfNow {
     const on = whereIs(await this.connect(), steam, this.now());
     if (steam !== this.steam) return;
     // (just joined, or just left: something may be new)
+    if (on?.map !== this.on?.map) this.joined = this.now();
     if (on?.map !== this.on?.map) this.looked.times = Math.min(this.looked.times, this.now() - PLAYING);
-    this.on = on;
+    Object.assign(this, { on, checked: true });
     if (on) this.seen = this.now();
   }
   async #times(steam) {
@@ -89,6 +90,18 @@ export class KsfNow {
       session: tonight ? { pbs: s.pbs.filter((t) => t.track === "main").length, parts: s.pbs.filter((t) => t.track !== "main").length, bests: s.pbs.slice(0, 5).map(thin) } : null,
       stats: stats && { points: stats.points ?? null, rank: stats.globalRank?.rank ?? null },
     };
+  }
+  // the map I'm on right now and my pb there, for discord (src/discord.js), or null. My times are only asked for while I'm on one
+  here() {
+    const steam = this.settings.get("me")?.steam || null;
+    if (steam !== this.steam) this.#forget(steam);
+    if (!steam) return null;
+    this.#look("servers", SERVERS, (s) => this.#servers(s));
+    const { on } = this;
+    if (!on) return null;
+    this.#look("times", this.reads === 1 ? AGAIN : PLAYING, (s) => this.#times(s));
+    const { known, pb } = this.#onMap(on, this.list || []);
+    return { map: on.map, tier: on.tier, server: on.name, since: this.joined, known, pb };
   }
   // my times on the map that's being played
   #onMap(on, list) {

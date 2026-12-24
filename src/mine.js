@@ -5,17 +5,19 @@ import { gameNow } from "./ksf-now.js";
 import { same } from "./library.js";
 import { GHOSTS } from "./practice.js";
 import { isTonight, session } from "./session.js";
+import { startSpeeds } from "./speed.js";
 
 const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000;
-const RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
+const AT_ONCE = 10, RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
 const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track });
 
 export class Mine {
   // recapOf(id): a run's recap (src/main.js) · history(): every run of mine on Momentum (src/history.js)
   // ksf: src/ksf-now.js · join({ base, pieces }): the files of my best stages → one replay (src/join.js), { hash, time }
   // ahead({ map, key, under, which }): somebody to chase (src/ahead.js) · moments: src/moments.js
-  constructor({ settings, library, practice, study, recapOf, history, ksf = null, join = null, ahead = null, moments = null, now = Date.now }) {
-    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, join, ahead, moments, now, recap: null, played: null });
+  // worth([{ map, secs, pb }]): the place each of these times would get · recordStarts(maps): how fast their records started
+  constructor({ settings, library, practice, study, recapOf, history, ksf = null, join = null, ahead = null, moments = null, worth = null, recordStarts = null, now = Date.now }) {
+    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, join, ahead, moments, worth, recordStarts, now, recap: null, played: null });
   }
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
@@ -35,7 +37,11 @@ export class Mine {
   // ── get faster ── what to do, if anything → what to show
   // add: { recap: a run's id, i: which row } or { map, i } (of its best possible time) · remove: an id · map: its stages
   // ghost: { id, which }: who to race in that part · join: a map, my best stages there as one replay
-  async faster({ add, remove, map, ghost, join } = {}) {
+  // worth: maps, what my best possible times there would get · starts: maps, how their records started (AT_ONCE at a time)
+  async faster({ add, remove, map, ghost, join, worth, starts } = {}) {
+    const some = (list) => (Array.isArray(list) ? list : []).filter((m) => MAP.test(m)).slice(0, AT_ONCE);
+    if (starts) return this.recordStarts(some(starts));
+    if (worth) return this.worth(some(worth).map((m) => this.best(m)).filter((b) => b?.total != null).map((b) => ({ map: b.map, secs: b.total, pb: b.pb.time })));
     let said = null;
     if (add) said = await this.#add(add);
     if (typeof remove === "string") this.practice.remove(remove);
@@ -44,7 +50,7 @@ export class Mine {
     if (map) return { best: MAP.test(map) ? this.best(map) : null };
     if (add) return said;
     this.study.go().catch((err) => console.error("couldn't look at the runs:", err.message));
-    return { practice: this.practice.view(), bests: bests(this.library.runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), study: this.study.view(), runs: this.#runs.length };
+    return { practice: this.practice.view(), bests: bests(this.library.runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), starts: startSpeeds(this.library.runs), study: this.study.view(), runs: this.#runs.length };
   }
   async #add({ recap, map, i }) {
     let id = String(recap || ""), key = null;

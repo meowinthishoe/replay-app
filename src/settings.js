@@ -29,6 +29,9 @@ export const DEFAULTS = {
   notes: {}, // my notes on maps: { map: { text, at } } (src/mine.js)
   screen: null, // the second screen: { x, y, width, height, top: over other windows }
   screenGame: "auto", // which game it's about: "auto" (the one being played), "momentum" or "ksf" (src/ksf-now.js)
+  screenKey: null, // the keys that show and hide it from inside a game, as Electron writes them ("Ctrl+Shift+S")
+  discord: false, // the ksf map I'm on is on my Discord profile (src/discord.js)
+  discordApp: null, // the application there it's shown under, when the app doesn't come with one
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };

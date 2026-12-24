@@ -1,8 +1,9 @@
-// How the record came down, a guess for the other game, and "add to a list", on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
+// How the record came down, "what if" (whatif-page.js), a guess for the other game, and "add to a list", on a map's page (/surf/map/…, the site's): over its top 10. Asked for once it's scrolled to.
 import { chart } from "/__app/chart.js";
 import { around, betterOn, fromKsf, fromMomentum } from "/__app/both.js";
 import { ask, button, chip, clock, day, el, fmt, link, many, signed, toList } from "/__app/kit.js";
 import { SYS, ksfRecords } from "/__app/pbs.js";
+import { whatIf } from "/__app/whatif-page.js";
 import { groupEnd, groupEnds } from "/surf-ksf.js";
 
 const SHOWN = 6, DAY = 86400000;
@@ -60,7 +61,7 @@ function look() {
     seen.disconnect();
     load(box, map);
   }, { rootMargin: "200px" });
-  top.before(el("h2", "surf-sub", "record history"), box);
+  top.before(...whatIf(map.toLowerCase()), el("h2", "surf-sub", "record history"), box);
   const other = Object.assign(el("p", "surf-all-note"), { hidden: true });
   body.prepend(el("p", "app-listed", toList(map.toLowerCase())));
   body.querySelector(":scope > .mp-ksf")?.after(other);

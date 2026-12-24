@@ -1,5 +1,5 @@
 // What came with 1.10.0: the points plan, my lists of maps, notes at a moment, making room, somebody to chase, places at
-// risk, and my best stages as one replay.
+// risk, and my best stages as one replay. And with 1.13.0: what a time would be worth, and groups at risk.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { decompress } from "../site/public/fzstd.js";
 import { parseReplay, replayMovement } from "../site/public/surf-mtv.js";
-import { ahead, behindMe, behindOnKsf, byRisk, inTop } from "../src/ahead.js";
+import { ahead, behindMe, behindOnKsf, byRisk, byRoom, inTop } from "../src/ahead.js";
 import { Alerts } from "../src/alerts.js";
 import { backup, readBackup } from "../src/backup.js";
 import { best } from "../src/best.js";
@@ -17,10 +17,12 @@ import { join } from "../src/join.js";
 import { Lists, mapName } from "../src/lists.js";
 import { Mine } from "../src/mine.js";
 import { Moments } from "../src/moments.js";
-import { around, betterOn, fromKsf, fromMomentum, groupAt, pairs, placeFor, pointsAt, roughPlace } from "../src/both.js";
+import { around, betterOn, fromKsf, fromMomentum, groupAt, ksfPlace, pairs, placeFor, pointsAt, roomIn, roughPlace } from "../src/both.js";
 import { onKsf, onMomentum, plan, usualGroup, withOther } from "../src/points.js";
 import { Practice } from "../src/practice.js";
 import { starts } from "../src/recap.js";
+import { onKsfToo, onMomentum as onMm, typed } from "../src/whatif.js";
+import { Worth } from "../src/worth.js";
 
 const settings = (d = {}) => ({ get: (k) => d[k], set: (c) => Object.assign(d, c), d });
 const DAY = 86400000, NOW = 1000 * DAY;
@@ -119,6 +121,62 @@ test("the place a time would get on a leaderboard, in a few looks", async () => 
       assert.ok(looks <= 6);
     }
   }
+});
+
+test("a bit faster than my place is found right above it, in fewer looks", async () => {
+  const times = Array.from({ length: 5000 }, (_, i) => 40 + i);
+  for (const mine of [1, 2, 100, 101, 350, 2600, 5000]) for (const by of [0.5, 3, 40, 150, 700, 4900]) {
+    const secs = 39.5 + mine - by, asked = [], at = new Map();
+    const got = await placeFor(secs, async (n) => (asked.push(n), { total: 5000, times: times.slice(n * 100, n * 100 + 100) }), mine);
+    assert.equal(got.rank, times.filter((t) => t <= secs).length + 1, `#${mine}, ${by} faster`);
+    assert.ok(asked.length <= (by < 100 ? 3 : 9), `${asked}`);
+    assert.equal(new Set(asked.slice(1)).size, asked.length - 1, `${asked}`);
+  }
+});
+
+test("what a time would be worth: without my own run in the way, and a page only asked for once", async () => {
+  const board = Array.from({ length: 250 }, (_, i) => ({ time: 40 + i, rank: i + 1, userID: i + 1 })), asked = [];
+  const get = async (url) => {
+    asked.push(url);
+    const q = new URL(url).searchParams;
+    if (!url.includes("leaderboard")) return { id: 7 };
+    if (q.has("userIDs")) return { data: board.filter((e) => e.userID === Number(q.get("userIDs"))) };
+    return { totalCount: 250, data: board.slice(Number(q.get("skip")), Number(q.get("skip")) + 100) };
+  };
+  const w = new Worth({ get, me: 200 }), of = async (secs) => (({ rank, total }) => [rank, total])(await w.place(7, secs));
+  assert.deepEqual(await of(39), [1, 250]);
+  assert.deepEqual(await of(100.5), [62, 250]);
+  assert.deepEqual(await of(239), [200, 250]); // (my own time)
+  assert.deepEqual(await of(239.5), [200, 250]); // (slower: my own run isn't in front of me)
+  assert.deepEqual(await of(1000), [250, 250]);
+  assert.equal(new Set(asked).size, asked.length);
+  assert.deepEqual(await new Worth({ get, me: 999 }).place(7, 1000), { rank: 251, total: 251, wr: 40, mine: null });
+  assert.equal((await new Worth({ get }).place(7, 40.5)).rank, 2);
+  assert.equal(await w.idOf("surf_a"), 7);
+});
+
+test("what if: a typed time, and what it gets on both games", async () => {
+  const site = await ksfSite();
+  assert.deepEqual(["1:23.456", " 83.4 ", "83,4", "1:02:03", "0", "", "1:75", "abc", "-5", "1:2:3:4"].map(typed), [83.456, 83.4, 83.4, 3723, null, null, null, null, null, null]);
+  const mine = { time: 50, rank: 500 };
+  const x = onMm(45, { rank: 100, total: 1000, wr: 40, mine }, "ksf");
+  assert.deepEqual([x.record, x.rank, x.group, x.from, x.gain], [false, 100, groupAt(100, 1000), { rank: 500, group: groupAt(500, 1000) }, pointsAt(100, 1000, "ksf") - pointsAt(500, 1000, "ksf")]);
+  assert.equal(onMm(39, { rank: 1, total: 1000, wr: 40, mine }, "mm").record, true);
+  assert.deepEqual([onMm(50, { rank: 500, total: 1000, wr: 40, mine }, "mm").gain, onMm(55, { rank: 600, total: 1000, wr: 40, mine }, "mm").gain], [0, 0]);
+  assert.equal(onMm(45, { rank: 5, total: 10, wr: 40, mine: null }, "ksf", 20).gain, pointsAt(5, 10, "ksf") + 20);
+  const m = { map: "surf_a", time: "50.000", label: "g5", points: 20, wr: 40, r10: 42, fin: 1000 }, k = (secs, more) => onKsfToo(secs, { ...m, ...more }, site, 9);
+  assert.deepEqual([k(39).to, k(39).gain, k(41.9).to, k(41.9).gain], ["wr", 9980, "top 10", 980]);
+  assert.deepEqual([k(50).gain, k(60).gain, k(49.999).to], [0, 0, "g5"]);
+  assert.deepEqual([k(41, { time: null, label: null, points: null }).gain, k(500, { time: null, label: null, points: null }).to, k(500, { time: null, label: null, points: null }).gain], [1009, "past g5", 9]);
+  assert.equal(ksfPlace({ ...m, fin: 5 }, 45, site), null);
+});
+
+test("groups at risk: how many can still pass me, the closest first for how high I am", () => {
+  const end = roomIn(11, 1000).end;
+  assert.deepEqual([roomIn(end, 1000).room, roomIn(end + 1, 1000).room > 0, roomIn(10, 1000), roomIn(999, 1000), roomIn(null, 1000), roomIn(50, null)], [0, true, null, null, null, null]);
+  assert.equal(groupAt(end, 1000), "g1");
+  assert.equal(groupAt(end + 1, 1000), "g2");
+  assert.deepEqual(byRoom([{ rank: 1000, room: 10 }, { rank: 20, room: 1 }, { rank: 300, room: 0 }]).map((r) => r.rank), [300, 1000, 20]);
 });
 
 // (the site doesn't hand its rules out, so src/both.js has them too: they have to say the same)

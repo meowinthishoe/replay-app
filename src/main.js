@@ -5,15 +5,17 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
+import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { PAGE_KEYS, backup, readBackup } from "./backup.js";
+import { APP as DISCORD_APP, Discord, activityOf, isAppId } from "./discord.js";
 import { Files } from "./files.js";
 import { Following } from "./following.js";
 import { GAMES, KsfNow } from "./ksf-now.js";
 import { DAYS, sweep } from "./clean.js";
 import { clock } from "./clock.js";
+import { isKeys } from "./hotkey.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
@@ -44,6 +46,7 @@ const REPLAY_FILE = /\.mtv$/i;
 // how long nobody sees the window before its page is put away (tests: SURF_REST=<seconds>), and when it's tried again
 const restAfter = () => Number(process.env.SURF_REST) * 1000 || 5 * 60000, REST_AGAIN = 60000;
 const TIDY_EVERY = 3600000; // how often what's saved goes back to the size in the settings
+const DISCORD_EVERY = 20000; // how often it's looked where I am on ksf (which is asked once a minute at most)
 const HERE_EVERY = 5 * 60000; // how often it's written down that somebody is at the window
 
 // (tests and a second copy side by side: SURF_DATA=<folder>)
@@ -59,6 +62,7 @@ nativeTheme.themeSource = "dark";
 
 let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null;
 let second = null; // the second screen's window
+let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
 let kept = null; // while the page is put away: { entries, index, storage }, to open it again as it was
 let covered = false; // the window can't be seen, says the sidebar (minimized, or all of it behind another one)
@@ -96,7 +100,7 @@ app.on("window-all-closed", () => {
   settings.set({ trayTold: true });
   tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings" });
 });
-app.on("quit", () => (backend?.stop(), overlay?.set(false)));
+app.on("quit", () => (backend?.stop(), overlay?.set(false), discord?.stop(), globalShortcut.unregisterAll()));
 
 async function start() {
   const dir = app.getPath("userData");
@@ -146,12 +150,18 @@ async function start() {
   });
   practice = new Practice({ settings, library, done: practiced });
   const study = new Study({ file: join(dir, "surf", "study.json"), library, look: (what) => backend.study(what), record: (map) => backend.job("record", { map }) });
+  ksf = new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") });
   mine = new Mine({
     settings, library, practice, study, recapOf, moments, join: (files) => backend.study({ join: files }), ahead: (what) => backend.job("ahead", what),
-    history: () => backend.job("history"), ksf: new KsfNow({ settings, connect, times: () => backend.job("ksfTimes") }),
+    worth: (maps) => backend.job("worth", { maps }), recordStarts: (maps) => backend.job("recordStarts", { maps }),
+    history: () => backend.job("history"), ksf,
   });
   overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
   overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
+  discord = new Discord();
+  setInterval(onDiscord, DISCORD_EVERY).unref();
+  onDiscord();
+  setKey(settings.get("screenKey"));
   Menu.setApplicationMenu(menu());
   drawTray();
   createWindow();
@@ -192,24 +202,66 @@ async function connect() {
 const servers = async () => serversIn(await connect());
 
 // ── the second screen ── a small window of its own, for next to the game
-function openScreen() {
-  if (second) return second.isMinimized() ? second.restore() : second.focus();
+// over: opened with its keys from inside a game, which stays the window that's typed in
+function openScreen({ over = false } = {}) {
+  if (second) {
+    if (second.isMinimized()) second.restore();
+    if (second.isVisible()) return second.focus();
+    second.setAlwaysOnTop(!!settings.get("screen")?.top); // (its keys hid it, and had put it over everything)
+    return second.show();
+  }
   const was = settings.get("screen"), seen = was && screen.getAllDisplays().some(({ workArea: a }) => was.x < a.x + a.width - 60 && was.x + was.width > a.x + 60 && was.y >= a.y - 20 && was.y < a.y + a.height - 60);
   second = new BrowserWindow({
-    width: was?.width || 420, height: was?.height || 720, ...(seen && { x: was.x, y: was.y }), minWidth: 260, minHeight: 200, title: "Surf: second screen", backgroundColor: "#1b1a1b", autoHideMenuBar: true, alwaysOnTop: !!was?.top,
+    width: was?.width || 420, height: was?.height || 720, ...(seen && { x: was.x, y: was.y }), minWidth: 260, minHeight: 200, title: "Surf: second screen", backgroundColor: "#1b1a1b", autoHideMenuBar: true, alwaysOnTop: over || !!was?.top, show: !over,
     ...(!mac && { icon: here("shell/icon.png") }), webPreferences: { session: ses, sandbox: true, contextIsolation: true, spellcheck: false },
   });
-  const w = second, keep = () => settings.set({ screen: { ...w.getNormalBounds(), top: w.isAlwaysOnTop() } });
+  const w = second, keep = (top = !!settings.get("screen")?.top) => settings.set({ screen: { ...w.getNormalBounds(), top } });
   w.webContents.on("will-navigate", (ev) => ev.preventDefault());
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   w.webContents.on("context-menu", () => Menu.buildFromTemplate([
-    { label: "Stay over other windows", type: "checkbox", checked: w.isAlwaysOnTop(), click: (item) => (w.setAlwaysOnTop(item.checked), keep()) },
+    { label: "Stay over other windows", type: "checkbox", checked: w.isAlwaysOnTop(), click: (item) => (w.setAlwaysOnTop(item.checked), keep(item.checked)) },
     { type: "separator" },
     ...GAMES.map((g) => ({ label: { auto: "The game I'm playing", momentum: "Momentum Mod", ksf: "ksf" }[g], type: "radio", checked: settings.get("screenGame") === g, click: () => settings.set({ screenGame: g }) })),
   ]).popup({ window: w }));
-  w.on("close", keep);
+  w.on("close", () => keep());
   w.on("closed", () => (second = null));
   w.loadURL(`${SITE}/surf?second-screen`);
+}
+// its keys: shown over the game, which goes on as it was, and hidden again
+function toggleScreen() {
+  if (second?.isVisible() && !second.isMinimized()) return win || tray ? second.hide() : second.minimize(); // (or there'd be nothing left to see of the app)
+  if (!second) openScreen({ over: true });
+  if (second.isMinimized()) second.restore();
+  second.setAlwaysOnTop(true, "screen-saver");
+  second.showInactive();
+}
+let keysSay = ""; // why the keys don't work
+function setKey(keys) {
+  globalShortcut.unregisterAll();
+  keysSay = "";
+  if (!isKeys(keys)) return;
+  let ok = false;
+  try {
+    ok = globalShortcut.register(keys, toggleScreen);
+  } catch {}
+  if (!ok) keysSay = `another program uses ${keys} already: pick something else`;
+}
+
+// ── discord ── the ksf map I'm on, on my profile (src/discord.js)
+const discordApp = () => DISCORD_APP || settings.get("discordApp");
+let telling = null;
+const onDiscord = () => (telling ??= tellDiscord().finally(() => (telling = null)));
+async function tellDiscord() {
+  if (!settings.get("discord") || !isAppId(discordApp())) return void (discord.stop(), (discordSays = ""));
+  try {
+    // (nobody to tell: then ksf isn't asked either)
+    if (!(await discord.there())) return void (discordSays = "discord isn't open on this computer");
+    const on = ksf.here();
+    const open = await discord.show(discordApp(), activityOf(on));
+    discordSays = !settings.get("me")?.steam ? "say who you are first: ksf goes by your steam account" : !on ? (ksf.checked ? "you're not on a ksf server right now" : "looking which server you're on…") : open ? `on your profile now: ${on.map}` : "discord isn't open on this computer";
+  } catch (err) {
+    discordSays = err.message;
+  }
 }
 
 // ── next to the clock, and notifications ──
@@ -234,7 +286,7 @@ function drawTray() {
     { label: "Open Surf", click: show },
     { label: "Tonight", click: () => openAt("/surf?tonight") },
     { label: "Your replays", click: () => openAt("/surf?my-replays") },
-    { label: "Second screen", click: openScreen },
+    { label: "Second screen", click: () => openScreen() },
     ...(last ? [{ label: `Replay finder: ${last}`, click: findLast }] : []),
     { type: "separator" },
     { label: "Settings…", click: openSettings },
@@ -351,6 +403,8 @@ async function cleaned({ days, go }) {
 }
 // my times on both games, for the one that's to be played (src/both.js)
 const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
+// what a time would get on a map of Momentum's (src/whatif-page.js)
+const placeOf = ({ map, secs }) => (/^[\w.-]{1,64}$/.test(map) && secs > 0 && secs < 36000 ? backend.job("place", { map: map.toLowerCase(), secs }) : { error: "that isn't a time on a map" });
 // my places in the top 10, and who's right behind (src/risk-page.js)
 const atRisk = ({ game, again }) => backend.job("atRisk", { game: game === "ksf" ? "ksf" : "momentum", again: !!again });
 // tonight's page (src/tonight-page.js): the list is kept here
@@ -448,7 +502,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, both: onBoth, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -516,6 +570,7 @@ function createWindow() {
   win.on("closed", () => {
     clearTimeout(resting);
     page?.webContents?.close();
+    if (second && !second.isVisible()) second.close(); // (nobody would know it's still there)
     win = page = kept = null;
     covered = full = false;
   });
@@ -827,6 +882,7 @@ on("set-me", setMe);
 on("settings", async () => ({
   keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
+  screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), app: settings.get("discordApp"), own: !!DISCORD_APP, says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
 on("set", async (changes) => {
@@ -835,6 +891,12 @@ on("set", async (changes) => {
     await files.prune(changes.keepGB * 1e9);
   }
   if (GAMES.includes(changes?.screenGame)) settings.set({ screenGame: changes.screenGame });
+  if (changes?.screenKey === null || isKeys(changes?.screenKey)) (settings.set({ screenKey: changes.screenKey }), setKey(changes.screenKey));
+  if (typeof changes?.discord === "boolean" || changes?.discordApp === null || isAppId(changes?.discordApp)) {
+    settings.set({ ...("discord" in changes && { discord: changes.discord }), ...("discordApp" in changes && { discordApp: changes.discordApp }) });
+    await onDiscord();
+    await onDiscord();
+  }
   if (typeof changes?.overlay === "boolean") {
     settings.set({ overlay: changes.overlay });
     await overlay.set(changes.overlay);
@@ -847,7 +909,8 @@ on("set", async (changes) => {
   if (Array.isArray(changes?.serverMaps)) settings.set({ serverMaps: changes.serverMaps.map((m) => String(m).toLowerCase()).filter((m) => /^[\w.-]{1,64}$/.test(m)).slice(0, 30) });
 });
 on("clear-files", () => files.clear());
-on("screen", openScreen);
+on("screen", () => openScreen());
+on("discord-apps", () => shell.openExternal("https://discord.com/developers/applications"));
 on("copy", (text) => clipboard.writeText(String(text).slice(0, 500)));
 // everything that's only here, in a file (src/backup.js). → { said }: what to show
 on("backup", async () => {

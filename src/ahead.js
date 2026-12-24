@@ -80,3 +80,6 @@ export function behindOnKsf(d, tier) {
 // the closest first, for how long the map is
 export const byRisk = (rows) => [...rows].sort((a, b) => share(a) - share(b));
 export const share = (r) => (r.behind ? (r.behind.time - r.time) / r.time : Infinity);
+// my places in a group (rank, room: how many places are left in it), the ones that are gone first when people pass me: being
+// passed is as likely as there are runs ahead of mine
+export const byRoom = (rows) => [...rows].sort((a, b) => a.room / a.rank - b.room / b.rank || a.rank - b.rank);
