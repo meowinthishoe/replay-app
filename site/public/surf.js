@@ -1655,8 +1655,8 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
     }
     if (r.top != null && r.rank !== 1) middle.push(chip(`top ${r.top}%`, `lv lv${topLevel(r.top)} pct`));
     if (r.group && r.group !== "wr") {
-      const g = groupChip(r.group);
-      g.title = groupTitle(r.group, r.groupRange);
+      const g = r.kept || r.mapID == null ? groupChip(r.group) : groupTimesChip(r.group, r.map, { momentum: { time: r.time, label: r.group } }, W(who));
+      g.title = [groupTitle(r.group, r.groupRange), r.kept || r.mapID == null ? "" : g.title].filter(Boolean).join(" · ");
       middle.push(g);
     }
     const pts = ptsOf(r);
@@ -2163,8 +2163,8 @@ worth ${fmt(pts)}: ${p.title}`;
     if (!zones && w.ksf != null) box.append(el("p", "mm-tracks-head mm-tracks-note", zones === false ? "couldn't load the times on them right now :(" : "loading the times…"));
     return box;
   }
-  function menuChip(text, title, onOpen) {
-    const c = chip(text, "mm-times-btn");
+  function menuChip(text, title, onOpen, cls = "") {
+    const c = chip(text, `mm-times-btn${cls ? ` ${cls}` : ""}`);
     c.tabIndex = 0;
     c.setAttribute("role", "button");
     c.setAttribute("aria-haspopup", "true");
@@ -2185,6 +2185,111 @@ worth ${fmt(pts)}: ${p.title}`;
       }
     });
     return c;
+  }
+  const groupTimesOf = /* @__PURE__ */ new Map();
+  function loadGroupTimes(map) {
+    if (!groupTimesOf.has(map)) {
+      const p = Promise.all([fetch(`/api/surf?groups=${encodeURIComponent(map)}`).then((x) => x.json()), import("/surf-ksf.js")]).then(([d, { groupEnds }]) => {
+        if (!d?.momentum && !d?.ksf) throw new Error(d?.error || "no times");
+        if (d.incomplete) groupTimesOf.delete(map);
+        return { ...d, groupEnds };
+      });
+      p.catch(() => groupTimesOf.delete(map));
+      groupTimesOf.set(map, p);
+    }
+    return groupTimesOf.get(map);
+  }
+  function groupTable(d, mine, w) {
+    const sides = [];
+    const secsAt = (x) => (timeMs(x?.time) ?? NaN) / 1e3;
+    if (d.momentum) {
+      const at = secsAt(mine.momentum), rows = d.momentum.rows;
+      sides.push({ name: "momentum", at, cells: new Map(rows.map((r) => [r.label, r])), in: rows.find((r) => r.time != null && at < r.time + 5e-4)?.label });
+    }
+    if (d.ksf) {
+      const at = secsAt(mine.ksf), label = mine.ksf?.label || "", { wr, r10 } = d.ksf;
+      const cells = /* @__PURE__ */ new Map([["wr", { time: wr }], ["top 10", { time: r10 }]]);
+      (d.groupEnds(d.ksf, at, label) || []).forEach((time, i) => cells.set(`g${i + 1}`, { time, about: true }));
+      sides.push({ name: "ksf", at, cells, in: label === "rank 1" ? "wr" : /^rank /.test(label) ? "top 10" : label });
+    }
+    const table = el("table", "gt");
+    const head = el("tr");
+    head.append(el("td"));
+    for (const s of sides) head.append(Object.assign(el("th", "", s.name), { scope: "col" }));
+    table.append(head);
+    const mineIs = (s) => `${{ my: "me", your: "you" }[w.my] || "them"}: ${clock(s.at)}`;
+    const rough = (t) => {
+      const n = Math.max(1, Math.round(t * 10));
+      return n >= 600 ? `${Math.floor(n / 600)}:${(n % 600 / 10).toFixed(1).padStart(4, "0")}` : (n / 10).toFixed(1);
+    };
+    const show = (c) => c.about ? `≈${rough(c.time)}` : clock(c.time);
+    for (const label of ["wr", "top 10", "g1", "g2", "g3", "g4", "g5", "g6"]) {
+      if (!sides.some((s) => s.cells.has(label) || s.name === "ksf" && label === "g6" && sides.length === 1)) continue;
+      const tr = el("tr");
+      const th = el("th");
+      th.scope = "row";
+      th.append(groupChip(label));
+      tr.append(th);
+      for (const s of sides) {
+        const c = s.cells.get(label);
+        const td = el("td");
+        if (c?.time == null) {
+          td.append(el("span", "gt-none", "–"));
+          if (s.in === label) {
+            td.classList.add("gt-mine");
+            td.append(el("span", "gt-gap", mineIs(s)));
+          }
+          td.title = s.name === "ksf" ? "ksf doesn't say where this group ends, and it can't be estimated well" : c ? "couldn't load this time right now" : "this leaderboard is too small for this group";
+        } else {
+          td.append(el("span", "gt-time", show(c)));
+          const gap = s.at - c.time;
+          const here = s.in === label;
+          if (here) td.classList.add("gt-mine");
+          if (here) td.append(el("span", "gt-gap", mineIs(s)));
+          else if (gap > -5e-4) td.append(el("span", "gt-gap", c.about ? `≈ −${rough(gap)}${gap < 59.95 ? " s" : ""}` : `−${secs(Math.max(1e-3, gap))}`));
+          td.title = (c.rank ? `rank ${fmt(c.rank)} of ${fmt(d.momentum.total)}: ` : "") + (label === "wr" ? "the world record" : label === "top 10" ? "the slowest time in the top 10" : `the slowest time in ${label}`) + (c.about ? " (estimated: ksf doesn't say where its groups end)" : "") + (!here && gap > -5e-4 ? ` · ${w.my} ${clock(s.at)} has to get this much faster` : "");
+        }
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    const past = (s) => Number.isFinite(s.at) && !s.cells.has(s.in) && !/^g[1-6]$/.test(s.in || "");
+    if (sides.some(past)) {
+      const tr = el("tr");
+      const th = el("th");
+      th.scope = "row";
+      th.append(groupChip("no group"));
+      tr.append(th);
+      for (const s of sides) {
+        const td = el("td", past(s) ? "gt-mine" : "");
+        if (past(s)) td.append(el("span", "gt-gap", mineIs(s)));
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    const out = el("div", "gt-box");
+    const notes = [d.ksf ? "the slowest time in each group right now. ≈: estimated, ksf only says its record and top 10" : "the slowest time in each group right now"];
+    if (!d.incomplete && !d.ksf) notes.push("not on ksf");
+    if (!d.incomplete && !d.momentum) notes.push("not on momentum mod");
+    out.append(table, el("p", "gt-note", notes.join(" · ")));
+    return out;
+  }
+  function showGroupTimes(d, known, w, draw) {
+    draw(groupTable(d, known, w));
+    if (w.my !== "my" || known.momentum && known.ksf) return;
+    loadAll().then((all) => {
+      const of = (list, map) => map && (list || []).find((r) => r.map === map);
+      const mm = known.momentum || of(all.momentum?.maps, d.momentum?.map), ksf = known.ksf || of(all.ksf?.maps, d.ksf?.map);
+      if (mm !== known.momentum || ksf !== known.ksf) draw(groupTable(d, { momentum: mm, ksf }, w));
+    });
+  }
+  function groupTimesChip(text, map, known = {}, w = W(null)) {
+    const lv = groupLevel(text);
+    return menuChip(text, `the time for each group on ${map}`, (c) => openMenu(c, () => loadGroupTimes(map), `group times on ${map}`, (box, d) => showGroupTimes(d, { momentum: known.momentum || null, ksf: known.ksf || null }, w, (table) => {
+      if (menu?.box !== box) return;
+      box.replaceChildren(el("p", "mm-times-note", `${map} · group times`), table);
+      placeMenu();
+    })), lv && text !== "groups" ? `lv lv${lv} grp` : "");
   }
   function levelStat(st) {
     const box = stat("level", fmt(st.level));
@@ -5312,6 +5417,12 @@ worth ${fmt(pts)}: ${p.title}`;
       boxes.append(times, stats);
       parts.push(boxes);
     }
+    if (d.total !== 0) {
+      const groups = el("div", "mp-groups");
+      groups.append(el("p", "surf-all-note surf-wait", "loading the group times…"));
+      parts.push(el("h2", "surf-sub", "group times"), groups);
+      loadGroupTimes(d.map).then((g) => showGroupTimes(g, { momentum: me2 ? { time: me2.time, label: me2.group } : null, ksf: null }, W(who), (table) => groups.replaceChildren(table)), () => groups.replaceChildren(el("p", "surf-error", "couldn't load the group times right now :( try again in a bit")));
+    }
     parts.push(el("h2", "surf-sub", "top 10"));
     if (!d.top?.length) parts.push(el("p", "surf-all-note", d.total === 0 ? "no runs on it yet" : "couldn't load the leaderboard right now :("));
     else {
@@ -5517,6 +5628,7 @@ worth ${fmt(pts)}: ${p.title}`;
     }
     if (ksf && m.mine) middle.push(ksfTimesChip(m.mine), ...m.mine.label ? [groupChip(m.mine.label)] : []);
     else if (m.done) middle.push(mbMine(m));
+    if (m.finishers !== 0) middle.push(groupTimesChip("groups", m.map, ksf && m.mine ? { ksf: m.mine } : {}));
     if (ksf) return row({ href: ksfUrl(m.map), image: ksfPicOf(m.map), map: m.map, middle, date: m.added ? rowDate(m.added) : "", dateTitle: addedTitle(m, g) });
     const li = row({ href: mpPath(m.map), image: m.image, map: m.map, middle, date: m.added ? rowDate(m.added) : "", dateTitle: addedTitle(m) });
     const a = li.querySelector(".surf-row");
@@ -6946,7 +7058,7 @@ worth ${fmt(pts)}: ${p.title}`;
   function ksfRow(r, w) {
     const name = el("span", "surf-map", r.map);
     name.title = r.map;
-    const li = row({ href: r.url, image: r.image, altImage: r.altImage, map: r.map, middle: [name, ...r.tier != null ? [chip(`t${r.tier}`, "dim")] : [], ...r.time ? [ksfTimesChip(r, w)] : [], ...r.label ? [groupChip(r.label)] : [], ...r.points != null ? [chip(`${fmt(r.points)} points`)] : [], ...r.replay ? [ksfReplayChip(r, w)] : []], date: r.date ? rowDate(r.date) : "", dateTitle: r.date ? `${shortDate(r.date)} · ${ago(r.date)}` : "" });
+    const li = row({ href: r.url, image: r.image, altImage: r.altImage, map: r.map, middle: [name, ...r.tier != null ? [chip(`t${r.tier}`, "dim")] : [], ...r.time ? [ksfTimesChip(r, w)] : [], ...r.label ? [groupTimesChip(r.label, r.map, { ksf: r }, w)] : [], ...r.points != null ? [chip(`${fmt(r.points)} points`)] : [], ...r.replay ? [ksfReplayChip(r, w)] : []], date: r.date ? rowDate(r.date) : "", dateTitle: r.date ? `${shortDate(r.date)} · ${ago(r.date)}` : "" });
     li.querySelector(".surf-mid").classList.add("one-line");
     return li;
   }

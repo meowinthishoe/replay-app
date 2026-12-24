@@ -35,7 +35,7 @@ const ENTRIES = {
 };
 // the questions the app asks that code (src/answers.js, and a replay's own three in src/worker.js), and what they take
 const ASKED = new Set(["ksf-replay", "share", "boards", "board", "mappage", "maps", "run", "completion", "recommend", "recent", "ksf", "ksf-board",
-  "ksf-parses", "ksf-records", "ksf-zones", "ksf-maps", "closecalls", "goals", "compare", "runs", "replay", "file", "proxy", "move", "mm", "cmp"]);
+  "ksf-parses", "ksf-records", "ksf-zones", "ksf-maps", "closecalls", "goals", "compare", "runs", "groups", "replay", "file", "proxy", "move", "mm", "cmp"]);
 // parts of the server code that aren't surf, or that the app does its own way: a stand-in with the same names. One of
 // our own from scripts/stand-ins, or one that does nothing
 const OURS = ["analytics.js", "site-settings.js", "songs.js", "surf-reports.js", "surf-runs-archive.js", "r2.js", "r2-public.js"];

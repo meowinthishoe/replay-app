@@ -61,6 +61,13 @@ try {
     if (await page(`!!document.querySelector(".mb-count")?.textContent.includes("by me")`)) throw new Error("the maps say what somebody finished");
     await shoot("maps");
   });
+  await step("the time for each group on a map, on both games", async () => {
+    await until("the maps' rows", () => page(`!!document.querySelector(".mb .surf-item .mm-times-btn")`));
+    await page(`document.querySelector(".mb .surf-item .mm-times-btn").click()`);
+    await until("the group times", () => page(`document.querySelectorAll(".mm-times .gt tr").length > 2 && /\\d\\.\\d/.test(document.querySelector(".mm-times .gt-time")?.textContent)`));
+    await shoot("groups");
+    await page(`document.body.click()`);
+  });
   await step("my stats ask who you are, then show", async () => {
     await shell.click("#nav a[data-page=stats]");
     await shell.waitForSelector("#ask:not([hidden])");

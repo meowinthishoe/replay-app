@@ -1794,6 +1794,47 @@ async function getMapPage(env = {}, raw, { player = null } = {}) {
   const page = await mapPageOf(m, top, runs, (rank) => runAtRank(m.id, rank, limit).then((r) => r && { seconds: r.time, by: r.by, byID: r.byID }, () => void 0));
   return player != null ? { ...page, player: publicUser(user) } : page;
 }
+async function getGroupTimes(env = {}, raw = "") {
+  const name = String(raw || "").trim().toLowerCase();
+  if (!/^[a-z0-9_.-]{1,64}$/.test(name)) throw mapMissing(String(raw || "").slice(0, 64));
+  const full = name.startsWith("surf_") ? name : `surf_${name}`;
+  if (env.DEMO === "1") {
+    const wr = 60, total = 4224;
+    const rows = [["wr", 1], ["top 10", 10], ...groupEnds(total).map((end, i) => [`g${i + 1}`, end])];
+    return { map: full, momentum: { map: full, total, rows: rows.map(([label, rank], i) => ({ label, rank, time: wr + i * i * 0.9 })) }, ksf: { map: full, fin: 3e3, wr: 59.5, r10: 60.4 }, incomplete: false };
+  }
+  let incomplete = false;
+  const failed = () => (incomplete = true, null);
+  const limit = limiter(4);
+  const find = (n) => limit(() => get(`${MOMENTUM_API}/maps/${encodeURIComponent(n)}`)).catch((err) => {
+    if (err?.status === 404) return null;
+    throw err;
+  });
+  const onMomentum = async () => {
+    const m = await byAnyName(find, full);
+    if (!m?.id) return null;
+    const top = await limit(() => get(`${MOMENTUM_API}/maps/${m.id}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&take=10`));
+    const total = top?.totalCount || 0;
+    const places = total ? [["wr", 1]] : [];
+    if (total > 1) places.push(["top 10", Math.min(10, total)]);
+    groupEnds(total).forEach((end, i) => end <= total && end > places.at(-1)?.[1] && places.push([`g${i + 1}`, end]));
+    const rows = await Promise.all(places.map(async ([label, rank]) => {
+      const e = rank <= 10 ? top.data?.[rank - 1] : await runAtRank(m.id, rank, limit).catch(() => null);
+      return { label, rank, time: typeof e?.time === "number" ? e.time : failed() };
+    }));
+    return { map: m.name, total, rows };
+  };
+  const onKsf = async () => {
+    const list = await ksfMapList(env);
+    const map = [full, toKsf2(full)].find((n) => list.has(n));
+    if (!map) return null;
+    const { fin, wr, r10 } = list.get(map);
+    return { map, fin, wr, r10 };
+  };
+  const [momentum, ksf] = await Promise.all([onMomentum().catch(failed), onKsf().catch(failed)]);
+  if (!momentum && !ksf) throw incomplete ? new Error("Couldn't read the group times right now.") : mapMissing(full);
+  return { map: momentum?.map || ksf.map, momentum, ksf, incomplete };
+}
 async function mapPageOf(m, topRes, runs, at) {
   const name = m.name;
   const boards = (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.type !== 2);
@@ -3561,4 +3602,4 @@ async function getSurf(env = {}, { all = false, step = false, both = false } = {
   return { ksf, momentum };
 }
 var PB_MAX_AGE = 2 * DAY2;
-export { siteEnv, parseSteamID, getKsf, getKsfReplay, getMomentumRuns, getSharedReplay, getCompareReplay, getRunReplay, getSurfMaps, getBoard, getMapPage, getMapBrowser, getReplay, getKsfPlayer, getKsfBoard, getKsfParses, getKsfRecords, getKsfZones, getKsfMapBrowser, getKsfMaps, getCompare, getRecommend, getMomentumClimb, getRecent, getCloseCalls, getGoals, getCompletion, getSurf };
+export { siteEnv, parseSteamID, getKsf, getKsfReplay, getMomentumRuns, getSharedReplay, getCompareReplay, getRunReplay, getSurfMaps, getBoard, getMapPage, getGroupTimes, getMapBrowser, getReplay, getKsfPlayer, getKsfBoard, getKsfParses, getKsfRecords, getKsfZones, getKsfMapBrowser, getKsfMaps, getCompare, getRecommend, getMomentumClimb, getRecent, getCloseCalls, getGoals, getCompletion, getSurf };

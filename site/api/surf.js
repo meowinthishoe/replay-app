@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-W7T5YZHZ.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-7HV36VTT.js";
 import "../lib/shared-BVSX3JX5.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -116,6 +116,17 @@ async function handler(req, res) {
       return res.end(JSON.stringify(data2));
     } catch (err) {
       const missing = err?.status === 404 && !/player/i.test(err?.message || "");
+      res.setHeader("Cache-Control", missing ? "public, s-maxage=300" : "public, s-maxage=30");
+      return res.end(JSON.stringify({ error: String(err?.message || err).slice(0, 200), ...missing ? { notFound: true } : {} }));
+    }
+  }
+  if (q.has("groups")) {
+    try {
+      const data2 = await getGroupTimes(env, q.get("groups"));
+      res.setHeader("Cache-Control", data2.incomplete ? "no-store" : "public, s-maxage=600, stale-while-revalidate=1800");
+      return res.end(JSON.stringify(data2));
+    } catch (err) {
+      const missing = err?.status === 404;
       res.setHeader("Cache-Control", missing ? "public, s-maxage=300" : "public, s-maxage=30");
       return res.end(JSON.stringify({ error: String(err?.message || err).slice(0, 200), ...missing ? { notFound: true } : {} }));
     }

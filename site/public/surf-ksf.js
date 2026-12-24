@@ -2,13 +2,26 @@ import { depth, secsOf, stagesLeft, bonusLeft } from "/surf-depth.js";
 const TOP = [1e4, 7e3, 5e3, 3700, 3e3, 2400, 1900, 1500, 1200, 1e3];
 const GROUP = [250, 150, 80, 40, 20, 10];
 const CUTS = [[0.84, 0.19, -0.17, 7.4], [1.25, 0.16, -0.14, 6.6], [1.5, 0.22, 0.02, 4.8], [1.92, 0.24, 0.13, 3.4], [2.54, 0.31, 0.2, 1.7], [3.55, 0.63, 0.27, 0.8]];
+const usualEnd = (r, [a, b, c]) => a + b * (Math.log(r.fin) - 7) + c * (Math.log(r.r10 / r.wr - 1) + 4);
 export function groupEnd(r, g, secs) {
   if (!(r.wr > 0) || !(r.r10 > r.wr) || !(secs > r.r10) || !(r.fin >= 30)) return null;
-  const usual = ([a, b, c]) => a + b * (Math.log(r.fin) - 7) + c * (Math.log(r.r10 / r.wr - 1) + 4);
+  const usual = (cut) => usualEnd(r, cut);
   const x = Math.log((secs - r.wr) / (r.r10 - r.wr)), mid = usual(CUTS[g - 1]), s = CUTS[g - 1][3];
   const share = (moved) => 1 / (1 + Math.exp(-s * moved));
   const p = (share(Math.max(-mid, g < 6 ? x - usual(CUTS[g]) : -Infinity)) + share(x - mid)) / 2;
   return Math.min(secs, Math.max(r.r10, r.wr + (r.r10 - r.wr) * Math.exp(mid + Math.log(p / (1 - p)) / s)));
+}
+export function groupEnds(r, secs = null, label = "") {
+  if (!(r?.wr > 0) || !(r.r10 > r.wr) || !(r.fin >= 30)) return null;
+  const mine = secs > r.r10 ? label === "no group" ? 7 : Number(/^g([1-6])$/.exec(label || "")?.[1]) || null : null;
+  const above = mine > 1 ? mine < 7 && groupEnd(r, mine - 1, secs) || secs : null;
+  let last = r.r10;
+  return CUTS.slice(0, 5).map((cut, i) => {
+    const g = i + 1;
+    let at = r.wr + (r.r10 - r.wr) * Math.exp(usualEnd(r, cut));
+    if (mine) at = g === mine - 1 ? above : g < mine ? Math.min(at, above) : Math.max(at, secs);
+    return last = Math.max(last, at);
+  });
 }
 export function nextUp(r) {
   const secs = secsOf(r.time);
