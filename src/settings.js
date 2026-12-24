@@ -31,6 +31,7 @@ export const DEFAULTS = {
   screenGame: "auto", // which game it's about: "auto" (the one being played), "momentum" or "ksf" (src/ksf-now.js)
   screenKey: null, // the keys that show and hide it from inside a game, as Electron writes them ("Ctrl+Shift+S")
   discord: false, // the ksf map I'm on is on my Discord profile (src/discord.js)
+  discordShows: ["tier", "pb", "group", "time"], // what's said there about it (its PARTS)
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };

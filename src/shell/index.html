@@ -140,7 +140,19 @@
 
         <section id="discord-part">
           <h2>discord</h2>
-          <label class="check"><input type="checkbox" id="discord" /><span>show the ksf map you're on on your profile<small>with its tier and your pb. it goes straight to the discord app on this computer. momentum mod does this by itself</small></span></label>
+          <label class="check"><input type="checkbox" id="discord" /><span>show the ksf map you're on on your profile<small>with a picture of it. it goes straight to the discord app on this computer. momentum mod does this by itself</small></span></label>
+          <div id="discord-parts" hidden>
+            <label class="check"><input type="checkbox" data-part="tier" /><span>the map's tier</span></label>
+            <label class="check"><input type="checkbox" data-part="kind" /><span>linear, or how many stages</span></label>
+            <label class="check"><input type="checkbox" data-part="pb" /><span>your pb time</span></label>
+            <label class="check"><input type="checkbox" data-part="group" /><span>your group<small>or your rank, in the top 10</small></span></label>
+            <label class="check"><input type="checkbox" data-part="wr" /><span>how far you are off the record</span></label>
+            <label class="check"><input type="checkbox" data-part="rank" /><span>your rank on ksf</span></label>
+            <label class="check"><input type="checkbox" data-part="players" /><span>how many people are on the server<small>about a minute behind</small></span></label>
+            <label class="check"><input type="checkbox" data-part="server" /><span>the server's name</span></label>
+            <label class="check"><input type="checkbox" data-part="time" /><span>how long you've been on the server</span></label>
+            <label class="check"><input type="checkbox" data-part="link" /><span>a button to the map on ksf.surf<small>for whoever looks at your profile</small></span></label>
+          </div>
           <p id="discord-say" role="status"></p>
         </section>
 

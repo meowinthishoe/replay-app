@@ -105,7 +105,7 @@ export class KsfNow {
     if (!on) return null;
     this.#look("times", this.reads === 1 ? AGAIN : PLAYING, (s) => this.#times(s));
     const { known, pb } = this.#onMap(on, this.list || []);
-    return { map: on.map, tier: on.tier, server: on.name, since: on.joined, known, pb };
+    return { map: on.map, tier: on.tier, server: on.name, since: on.joined, known, pb, kind: on.kind, players: on.players, rank: this.stats?.globalRank?.rank ?? null };
   }
   // my times on the map that's being played
   #onMap(on, list) {
