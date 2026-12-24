@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.11.1",
+    "date": "2026-12-24",
+    "changes": [
+      "a map's page says how your ksf time compares right under your momentum pb. tap the time for every stage and bonus. the guess for the other game is under it."
+    ]
+  },
+  {
     "version": "1.11.0",
     "date": "2026-12-24",
     "changes": [

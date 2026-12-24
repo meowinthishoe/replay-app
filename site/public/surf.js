@@ -5417,6 +5417,11 @@ worth ${fmt(pts)}: ${p.title}`;
       boxes.append(times, stats);
       parts.push(boxes);
     }
+    const onKsf = el("div", "mp-line mp-ksf");
+    onKsf.append(el("span", "surf-wait", "looking it up on ksf…"));
+    if (parts.at(-1).classList.contains("mp-boxes")) parts.splice(-1, 0, onKsf);
+    else parts.push(onKsf);
+    mpOnKsf(d, them).then((line) => onKsf.replaceChildren(...line), () => onKsf.replaceChildren(el("span", "", "couldn't look it up on ksf right now")));
     if (d.total !== 0) {
       const groups = el("div", "mp-groups");
       groups.append(el("p", "surf-all-note surf-wait", "loading the group times…"));
@@ -5450,6 +5455,32 @@ worth ${fmt(pts)}: ${p.title}`;
       }
     }
     body.replaceChildren(...parts);
+  }
+  async function mpOnKsf(d, them) {
+    const [list, { toKsf }] = await Promise.all([loadMaps(MBS.ksf), import("/port/map-names.js")]);
+    const key = d.map.toLowerCase();
+    const m = list.maps.find((x) => x.key === toKsf(key)) || list.maps.find((x) => x.key === key);
+    if (!m) return [el("span", "", "this map isn't on ksf")];
+    const link = el("a", "more mp-line-act", "ksf ↗");
+    link.href = ksfUrl(m.map);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = `${m.map} on ksf.surf`;
+    if (them) return [el("span", "", "this map is on ksf too"), link];
+    const label = el("span", "mp-next-label", "on ksf");
+    if (list.mineError) return [label, el("span", "", "couldn't read my time there right now"), link];
+    const r = m.mine;
+    if (!r?.time) return [label, el("span", "", "not finished there yet"), link];
+    const line = [label, ksfTimesChip(r), ...r.label ? [groupChip(r.label === "rank 1" ? "wr" : r.label)] : []];
+    const here = timeMs(d.me?.time), there = timeMs(r.time), wrs = [timeMs(d.wr?.time), timeMs(m.wr)];
+    if (here != null && there != null) {
+      const other = wrs[0] > 0 && wrs[1] > 0 && Math.abs(wrs[0] / wrs[1] - 1) > 0.15;
+      const off = there - here;
+      const text = el("span", "", other ? "the records are too far apart to compare the two" : !off ? "the same time as on momentum" : `${secs(Math.abs(off) / 1e3)} ${off > 0 ? "slower" : "faster"} than on momentum`);
+      text.title = `${r.time} on ksf, ${d.me.time} on momentum${other ? ` (the records are ${m.wr} and ${d.wr.time})` : ""}`;
+      line.push(text);
+    }
+    return [...line, link];
   }
   function mpToFinder(map) {
     history.replaceState(null, "", "/surf");
