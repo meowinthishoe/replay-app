@@ -21,18 +21,45 @@ const pageAt = (path) => {
   for (const [k, name] of [["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["my-replays", "replays"], ["faster", "faster"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
+// momentum's pages or ksf's: the ones of the page that's open, until the other game is picked
+let markedAt = null;
+function drawGame(game) {
+  for (const b of $("games").children) {
+    b.setAttribute("aria-pressed", String(b.dataset.game === game));
+    $(b.dataset.game).hidden = b.dataset.game !== game;
+  }
+}
+$("games").addEventListener("click", (ev) => ev.target.dataset.game && drawGame(ev.target.dataset.game));
+
+const FEW = 3, MOST = 12; // recent replays: this many, and with "more"
+let allRecent = false;
+$("recent-more").addEventListener("click", () => {
+  allRecent = !allRecent;
+  surf.state().then(draw);
+});
+
 function draw(s) {
   document.body.classList.toggle("folded", !s.sidebar);
   $("back").disabled = !s.back;
   $("forward").disabled = !s.forward;
   const at = s.panel ? null : pageAt(s.path);
   for (const a of $("nav").querySelectorAll("a")) a.toggleAttribute("aria-current", false), a.dataset.page === at && a.setAttribute("aria-current", "page");
+  // (only when another page is opened: whoever is looking at the other game's list isn't taken away from it)
+  if (at && at !== markedAt) {
+    markedAt = at;
+    const game = $("nav").querySelector(`[data-page="${at}"]`)?.closest("#momentum, #ksf");
+    if (game) drawGame(game.id);
+  }
   $("unseen").hidden = !s.unseen;
   $("unseen").textContent = `${s.unseen} new`;
   $("who").replaceChildren(...(s.me ? [...picture(s.me.avatar), s.me.alias] : ["say who you are"]));
   $("who").title = s.me ? "whose stats “my stats” are: press to change it" : "for your own stats and pbs";
   $("recent").hidden = !s.recent.length;
-  $("recent-list").replaceChildren(...s.recent.slice(0, 12).map((r) => {
+  const recent = s.recent.slice(0, MOST);
+  $("recent-more").hidden = recent.length <= FEW;
+  $("recent-more").textContent = allRecent ? "show fewer" : `${recent.length - FEW} more`;
+  $("recent-more").setAttribute("aria-expanded", String(allRecent));
+  $("recent-list").replaceChildren(...recent.slice(0, allRecent ? MOST : FEW).map((r) => {
     const a = el("a", { href: r.path, title: `${r.map}\n${r.about}` }, r.map, el("small", { textContent: r.about }));
     if (s.path === r.path) a.setAttribute("aria-current", "page");
     const x = el("button", { type: "button", textContent: "×", title: "take it off the list" });

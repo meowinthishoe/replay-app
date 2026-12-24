@@ -29,13 +29,26 @@ input::placeholder { color: var(--faint); }
 #found li { padding: 6px 8px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 #found li:hover, #found li[aria-selected="true"] { background: var(--pick); }
 
-.scroll { flex: 1; min-height: 0; margin: 8px -8px 0; padding: 0 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3a373a transparent; }
+.scroll { flex: 1; min-height: 0; margin: 8px -8px 0; padding: 0 0 0 8px; overflow-y: auto; scrollbar-gutter: stable; }
+/* (in the space next to the list, so that's as wide as the search box. Only there while it's used) */
+.scroll::-webkit-scrollbar { width: 8px; }
+.scroll::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: transparent content-box; }
+.scroll:hover::-webkit-scrollbar-thumb { background-color: #3a373a; }
+/* (what goes on below fades out, until it's scrolled to the end) */
+@property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade { from, 90% { --fade: 28px; } to { --fade: 0px; } }
+.scroll { mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); animation: fade linear both; animation-timeline: scroll(self); }
 .scroll :focus-visible { outline-offset: -2px; } /* (inside: around it, the list would cut it off) */
-nav a, nav button, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-nav button { width: 100%; background: none; text-align: left; }
-nav a:hover, nav button:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
+nav a, #recent-list a { display: block; padding: 6px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav a:hover, #recent-list a:hover { color: var(--text); background: var(--card); }
 nav a[aria-current="page"], #recent-list a[aria-current="page"] { color: var(--text); background: var(--pick); }
-nav h2 { margin: 10px 0 4px; padding: 10px 10px 0; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text); }
+.games { display: flex; gap: 2px; margin: 14px 0 8px; padding: 3px; border-radius: 9px; background: var(--card); }
+.games button { flex: 1; padding: 4px 0; border-radius: 6px; background: none; color: var(--muted); }
+.games button:hover { color: var(--text); }
+.games button[aria-pressed="true"] { background: #3a373a; color: var(--text); font-weight: 700; }
+#recent h2 { margin-top: 16px; }
+#recent-more { padding: 5px 10px; background: none; color: var(--faint); font-size: 11px; }
+#recent-more:hover { color: var(--text); }
 #unseen { float: right; margin-left: 8px; padding: 0 7px; border-radius: 6px; background: var(--pick); color: var(--text); font-size: 11px; line-height: 19px; }
 nav a[aria-current="page"] #unseen { background: #6b4a66; }
 .who { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 7px 10px; background: none; text-align: left; overflow-wrap: anywhere; }

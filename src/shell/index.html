@@ -32,39 +32,47 @@
           <a href="/surf?faster" data-page="faster">get faster</a>
           <a href="/surf?diary" data-page="diary">map diary</a>
           <a href="/surf?year" data-page="year">your year</a>
-          <button type="button" id="second" title="a small window with your last run, for next to the game">second screen</button>
-          <h2>momentum mod</h2>
-          <a href="/surf" data-page="stats">my stats</a>
-          <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
-          <a href="/surf/maps" data-page="maps">all maps</a>
-          <a href="/surf?replay-finder&amp;alone" data-page="finder">replay finder</a>
-          <a href="/replayanalyzer" data-page="analyzer">replay analyzer</a>
-          <a href="/surf?find-your-stats&amp;alone" data-page="player">look up a player</a>
-          <a href="/surf?compare&amp;alone" data-page="compare">compare</a>
-          <a href="/surf?recommend&amp;alone" data-page="recommend">recommend</a>
-          <a href="/surf?completion&amp;alone" data-page="completion">completion</a>
-          <a href="/surf?in-depth&amp;alone" data-page="in-depth">in depth</a>
-          <h2>ksf</h2>
-          <a href="/surf?ksf" data-page="ksf-mine">my stats</a>
-          <a href="/surf/ksf-maps" data-page="ksf-maps">all maps</a>
-          <a href="/surf?ksf-servers" data-page="ksf-servers">servers</a>
-          <a href="/surf?ksf=player&amp;ksf-stats" data-page="ksf-player">look up a player</a>
-          <a href="/surf?ksf=compare&amp;ksf-compare" data-page="ksf-compare">compare</a>
-          <a href="/surf?ksf=recommend&amp;ksf-recommend" data-page="ksf-recommend">recommend</a>
-          <a href="/surf?ksf=completion&amp;ksf-completion" data-page="ksf-completion">completion</a>
-          <a href="/surf?ksf=in-depth&amp;ksf-in-depth" data-page="ksf-in-depth">in depth</a>
-          <a href="/surf?ksf=parses" data-page="ksf-parses">map parses</a>
-          <a href="/port" data-page="port">port to momentum</a>
+          <!-- (one game at a time. What both have is in the same order, so it stays put when they're switched) -->
+          <div class="games" id="games" role="group" aria-label="which game's pages">
+            <button type="button" data-game="momentum" aria-pressed="true">momentum</button>
+            <button type="button" data-game="ksf" aria-pressed="false">ksf</button>
+          </div>
+          <div id="momentum">
+            <a href="/surf" data-page="stats">my stats</a>
+            <a href="/surf/maps" data-page="maps">all maps</a>
+            <a href="/surf?find-your-stats&amp;alone" data-page="player">look up a player</a>
+            <a href="/surf?compare&amp;alone" data-page="compare">compare</a>
+            <a href="/surf?recommend&amp;alone" data-page="recommend">recommend</a>
+            <a href="/surf?completion&amp;alone" data-page="completion">completion</a>
+            <a href="/surf?in-depth&amp;alone" data-page="in-depth">in depth</a>
+            <a href="/surf?search-my-maps&amp;alone" data-page="mine">my maps</a>
+            <a href="/surf?replay-finder&amp;alone" data-page="finder">replay finder</a>
+            <a href="/replayanalyzer" data-page="analyzer">replay analyzer</a>
+          </div>
+          <div id="ksf" hidden>
+            <a href="/surf?ksf" data-page="ksf-mine">my stats</a>
+            <a href="/surf/ksf-maps" data-page="ksf-maps">all maps</a>
+            <a href="/surf?ksf=player&amp;ksf-stats" data-page="ksf-player">look up a player</a>
+            <a href="/surf?ksf=compare&amp;ksf-compare" data-page="ksf-compare">compare</a>
+            <a href="/surf?ksf=recommend&amp;ksf-recommend" data-page="ksf-recommend">recommend</a>
+            <a href="/surf?ksf=completion&amp;ksf-completion" data-page="ksf-completion">completion</a>
+            <a href="/surf?ksf=in-depth&amp;ksf-in-depth" data-page="ksf-in-depth">in depth</a>
+            <a href="/surf?ksf-servers" data-page="ksf-servers">servers</a>
+            <a href="/surf?ksf=parses" data-page="ksf-parses">map parses</a>
+            <a href="/port" data-page="port">port to momentum</a>
+          </div>
         </nav>
         <section aria-labelledby="recent-title" id="recent" hidden>
           <h2 id="recent-title">recent replays</h2>
           <ul id="recent-list"></ul>
+          <button type="button" id="recent-more" aria-controls="recent-list"></button>
         </section>
       </div>
 
       <button type="button" class="update" id="update" title="the new version is downloaded: this closes the app, puts it in and opens it again" hidden></button>
       <div class="foot">
         <button type="button" id="open-file">open replay file</button>
+        <button type="button" id="second" class="icon" aria-label="second screen" title="second screen: a small window with your last run, for next to the game"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" /><path d="M5.5 14h5" /></svg></button>
         <button type="button" id="settings" class="icon" aria-label="settings" title="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" /><circle cx="9" cy="4.5" r="1.8" /><circle cx="7" cy="11.5" r="1.8" /></svg></button>
       </div>
     </aside>
@@ -129,7 +137,7 @@
 
         <section>
           <h2>second screen</h2>
-          <p>your last run against your pb and the record, updated by itself after every run. “second screen” on the left opens it as a small window: right-click it to keep it over other windows.</p>
+          <p>your last run against your pb and the record, updated by itself after every run. the screen icon at the bottom left opens it as a small window: right-click it to keep it over other windows.</p>
           <label class="check"><input type="checkbox" id="overlay" /><span>also for OBS<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
           <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
           <p id="overlay-say" role="status"></p>

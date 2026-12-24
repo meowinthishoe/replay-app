@@ -51,6 +51,12 @@ let failed = null;
 try {
   // (the page in the window counts as a window of its own, and either can be first)
   const shell = await until("the sidebar", async () => app.windows().find((w) => w.url().startsWith("file:")));
+  // (a page of the game that isn't shown: that game is picked first)
+  const nav = async (name) => {
+    const link = shell.locator(`#nav a[data-page=${name}]`);
+    if (!(await link.isVisible())) await shell.click("#games [aria-pressed=false]");
+    await link.click();
+  };
   await step("the window opens and asks who you are", async () => {
     await shell.waitForSelector("#ask:not([hidden])");
     await shell.screenshot({ path: join(OUT, "who.png") });
@@ -69,7 +75,7 @@ try {
     await page(`document.body.click()`);
   });
   await step("my stats ask who you are, then show", async () => {
-    await shell.click("#nav a[data-page=stats]");
+    await nav("stats");
     await shell.waitForSelector("#ask:not([hidden])");
     await shell.fill("#me-q", ME);
     await shell.press("#me-q", "Enter");
@@ -91,21 +97,21 @@ try {
     await shoot("goal");
   });
   await step("following somebody on both games, and their section under my stats", async () => {
-    await shell.click("#nav a[data-page=following]");
+    await nav("following");
     await until("its page", () => page(`document.readyState === "complete" && location.search === "?following" && !!document.getElementById("follow-q")`));
     const who = await page(`fetch("/api/surf?ksf-board=surf_ravine").then((r) => r.json()).then((d) => d.rows.find((r) => r.steam).steam)`);
     await page(`document.getElementById("follow-q").value = ${JSON.stringify(`https://ksf.surf/players/${who}`)}; document.getElementById("follow-form").requestSubmit()`);
     await until("their pbs", () => page(`document.querySelectorAll("#follow-box .surf-follow-who .surf-follow-pb").length > 0`));
     await shoot("following");
-    await shell.click("#nav a[data-page=stats]");
+    await nav("stats");
     await until("them under my stats", () => page(`document.documentElement.dataset.part === "momentum" && document.querySelectorAll(".app-follow .surf-follow-pb").length > 0`));
   });
   await step("ksf's recommend and in depth, about me", async () => {
-    await shell.click("#nav a[data-page=ksf-recommend]");
+    await nav("ksf-recommend");
     await until("recommend's page", () => page(`!document.querySelector("#tool-ksf-recommend").hidden && document.querySelector("#momentum").offsetHeight === 0`));
     await page(`document.querySelector("#ksf-recommend-form button").click()`);
     await until("what to play next", () => page(`document.querySelectorAll("#ksf-recommend-out .surf-sub").length > 3`));
-    await shell.click("#nav a[data-page=ksf-in-depth]");
+    await nav("ksf-in-depth");
     await until("in depth's page", () => page(`!document.querySelector("#tool-ksf-in-depth").hidden`));
     await page(`document.querySelector("#ksf-in-depth-form button").click()`);
     await until("every map", () => page(`document.querySelectorAll("#ksf-in-depth-out .dp-table tbody tr").length > 10`));
@@ -122,7 +128,7 @@ try {
     await shoot("in-depth");
   });
   await step("every map on ksf, with mine on it", async () => {
-    await shell.click("#nav a[data-page=ksf-maps]");
+    await nav("ksf-maps");
     await until("the maps", () => page(`location.pathname === "/surf/ksf-maps" && document.querySelectorAll("#surf-ksf-maps .mb-list li").length > 10`));
     await until("which are mine", () => page(`/[1-9]\\d* finished by me/.test(document.querySelector("#surf-ksf-maps .mb-count").textContent)`));
     if (!(await shell.locator("#nav a[data-page=ksf-maps][aria-current]").count())) throw new Error("it isn't marked in the sidebar");
@@ -160,7 +166,7 @@ try {
   });
   await step("the replays in the game's folder, a recap and a clip of its worst stage", async () => {
     writeFileSync(join(game, "momtv", "one.mtv"), readFileSync(join(data, "my run.mtv")));
-    await shell.click("#nav a[data-page=replays]");
+    await nav("replays");
     await until("the run", () => page(`document.querySelector(".lib-map")?.textContent === "surf_surreal"`));
     // (somebody else's when it isn't the owner's: those have no recap)
     if (!(await page(`document.querySelectorAll(".lib-do .more").length > 1`))) return;
@@ -172,7 +178,7 @@ try {
     await until("the loop, with its clip button", () => page(`document.querySelector(".app-clip")?.hidden === false`), 120000);
   });
   await step("tonight", async () => {
-    await shell.click("#nav a[data-page=tonight]");
+    await nav("tonight");
     await until("the page", () => page(`!!document.getElementById("list-new") && !/adding/.test(document.getElementById("session-note").textContent)`));
     await page(`document.getElementById("list-new").click()`);
     await until("a list", () => page(`document.querySelectorAll("#list li").length > 0`));
@@ -184,7 +190,7 @@ try {
   });
   await step("practice, best times, the diary, my year, servers and rivals", async () => {
     const open = async (name, css, what) => {
-      await shell.click(`#nav a[data-page=${name}]`);
+      await nav(name);
       await until(what, () => page(`document.querySelectorAll(${JSON.stringify(css)}).length > 0`));
       await shoot(name);
     };
@@ -238,7 +244,7 @@ try {
     await until("the note from the backup", () => page(`fetch("/__app/diary", { method: "POST", body: JSON.stringify({ map: ${JSON.stringify(map)}, note: null }) }).then((r) => r.json()).then((d) => d.note === "from the backup")`));
   });
   await step("a ksf map, straight into momentum mod", async () => {
-    await shell.click("#nav a[data-page=port]");
+    await nav("port");
     await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
     await page(`document.querySelector('[data-map="surf_beginner"]').click()`);
     await until("the finished map", () => page(`!document.getElementById("result").hidden && document.getElementById("download").href.startsWith("blob:")`), 120000);
@@ -250,7 +256,7 @@ try {
   await step("hidden for a while its page is put away, and comes back where it was", async () => {
     const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().startsWith("https://")).length);
     const window = (what) => app.evaluate(({ BrowserWindow }, what) => BrowserWindow.getAllWindows()[0][what](), what);
-    await shell.click("#nav a[data-page=ksf-maps]");
+    await nav("ksf-maps");
     await until("the maps", () => page(`location.pathname === "/surf/ksf-maps" && document.documentElement.scrollHeight > innerHeight + 1500`));
     await page(`scrollTo({ top: 1200, behavior: "instant" })`);
     await app.evaluate(() => void (process.env.SURF_REST = "2"));

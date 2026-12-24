@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-24",
+    "changes": [
+      "a shorter, tidier sidebar: momentum's and ksf's pages share one list, with a switch between the two. it follows the page you open, and what both have is in the same place on each.",
+      "the sidebar shows your last 3 replays, and the rest behind “more”. second screen is now the screen icon at the bottom, next to the settings."
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-24",
     "changes": [
