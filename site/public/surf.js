@@ -1166,7 +1166,18 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     };
     from.append(bit(g.mine, "from my pbs"), el("span", "mm-gc-dot", "·"), bit(g.others, ksf ? "from stages, bonuses & other players" : "from other players & tier changes"));
     parts.push(from);
-    if (g.reset) parts.push(el("p", "mm-gc-note", `not counted: the ${fmt(-g.reset)} points my beta pbs had on maps approved since (momentum reset their leaderboards, and my new ranked times count from scratch)`));
+    if (g.reset) {
+      const maps = g.resets || (g.changes || []).filter((c) => c.reset && c.was);
+      const one = maps.length === 1 && maps[0].was === -g.reset;
+      const note = el("p", "mm-gc-note", `not counted: the ${fmt(-g.reset)} points my old ${one ? "pb" : "pbs"} had on `);
+      if (one) note.append(mapName(maps[0].map), ` before it left ${maps[0].reset === "unranked" ? "its unranked leaderboard" : "beta"} (momentum reset its leaderboard, and my new time counts from scratch)`);
+      else {
+        note.append("maps that left beta or their unranked leaderboard since (momentum reset their leaderboards, and my new times count from scratch)");
+        maps.forEach((m, i) => note.append(i ? ", " : ": ", mapName(m.map), ` ${fmt(m.was)}`));
+        if (maps.length && maps.reduce((s, m) => s + m.was, 0) < -g.reset) note.append(" and others");
+      }
+      parts.push(note);
+    }
     if (g.start && g.since) {
       const h = Math.round((Date.now() - g.since) / (60 * 60 * 1e3));
       const ago2 = h < 48 ? `${h} hours` : `${Math.round(h / 24)} days`;
