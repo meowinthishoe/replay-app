@@ -1647,10 +1647,21 @@ a.surf-row:focus-visible {
   font-size: 12px;
   padding: 2px 0;
 }
+.mm-gain-card .mm-gc-map {
+  grid-template-columns: fit-content(65%) minmax(0, 1fr) 48px;
+}
+.mm-gain-card .mm-gc-map .mm-gc-what {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1px 6px;
+}
 .mm-gc-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.mm-gc-note a.mm-gc-name {
+  color: var(--text);
 }
 .mm-gc-what {
   display: flex;
