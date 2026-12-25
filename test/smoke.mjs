@@ -270,6 +270,18 @@ try {
     await until("a map that's watched", () => page(`/surf_mesa/.test(document.getElementById("watch").textContent)`));
     await until("its records learned", async () => JSON.parse(readFileSync(join(data, "settings.json"), "utf8")).told?.records?.momentum?.surf_mesa?.time > 0, 120000);
   });
+  await step("my week, and tonight with somebody I follow", async () => {
+    await nav("week");
+    await until("my week", () => page(`document.readyState === "complete" && location.search === "?my-week" && document.querySelectorAll("#week p, #week dl").length > 0`), 120000);
+    const said = await page(`document.querySelector("main").innerText`);
+    if (/NaN|undefined|null|couldn't add/.test(said)) throw new Error(said.slice(0, 500));
+    await shoot("week");
+    await nav("tonight");
+    await until("who I follow", () => page(`document.readyState === "complete" && location.search === "?tonight" && document.querySelectorAll("#list-with button").length > 1`));
+    await page(`document.querySelectorAll("#list-with button")[1].click()`);
+    await until("maps for two", () => page(`!document.getElementById("list-new").disabled && [...document.querySelectorAll("#list small")].some((x) => /neither you nor|ahead of/.test(x.textContent))`), 90000);
+    await shoot("tonight-two");
+  });
   await step("the points plan on both games, places at risk and my own lists", async () => {
     await nav("points");
     const planned = () => until("a plan", () => page(`document.getElementById("plan-note").textContent !== "" && !/^looking/.test(document.getElementById("plan-note").textContent)`), 120000);
@@ -346,7 +358,12 @@ try {
     await until("it in the game", () => page(`document.getElementById("app-put").textContent === "It’s in Momentum Mod"`));
     await shoot("port");
     if (readFileSync(join(game, "maps/surf_beginner.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
-    JSON.parse(readFileSync(join(game, "maps/zones/local/surf_beginner.json"), "utf8"));
+    const zones = join(game, "maps/zones/local/surf_beginner.json");
+    JSON.parse(readFileSync(zones, "utf8"));
+    // (it's looked at for a newer version, and it's the newest)
+    await until("the ported map", () => page(`/1 ported map/.test(document.querySelector(".app-ported p").textContent)`));
+    await page(`document.querySelector(".app-ported .quiet").click()`);
+    await until("a look for a newer one", () => page(`/up to date/.test(document.querySelector(".app-ported p").textContent)`));
   });
   await step("hidden for a while its page is put away, and comes back where it was", async () => {
     const pages = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => w.getURL().startsWith("https://")).length);

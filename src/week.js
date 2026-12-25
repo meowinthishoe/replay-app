@@ -1,0 +1,43 @@
+// My week, worked out from what's there: the last seven days, next to the seven before them.
+import { dayOf } from "./session.js";
+
+const DAY = 86400000, WEEK = 7 * DAY;
+export const spans = (now = Date.now()) => [{ from: now - WEEK, to: now }, { from: now - 2 * WEEK, to: now - WEEK }];
+// what I had at a moment, from [["2026-12-24", total], …]: the last one that's not after that day
+export function totalAt(history, at) {
+  const day = dayOf(at);
+  let had = null;
+  for (const [d, n] of history || []) if (d <= day) had = n;
+  return had;
+}
+// runs: every run of mine on Momentum [{ map, time, date, track }] · ksf: my pbs there [{ map, date }]
+// → { runs, maps, days, pbs: main times that were faster than every one before, firsts: maps finished for the first time,
+// ksf: pbs there, improved: { map, from, to } }
+export function span(runs, ksf, { from, to }) {
+  const best = new Map(), start = new Map(), maps = new Set(), days = new Set();
+  let n = 0, pbs = 0, firsts = 0;
+  for (const r of [...runs].filter((r) => r.date > 0 && r.map).sort((a, b) => a.date - b.date)) {
+    if (r.date > to) break;
+    const key = `${r.map} ${r.track}`, was = best.get(key), inside = r.date > from, better = was != null && r.time < was - 5e-4;
+    if (was == null || r.time < was) best.set(key, r.time);
+    if (!inside) continue;
+    n++;
+    maps.add(r.map);
+    days.add(dayOf(r.date));
+    if (r.track !== "main") continue;
+    if (was == null) firsts++;
+    if (better) pbs++;
+    if (!start.has(r.map)) start.set(r.map, was ?? null);
+  }
+  const there = ksf.filter((r) => r.date > from && r.date <= to);
+  for (const r of there) maps.add(r.map.toLowerCase()), days.add(dayOf(r.date));
+  const [improved] = [...start].filter(([, was]) => was != null).map(([map, was]) => ({ map, from: was, to: best.get(`${map} main`) })).filter((x) => x.from - x.to > 5e-4).sort((a, b) => (b.from - b.to) / b.from - (a.from - a.to) / a.from);
+  return { runs: n, maps: maps.size, days: days.size, pbs, firsts, ksf: there.length, improved: improved || null };
+}
+// the groups I moved up in: changes, of the points of the last week (?mine: [{ map, from, to, points, mine }])
+export const moved = (changes) => (changes || []).filter((c) => c.mine && c.from && c.points > 0 && c.to && c.to !== c.from).map(({ map, from, to, points }) => ({ map, from, to, points }));
+// points: { week: what the last seven days brought, history } → [this week's, the one's before], null where it isn't known
+export function gains({ week, history, total }, now = Date.now()) {
+  const [a, b] = [totalAt(history, now - WEEK), totalAt(history, now - 2 * WEEK)];
+  return [week ?? (a == null || total == null ? null : total - a), a == null || b == null ? null : a - b];
+}

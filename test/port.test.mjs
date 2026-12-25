@@ -29,6 +29,8 @@ test("surfport's page, and where its files come from", async () => {
   assert.doesNotMatch(page.body, /src="\/site\.js"/);
   assert.match(String((await pageFile("/port/app.js")).body), /^const RELAY = "";$/m);
   assert.equal((await pageFile("/port/zones.json")).type, "application/json");
+  // (its own list of ksf's maps, for when the mirror is down)
+  assert.match(String((await pageFile("/port/ksf.csv"))?.body), /^mapname,sha1,/);
   // (what this app adds to the page hangs on these)
   for (const part of ['id="download"', 'class="wordmark"', 'id="command"', '<div class="install">']) assert.ok(page.body.includes(part), part);
   assert.match(page.body, /<div class="install">\s*<div><strong>/);

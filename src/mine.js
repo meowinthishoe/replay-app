@@ -1,5 +1,6 @@
 // What the app's own pages about my runs ask for: get faster, the map diary, my year, and the second screen. Everything
 // comes from the replays in the game's folder and what's kept in the settings; the page adds what Momentum and ksf know.
+import { toKsf, toMomentum } from "../site/public/port/map-names.js";
 import { best, bests } from "./best.js";
 import { gameNow } from "./ksf-now.js";
 import { same } from "./library.js";
@@ -112,6 +113,12 @@ export class Mine {
     return { all, maps: [...maps.values()].sort((a, b) => b.last - a.last) };
   }
 
+  // what I wrote about a map, also when that was under its other name (ksf's or Momentum's)
+  #noteOn(map) {
+    const names = map ? [map, toMomentum(map), toKsf(map)] : [];
+    return names.map((n) => this.notes[n]?.text.trim()).find(Boolean) || null;
+  }
+
   // ── my year ──
   async year() {
     return { name: this.settings.get("me")?.alias || "", ...(await this.#everything()) };
@@ -136,7 +143,7 @@ export class Mine {
   async screen() {
     const picked = this.settings.get("screenGame"), now = this.now(), k = picked === "momentum" ? null : this.ksf?.view() || null;
     const list = this.settings.get("tonight"), tonight = list && now - list.at < 24 * 3600000 ? list.items : [];
-    if (gameNow(picked, k, this.#runs[0]?.date, now) === "ksf") return { at: now, game: "ksf", ksf: k && { ...k, at: undefined }, reach: k?.on?.known ? this.#groupsOn("ksf", k.on.map) : null, last: null, session: null, tonight, practice: [] };
+    if (gameNow(picked, k, this.#runs[0]?.date, now) === "ksf") return { at: now, game: "ksf", ksf: k && { ...k, at: undefined }, note: this.#noteOn(k?.on?.map.toLowerCase()), reach: k?.on?.known ? this.#groupsOn("ksf", k.on.map) : null, last: null, session: null, tonight, practice: [] };
     const runs = this.#runs, last = runs[0] || null, key = `${last?.id} ${last?.date} ${runs.length}`;
     if (this.played?.key !== key) {
       const s = session(runs.map(thin), [], now);
@@ -151,7 +158,7 @@ export class Mine {
     }
     const d = this.recap?.key === key ? this.recap.d : null;
     return {
-      at: now, game: "momentum", reach: last && on && last.track === "main" ? this.#groupsOn("momentum", last.map) : null,
+      at: now, game: "momentum", note: last && on ? this.#noteOn(last.map) : null, reach: last && on && last.track === "main" ? this.#groupsOn("momentum", last.map) : null,
       last: !last || !on ? null : {
         ...thin(last), vsPb: d?.vsPb ?? null, vsWr: d?.vsWr ?? null, pb: d ? last.time - Math.max(0, d.vsPb || 0) : null, isPb: !!(d?.pb && d.isPb), isWr: !!d?.isWr, worst: d?.worst ? { label: d.rows[d.worst.i].label, ...d.worst } : null,
         rows: (d?.rows || []).map(({ label, secs, pb, wr }) => ({ label, secs, pb, wr })), best: last.track === "main" ? this.best(last.map)?.total ?? null : null,

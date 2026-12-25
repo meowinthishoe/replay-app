@@ -2,6 +2,7 @@
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
 import { mirror, start } from "/__app/following-page.js";
 import { goals } from "/__app/goals-page.js";
+import { ported } from "/__app/ported-page.js";
 import { linkFor } from "/__app/links.js";
 import { records } from "/__app/records-page.js";
 import "/__app/rest.js";
@@ -45,6 +46,8 @@ if (app !== "nobody" && window === window.top && location.pathname === "/surf") 
   send();
   addEventListener("DOMContentLoaded", goals);
 }
+
+if (window === window.top && /^\/port\/?$/.test(location.pathname)) addEventListener("DOMContentLoaded", ported);
 
 if (app === "nobody") {
   addEventListener("DOMContentLoaded", () => {

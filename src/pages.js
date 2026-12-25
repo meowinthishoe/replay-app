@@ -8,7 +8,7 @@ import { ownPage, partOf } from "./links.js";
 const PUBLIC = fileURLToPath(new URL("../site/public/", import.meta.url));
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
-  ".woff2": "font/woff2", ".json": "application/json", ".txt": "text/plain; charset=utf-8",
+  ".woff2": "font/woff2", ".json": "application/json", ".csv": "text/csv; charset=utf-8", ".txt": "text/plain; charset=utf-8",
 };
 // what's on the site around the surf pages: its page links, music player, footer, page counter
 const LEFT_OUT = ["nav", "music", "footer", "heart", "site", "notice"];
@@ -19,7 +19,7 @@ export const pageOf = (path) => (/^\/(?:surf|replay)(?:\/|$)/.test(path) ? "surf
 // the app's own pages (src/links.js ownPage)
 const OWN = {
   since: "since.html",
-  following: "following.html", rivals: "rivals.html", "my-replays": "replays.html", faster: "faster.html", diary: "diary.html", tonight: "tonight.html", "points-plan": "points.html", "at-risk": "risk.html", "my-level": "level.html", "map-lists": "lists.html", year: "year.html", "ksf-servers": "servers.html",
+  following: "following.html", rivals: "rivals.html", "my-replays": "replays.html", faster: "faster.html", diary: "diary.html", tonight: "tonight.html", "points-plan": "points.html", "at-risk": "risk.html", "my-level": "level.html", "map-lists": "lists.html", year: "year.html", "my-week": "week.html", "ksf-servers": "servers.html",
   "second-screen": "screen.html",
 };
 
@@ -39,7 +39,7 @@ export function appPage(html, { me = null, part = "momentum", following = null }
 
 // → { type, body } or null
 export async function pageFile(path, { me = null, search = "", following = null } = {}) {
-  const own = /^\/__app\/((?:page|screen)\.css|(?:page|links|rest|session|viewer|viewer-clip|clock|kit|chart|pbs|points|both|whatif|level|pace|(?:since|records|following|rivals|replays|faster|diary|tonight|points|risk|level|goals|whatif|lists|year|servers|screen)-page)\.js)$/.exec(path)?.[1];
+  const own = /^\/__app\/((?:page|screen)\.css|(?:page|links|rest|session|viewer|viewer-clip|clock|kit|chart|pbs|points|both|whatif|level|pace|two|week|(?:since|records|following|rivals|replays|faster|diary|tonight|points|risk|level|goals|week|ported|whatif|lists|year|servers|screen)-page)\.js)$/.exec(path)?.[1];
   // (what one of them takes from the site's files is at the site's own address in here)
   if (own) return { type: TYPES[extname(own)], body: (await readFile(new URL(own, import.meta.url), "utf8")).replaceAll('from "../site/public/', 'from "/') };
   if (path === "/icon" || path === "/favicon.ico") return { type: TYPES[".png"], body: await readFile(new URL("shell/icon.png", import.meta.url)) };
