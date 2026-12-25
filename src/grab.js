@@ -20,19 +20,36 @@ async function pages(get, query) {
   return out;
 }
 // my runs on beta maps: Momentum leaves those out of the list of all my runs, and only has them when it's asked about one
-// map. maps: [{ id, map }] → { runs: its runs, each with the map's name, failed: maps that couldn't be read }
-export async function onBetas({ me, get, maps }) {
-  let failed = 0;
-  const all = await Promise.all(maps.map(async ({ id, map }) => {
-    const ask = () => pages(get, `userID=${me}&mapID=${id}&expand=leaderboardRun`);
-    return (await ask().catch(ask).catch(() => (failed++, []))).map((r) => ({ ...r, map }));
-  }));
-  return { runs: all.flat(), failed };
+// map. That's nearly a minute's worth of questions, so two that want them at once share the answers, and maps I have
+// nothing on are left alone for an hour. (One I've just finished is in my ranks: those are always asked about.)
+const NONE_FOR = 3600000;
+export class Betas {
+  // kept: { get(), set(d) }, where the maps with nothing on them are kept: { id: when that was seen }
+  constructor({ me, get, kept, now = Date.now }) {
+    Object.assign(this, { me, get, kept, now, busy: new Map() });
+  }
+  #ask({ id, map }) {
+    if (!this.busy.has(id)) {
+      const ask = () => pages(this.get, `userID=${this.me}&mapID=${id}&expand=leaderboardRun`);
+      this.busy.set(id, ask().catch(ask).then((runs) => runs.map((r) => ({ ...r, map }))).finally(() => this.busy.delete(id)));
+    }
+    return this.busy.get(id);
+  }
+  // all: every beta map there is, own: the ones I've finished [{ id, map }]
+  // → { runs: Momentum's, each with the map's name, failed: maps that couldn't be read }
+  async runs(all, own) {
+    const mine = new Set(own.map((m) => m.id)), none = this.kept.get(), maps = [...own, ...all.filter((m) => !mine.has(m.id) && !(this.now() - none[m.id] < NONE_FOR))], empty = {};
+    let failed = 0;
+    const runs = await Promise.all(maps.map((m) => this.#ask(m).then((r) => (r.length || (empty[m.id] = this.now()), r), () => (failed++, []))));
+    // (read again: somebody else's can have been kept meanwhile)
+    if (Object.keys(empty).length) this.kept.set({ ...this.kept.get(), ...empty });
+    return { runs: runs.flat(), failed };
+  }
 }
 // my pbs with a replay → { runs: [{ hash, date }], unread: beta maps that couldn't be read }. get(url): Momentum's answer
-// (src/worker.js) · betas: the ones on these beta maps, or none given: on all the other maps
+// (src/worker.js) · betas(): the runs on beta maps, as above. Given, it's those, else all the others
 export async function listed({ me, get, betas = null }) {
-  const out = new Map(), { runs, failed } = betas ? await onBetas({ me, get, maps: betas }) : { runs: await pages(get, `userID=${me}&isPB=true&expand=leaderboardRun`), failed: 0 };
+  const out = new Map(), { runs, failed } = betas ? await betas() : { runs: await pages(get, `userID=${me}&isPB=true&expand=leaderboardRun`), failed: 0 };
   for (const { leaderboardRun: r, createdAt } of runs) if (HASH.test(r?.replayHash || "")) out.set(r.replayHash, { hash: r.replayHash, date: Date.parse(createdAt) || null });
   return { runs: [...out.values()], unread: failed };
 }

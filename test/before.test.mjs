@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Before, merged, shot, wiped } from "../src/before.js";
-import { Grab, listed } from "../src/grab.js";
+import { Betas, Grab, listed } from "../src/grab.js";
 import { Library } from "../src/library.js";
 import { mtv } from "./library.test.mjs";
 
@@ -20,6 +20,8 @@ test("my pbs with a replay: every page of them, once each", async () => {
   const get = async (url) => {
     // (beta maps are asked about one at a time: 5 has a pb and a slower run, 6 can't be read)
     const map = new URL(url).searchParams.get("mapID");
+    if (map) asked.push(url);
+    if (map === "8") return { data: [] };
     if (map === "6") throw new Error("offline");
     if (map) return { data: [{ createdAt: "2026-12-02T00:00:00Z", leaderboardRun: { replayHash: hash("beta") } }, { createdAt: "2026-12-01T00:00:00Z" }] };
     const skip = Number(new URL(url).searchParams.get("skip"));
@@ -30,7 +32,18 @@ test("my pbs with a replay: every page of them, once each", async () => {
   assert.equal(asked.length, 2);
   assert.ok(asked.every((u) => /^https:\/\/api\.momentum-mod\.org\/v1\/runs\?userID=7&.*isPB=true/.test(u)));
   assert.equal(all.length, 100); // 99 of the first page, and #100 (98 twice, and one without a file)
-  const more = await listed({ me: 7, get, betas: [{ id: 5, map: "surf_five" }, { id: 6, map: "surf_six" }] });
+  let none = {}, time = 1e9;
+  const b = new Betas({ me: 7, get, now: () => time, kept: { get: () => none, set: (d) => (none = d) } }), five = { id: 5, map: "surf_five" }, betas = [five, { id: 6, map: "surf_six" }, { id: 8, map: "surf_eight" }];
+  const [more, same] = await Promise.all([listed({ me: 7, get, betas: () => b.runs(betas, []) }), b.runs(betas, [])]);
+  assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 1, "two at once share the answer");
+  assert.deepEqual([same.runs.map((r) => r.map), same.failed, none], [["surf_five", "surf_five"], 1, { 8: 1e9 }]);
+  // nothing on it: left alone for an hour, unless it's one I've finished since
+  await b.runs(betas, []);
+  assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 1);
+  await b.runs(betas, [{ id: 8, map: "surf_eight" }]);
+  time += 3600001;
+  await b.runs(betas, []);
+  assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 3);
   assert.deepEqual([unread, more.unread, more.runs.length, more.runs.at(-1).hash], [0, 1, 1, hash("beta")]);
   assert.equal(all[0].date, Date.parse("2026-12-01T00:00:00Z"));
 });

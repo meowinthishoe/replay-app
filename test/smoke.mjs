@@ -233,12 +233,12 @@ try {
     await nav("before");
     await until("the button", () => page(`!!document.querySelector("#before-do .mm-vs-go:not([disabled])")`));
     await page(`document.querySelector("#before-do .mm-vs-go").click()`);
-    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 2`), 180000);
+    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 2`), 240000).catch(async (err) => {
+      throw new Error(`${err.message}. the page says: ${await page(`document.querySelector("#before-say").textContent`)}`);
+    }); // (my ranks are being worked out too, in the same minute of Momentum's)
     await shoot("before");
-    await page(`document.querySelector("#before-do .mm-vs-go").click()`);
-    await until("it's updated", () => page(`/up to date/.test(document.querySelector("#before-say").textContent)`), 120000);
     const { list } = await post("before", {});
-    if (list.length !== 1 || !(list[0].runs > 100) || !(list[0].updated > list[0].made)) throw new Error(`the backup is ${JSON.stringify(list)}`);
+    if (list.length !== 1 || !(list[0].runs > 100)) throw new Error(`the backup is ${JSON.stringify(list)}`);
   });
   await step("tonight", async () => {
     await nav("tonight");

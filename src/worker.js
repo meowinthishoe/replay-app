@@ -76,7 +76,7 @@ if (role === "maps") {
   const { parseReplay } = await import("../site/public/surf-mtv.js");
   const { answerKey, answers } = await import("./answers.js");
   const { History, named } = await import("./history.js");
-  const { listed, onBetas } = await import("./grab.js");
+  const { Betas, listed } = await import("./grab.js");
   const { shot } = await import("./before.js");
   const { KSF_MAPS, newMaps, readRecords, recordsOn } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
@@ -139,10 +139,17 @@ if (role === "maps") {
     return d;
   };
 
-  // every beta map there is (src/beta.js), and the ones I've finished that aren't on that list yet → [{ id, map }]
-  const betasOf = (own) => {
-    const list = JSON.parse(store.run([["GET", BETAS]])[0].result || "null")?.maps || [];
-    return [...new Map([...list.map((m) => [m.id, m.map]), ...own.map((m) => [m.mapID, m.map])])].map(([id, map]) => ({ id, map: map.toLowerCase() }));
+  // my runs on beta maps (src/grab.js). They're the ones on the list that src/beta.js starts, and the ones I've finished,
+  // which can be newer than that: those are with my ranks
+  const noneKey = `app:betas:${me.id}`, betas = new Betas({ me: me.id, get, kept: { get: () => JSON.parse(store.run([["GET", noneKey]])[0].result || "{}"), set: (d) => store.run([["SET", noneKey, JSON.stringify(d)]]) } });
+  const betaRuns = (more = []) => {
+    const ranks = store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], own = new Map(more.map((m) => [m.id, m]));
+    for (let i = 1; i < ranks.length; i += 2) {
+      const e = JSON.parse(ranks[i]), id = Number(ranks[i - 1]);
+      if (e.beta && e.name) own.set(id, { id, map: e.name.toLowerCase() });
+    }
+    const all = JSON.parse(store.run([["GET", BETAS]])[0].result || "null")?.maps || [];
+    return betas.runs(all.map((m) => ({ id: m.id, map: m.map.toLowerCase() })), [...own.values()]);
   };
 
   const jobs = {
@@ -218,21 +225,14 @@ if (role === "maps") {
       return named(runs, list);
     },
     // my pbs Momentum has a replay of (src/grab.js)
-    myReplays: ({ part }) => {
-      const ranks = store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], own = [];
-      for (let i = 1; i < ranks.length; i += 2) {
-        const e = JSON.parse(ranks[i]);
-        if (e.beta && e.name) own.push({ mapID: Number(ranks[i - 1]), map: e.name });
-      }
-      return listed({ me: me.id, get, betas: part === "betas" ? betasOf(own) : null });
-    },
+    myReplays: ({ part }) => listed({ me: me.id, get, betas: part === "betas" ? () => betaRuns() : null }),
     // everything a wipe would take away, as it is now (src/before.js). Only asked from here, not the site; what the site
     // said before about the days my points were saved on is on this computer already
     async before() {
       all.fill();
       const [runs, list, mine, every] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps), said("/api/surf"), said("/api/surf?all=1")]);
       const kept = store.answer(answerKey(new URLSearchParams())), old = kept && JSON.parse(gunzipSync(kept.body)).momentum;
-      const beta = await onBetas({ me: me.id, get, maps: betasOf((every.momentum?.maps || []).filter((m) => m.status && m.mapID != null)) });
+      const beta = await betaRuns((every.momentum?.maps || []).filter((m) => m.status && m.mapID != null).map((m) => ({ id: m.mapID, map: m.map.toLowerCase() })));
       if (beta.failed) throw new Error("some of your beta maps couldn't be read right now, try again in a minute");
       return shot({ runs: named(runs, list).map((r, i) => ({ id: runs[i][0], ...r })), betas: beta.runs, mine: mine.momentum, every: every.momentum, old });
     },
