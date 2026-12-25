@@ -18,6 +18,7 @@ export const PAGES = [
   page("week", "your week", "/surf?my-week"),
   page("year", "your year", "/surf?year"),
   page("played", "time played", "/surf?time-played"),
+  page("before", "before 1.0", "/surf?before-1.0"),
   page("notices", "notifications", "/surf?notifications"),
   // (what both games have is in the same order, so it stays put when they're switched)
   page("stats", "my stats", "/surf", "momentum"),

@@ -1,0 +1,105 @@
+// My Momentum Mod stats from before 1.0: its leaderboards are wiped before then, so what they say about me can be kept in a
+// file on this computer (/surf?before-1.0): points, every pb with its place, and every run. One that's there can be brought
+// up to date, which only ever adds to it: what Momentum has taken away since stays in.
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { trackOf } from "./library.js";
+import { secsOf } from "./session.js";
+
+const TYPE = "surf-before-1.0", VERSION = 1, NAME = /^momentum stats \d{4}-\d\d-\d\d(?: \d{1,3})?\.json$/;
+const ms = (t) => Math.round(t * 1000) / 1000;
+
+// what the worker read → what's kept. mine, every: Momentum's half of /api/surf and /api/surf?all=1 · runs: every run of
+// mine [{ id, map, time, date, track }] · betas: the ones on beta maps, as Momentum has them · old: mine from an earlier answer, which can have more days in it
+export function shot({ runs, betas = [], mine, every, old = null }) {
+  for (const part of [mine, every]) if (!part || part.error) throw new Error(part?.error || "momentum mod's stats couldn't be read");
+  const by = mine.points?.by || {};
+  return {
+    stats: mine.stats || null,
+    // (ranks that aren't in yet: how many)
+    pending: (mine.pending || 0) + (mine.wrPending || 0),
+    points: Object.fromEntries(Object.entries(by).map(([sys, p]) => [sys, { total: p.total, history: days(old?.points?.by?.[sys]?.history, p.history) }])),
+    maps: every.maps.map((m) => ({ id: m.mapID, map: m.map, tier: m.tier, status: m.status || null, time: ms(secsOf(m.time)), rank: m.rank ?? null, total: m.total ?? null, group: m.group ?? null, wrDiff: m.wrDiff == null ? null : ms(secsOf(m.wrDiff)), date: m.date ?? null, points: m.pointsBy || null })),
+    runs: [...new Map([...runs.map((r) => [r.id, r.map, r.track, r.time, r.date]), ...betas.filter((r) => !r.style).map((r) => [r.id, r.map, trackOf(r), Math.round(r.time * 1e5) / 1e5, Date.parse(r.createdAt)])].map((r) => [r[0], r])).values()].sort((a, b) => b[4] - a[4]),
+  };
+}
+const days = (...lists) => [...new Map(lists.flatMap((l) => l || [])).entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+
+// far less than there was: the wipe has been, and what's there now belongs in a file of its own
+export const wiped = (was, now) => now.maps.length * 2 < was.maps.length || now.runs.length * 2 < was.runs.length;
+
+// a backup and what's there now, together: the faster time on every map, every run in either
+export function merged(was, now) {
+  const maps = new Map(was.maps.map((m) => [m.id, m]));
+  for (const m of now.maps) {
+    const had = maps.get(m.id);
+    // (the same time, and its place isn't known right now: the one from before)
+    if (!had || m.time < had.time - 5e-4 || (Math.abs(m.time - had.time) < 5e-4 && (m.rank != null || had.rank == null))) maps.set(m.id, m);
+  }
+  const worse = now.pending > 0 && !(was.pending > 0); // (its points are of the maps that are in so far)
+  const points = { ...was.points };
+  for (const [sys, p] of Object.entries(now.points)) points[sys] = { total: worse && was.points[sys] ? was.points[sys].total : p.total, history: days(was.points[sys]?.history, worse ? [] : p.history) };
+  return {
+    stats: now.stats || was.stats, pending: worse ? 0 : now.pending, points, maps: [...maps.values()],
+    // (a map that's gone from Momentum's list since has no name in the new one)
+    runs: [...new Map([...now.runs, ...was.runs].map((r) => [r[0], r])).values()].map((r) => r[1] ? r : was.runs.find((x) => x[0] === r[0]) || r).sort((a, b) => b[4] - a[4]),
+  };
+}
+
+export class Before {
+  // dir: their folder · shot(): what's on Momentum now, as shot() makes it · me(): { id, alias } or null
+  constructor({ dir, shot, me, now = Date.now }) {
+    Object.assign(this, { dir, shot, me, now, busy: null });
+  }
+  path(name) {
+    if (!NAME.test(name)) throw new Error("there's no such backup");
+    return join(this.dir, name);
+  }
+  async read(name) {
+    const file = this.path(name);
+    let d = null;
+    try {
+      d = JSON.parse(await readFile(file, "utf8"));
+    } catch (err) {
+      if (err.code === "ENOENT") throw new Error("that backup isn't there any more");
+    }
+    if (d?.type !== TYPE || !Array.isArray(d.maps) || !Array.isArray(d.runs)) throw new Error("that backup's file is damaged");
+    if (!(d.version <= VERSION)) throw new Error("that backup is from a newer version of the app: update this one first");
+    return { ...d, name };
+  }
+  // → [{ name, who, made, updated, maps, runs }], the newest first (damaged: true, when it can't be read)
+  async list() {
+    const names = (await readdir(this.dir).catch(() => [])).filter((f) => NAME.test(f));
+    const all = await Promise.all(names.map((name) => this.read(name).then((d) => ({ name, who: d.who, made: d.made, updated: d.updated, maps: d.maps.length, runs: d.runs.length }), (err) => ({ name, damaged: err.message, made: 0 }))));
+    return all.sort((a, b) => b.made - a.made || (a.name < b.name ? 1 : -1));
+  }
+  // update: the name of the one to add what's new to, or null: a new one → its name
+  make(update = null) {
+    if (this.busy) throw new Error("one is being made already");
+    return (this.busy = this.#make(update).finally(() => (this.busy = null)));
+  }
+  async #make(update) {
+    const me = this.me();
+    if (!me) throw new Error("say who you are first, in the settings");
+    const was = update ? await this.read(update) : null;
+    if (was && was.who.id !== me.id) throw new Error(`that backup is ${was.who.alias || "somebody else"}'s: make a new one`);
+    const now = await this.shot();
+    if (this.me()?.id !== me.id) throw new Error("somebody else was picked meanwhile, try again");
+    if (!now.maps.length && !now.runs.length) throw new Error("momentum mod has no runs of yours right now, so there's nothing to back up");
+    if (was && wiped(was, now)) throw new Error("momentum mod has a lot less of yours than this backup, so the wipe has probably happened. this backup is left as it is: make a new one for what's there now");
+    const name = update || (await this.#free()), at = this.now();
+    const d = { type: TYPE, version: VERSION, who: { id: me.id, alias: me.alias || "" }, made: was?.made ?? at, updated: at, ...(was ? merged(was, now) : now) };
+    const file = this.path(name);
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(`${file}.part`, JSON.stringify(d));
+    await rename(`${file}.part`, file);
+    return name;
+  }
+  async #free() {
+    const day = new Date(this.now()).toLocaleDateString("en-CA"), there = new Set(await readdir(this.dir).catch(() => []));
+    for (let i = 1; ; i++) {
+      const name = `momentum stats ${day}${i > 1 ? ` ${i}` : ""}.json`;
+      if (!there.has(name)) return name;
+    }
+  }
+}

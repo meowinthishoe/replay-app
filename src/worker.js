@@ -4,8 +4,9 @@
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { net } from "electron";
-import { seedBeta } from "./beta.js";
+import { KEY as BETAS, seedBeta } from "./beta.js";
 import { Files } from "./files.js";
 import { API, background, call as asking, gate } from "./gate.js";
 import { HASH, SITE, STORE_URL, call, install, replayFiles, sha1 } from "./net.js";
@@ -73,8 +74,10 @@ if (role === "maps") {
   });
   const { default: surf } = await import("../site/api/surf.js");
   const { parseReplay } = await import("../site/public/surf-mtv.js");
-  const { answers } = await import("./answers.js");
+  const { answerKey, answers } = await import("./answers.js");
   const { History, named } = await import("./history.js");
+  const { listed, onBetas } = await import("./grab.js");
+  const { shot } = await import("./before.js");
   const { KSF_MAPS, newMaps, readRecords, recordsOn } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
   const { Worth } = await import("./worth.js");
@@ -134,6 +137,12 @@ if (role === "maps") {
     const d = JSON.parse((await local(path)).body.toString());
     if (d.error) throw new Error(d.error);
     return d;
+  };
+
+  // every beta map there is (src/beta.js), and the ones I've finished that aren't on that list yet → [{ id, map }]
+  const betasOf = (own) => {
+    const list = JSON.parse(store.run([["GET", BETAS]])[0].result || "null")?.maps || [];
+    return [...new Map([...list.map((m) => [m.id, m.map]), ...own.map((m) => [m.mapID, m.map])])].map(([id, map]) => ({ id, map: map.toLowerCase() }));
   };
 
   const jobs = {
@@ -207,6 +216,25 @@ if (role === "maps") {
     async history() {
       const [runs, list] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null)]);
       return named(runs, list);
+    },
+    // my pbs Momentum has a replay of (src/grab.js)
+    myReplays: ({ part }) => {
+      const ranks = store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], own = [];
+      for (let i = 1; i < ranks.length; i += 2) {
+        const e = JSON.parse(ranks[i]);
+        if (e.beta && e.name) own.push({ mapID: Number(ranks[i - 1]), map: e.name });
+      }
+      return listed({ me: me.id, get, betas: part === "betas" ? betasOf(own) : null });
+    },
+    // everything a wipe would take away, as it is now (src/before.js). Only asked from here, not the site; what the site
+    // said before about the days my points were saved on is on this computer already
+    async before() {
+      all.fill();
+      const [runs, list, mine, every] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps), said("/api/surf"), said("/api/surf?all=1")]);
+      const kept = store.answer(answerKey(new URLSearchParams())), old = kept && JSON.parse(gunzipSync(kept.body)).momentum;
+      const beta = await onBetas({ me: me.id, get, maps: betasOf((every.momentum?.maps || []).filter((m) => m.status && m.mapID != null)) });
+      if (beta.failed) throw new Error("some of your beta maps couldn't be read right now, try again in a minute");
+      return shot({ runs: named(runs, list).map((r, i) => ({ id: runs[i][0], ...r })), betas: beta.runs, mine: mine.momentum, every: every.momentum, old });
     },
     // the times of these players on a map → [{ user, time, rank, date }], or null: it isn't on Momentum (src/following.js board)
     async timesOf({ map, users }) {

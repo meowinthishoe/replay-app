@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
+import { Before } from "./before.js";
 import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
 import { Files } from "./files.js";
@@ -16,6 +17,7 @@ import { GAMES, KsfNow } from "./ksf-now.js";
 import { DAYS, sweep } from "./clean.js";
 import { clock } from "./clock.js";
 import { isKeys } from "./hotkey.js";
+import { Grab } from "./grab.js";
 import { Library, same } from "./library.js";
 import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
@@ -66,7 +68,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null, grab = null, before = null;
 let second = null; // the second screen's window
 let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
@@ -151,7 +153,12 @@ async function start() {
   ported = new Ported({ settings, tell, game: gameHere, known: names, by: version, look: (what) => backend.study({ ported: what }) });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
   setInterval(atWindow, HERE_EVERY).unref();
+  // (both in folders that nothing clears, unlike "surf/files")
+  const replaysOf = join(dir, "replays");
+  grab = new Grab({ dir: replaysOf, list: (part) => backend.job("myReplays", { part }), fetch: (url, init) => outside(url, init), done: () => library.scan().catch(() => {}) });
+  before = new Before({ dir: join(dir, "before 1.0"), shot: () => backend.job("before"), me: () => settings.get("me") });
   library = new Library({
+    own: replaysOf,
     file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
     changed: () => {
       drawTray();
@@ -428,7 +435,7 @@ async function replays({ open: ids, recap: id, folder, clean }) {
     if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
   }
   await library.scan();
-  const runs = library.runs.map(({ path, points, steam, mode, size, ...r }) => r);
+  const runs = library.runs.map(({ path, points, steam, mode, size, own, ...r }) => r);
   return { folder: await replaysFolder(), runs, me: !!settings.get("me")?.steam };
 }
 // making room in the replays folder (src/clean.js). days: only runs older than that · go: to the recycle bin with them
@@ -437,7 +444,8 @@ async function cleaned({ days, go }) {
   if (!DAYS.includes(days)) days = DAYS[1];
   await library.scan();
   const look = () => {
-    const { go: runs, ...d } = sweep(library.runs, { days, practice: settings.get("practice"), moments: settings.get("moments") });
+    // (the downloaded ones aren't in the game's folder, and stay)
+    const { go: runs, ...d } = sweep(library.runs.filter((r) => !r.own), { days, practice: settings.get("practice"), moments: settings.get("moments") });
     return { runs, d: { ...d, days, runs: runs.length, bin: mac ? "trash" : "recycle bin" } };
   };
   const { runs, d } = look();
@@ -453,6 +461,23 @@ async function cleaned({ days, go }) {
   await library.scan();
   await library.scan();
   return { ...look().d, moved: runs.length - failed, failed };
+}
+// my replays that Momentum still has, onto this computer (src/grab-page.js). What to do, if anything → how far it is
+async function grabbed({ go, stop, folder }) {
+  if (folder) await shell.openPath(grab.dir);
+  if (go && !settings.get("me")) throw new Error("say who you are first, in the settings");
+  if (go) grab.start();
+  if (stop) grab.stop();
+  return grab.view();
+}
+// my stats from before a wipe (src/before-page.js)
+async function kept10({ make, update, remove, read, folder }) {
+  if (folder) await shell.openPath(before.dir);
+  if (read) return before.read(read);
+  let made = null;
+  if (make || update) made = await before.make(update || null);
+  if (remove) await shell.trashItem(before.path(remove));
+  return { list: await before.list(), made, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
 }
 // my times on both games, for the one that's to be played (src/both.js)
 const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
@@ -540,6 +565,7 @@ async function setMe(who) {
   settings.set({ me, asked: true });
   backend.setMe(whoAmI());
   recaps.clear();
+  grab.stop();
   following.forgetMine();
   if (me) return go(to);
   load(home());
@@ -587,7 +613,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10 }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -1046,7 +1072,7 @@ const pageKept = () => inPage(`Object.fromEntries(${JSON.stringify(PAGE_KEYS)}.m
 async function putBack({ settings: parts, page: kept }) {
   await inPage(`for (const [k, v] of Object.entries(${JSON.stringify(kept)})) localStorage.setItem(k, v)`);
   settings.set({ ...parts, ...(parts.me && { asked: true }) });
-  if (parts.me) backend.setMe(whoAmI());
+  if (parts.me) (backend.setMe(whoAmI()), grab.stop());
   recaps.clear();
   following.forgetMine();
   load(home());

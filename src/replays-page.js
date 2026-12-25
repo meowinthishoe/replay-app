@@ -1,5 +1,6 @@
-// The replays in Momentum Mod's folder (/surf?my-replays): watch one, race a few of the same map against each other, and
+// The replays in Momentum Mod's folder and the ones downloaded from it (/surf?my-replays): watch one, race a few of the same map against each other, and
 // see where a run lost its time (&recap=<id>, which the notification after a run opens too). Read by src/library.js.
+import { grabBox } from "/__app/grab-page.js";
 import { race } from "/__app/viewer.js";
 import { $, ask, button, chip, choices, clock, day, el, link, many, mapLink, signed, trackName, watch } from "/__app/kit.js";
 
@@ -188,6 +189,8 @@ async function load() {
   $("lib-filters").hidden = !runs.length;
   $("lib-who").hidden = !me;
   $("room").hidden = !mine;
+  // (nothing here yet: that's how to get some)
+  if (!mine) $("grab-part").open = true;
   if (runs.length) return draw();
   picked.clear();
   $("lib-race").hidden = $("lib-more").hidden = true;
@@ -211,6 +214,7 @@ $("lib-more").addEventListener("click", () => {
   if ($("lib-more").hidden) $("lib-list").children[from]?.querySelector("a")?.focus({ preventScroll: true });
 });
 addEventListener("app-replays", load);
+grabBox($("grab"));
 const asked = new URLSearchParams(location.search).get("recap");
 await load();
 if (y) scrollTo({ top: y, behavior: "instant" });

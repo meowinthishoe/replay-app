@@ -285,6 +285,7 @@ for (const [id, change] of Object.entries({
   streak: (x) => ({ streak: { on: x.checked } }), "streak-at": (x) => ({ streak: { at: x.value } }), "auto-backup": (x) => ({ autoBackup: x.checked }),
 })) $(id).addEventListener("change", (ev) => surf.set(change(ev.target)));
 $("show-backups").addEventListener("click", () => surf.showBackups());
+$("before").addEventListener("click", () => surf.page("before"));
 // ── how the second screen looks in OBS ──
 const obsParts = [...document.querySelectorAll("[data-obs]")];
 function drawObs({ obs, overlay }) {

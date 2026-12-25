@@ -218,6 +218,28 @@ try {
     await page(`document.querySelector("#recap .mm-vs-go").click()`);
     await until("the loop, with its clip button", () => page(`document.querySelector(".app-clip")?.hidden === false`), 120000);
   });
+  await step("my replays from momentum mod, and my stats from before 1.0", async () => {
+    const post = (path, what) => page(`fetch("/__app/${path}", { method: "POST", body: ${JSON.stringify(JSON.stringify(what))} }).then((r) => r.json())`);
+    await nav("replays");
+    await until("the button", () => page(`!!document.querySelector("#grab .mm-vs-go:not([disabled])")`));
+    await page(`(document.querySelector("#grab-part").open = true, document.querySelector("#grab .mm-vs-go").click())`);
+    await until("a few replays", async () => (await post("grab", {})).have > 10, 120000);
+    await post("grab", { stop: true });
+    await until("it stopped", async () => !(await post("grab", {})).busy);
+    const { have } = await post("grab", {});
+    await until("them in the list", async () => (await post("replays", {})).runs.filter((r) => r.mine).length >= have);
+    await until("their rows", () => page(`document.querySelectorAll("#lib-list li").length > 10`));
+    await shoot("downloaded");
+    await nav("before");
+    await until("the button", () => page(`!!document.querySelector("#before-do .mm-vs-go:not([disabled])")`));
+    await page(`document.querySelector("#before-do .mm-vs-go").click()`);
+    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 2`), 180000);
+    await shoot("before");
+    await page(`document.querySelector("#before-do .mm-vs-go").click()`);
+    await until("it's updated", () => page(`/up to date/.test(document.querySelector("#before-say").textContent)`), 120000);
+    const { list } = await post("before", {});
+    if (list.length !== 1 || !(list[0].runs > 100) || !(list[0].updated > list[0].made)) throw new Error(`the backup is ${JSON.stringify(list)}`);
+  });
   await step("tonight", async () => {
     await nav("tonight");
     await until("the page", () => page(`!!document.getElementById("list-new") && !/adding/.test(document.getElementById("session-note").textContent)`));
