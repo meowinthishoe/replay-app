@@ -1,6 +1,7 @@
 // Runs in the site's pages, before their own code (src/pages.js puts it there). <html data-app>: "owner" (the site's
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
 import { mirror, start } from "/__app/following-page.js";
+import { goals } from "/__app/goals-page.js";
 import { linkFor } from "/__app/links.js";
 import { records } from "/__app/records-page.js";
 import "/__app/rest.js";
@@ -42,6 +43,7 @@ if (app !== "nobody" && window === window.top && location.pathname === "/surf") 
     if (this === localStorage && (k === GOALS || k === POINTS)) send();
   };
   send();
+  addEventListener("DOMContentLoaded", goals);
 }
 
 if (app === "nobody") {

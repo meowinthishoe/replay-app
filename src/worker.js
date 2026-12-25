@@ -64,7 +64,7 @@ if (role === "maps") {
   const { parseReplay } = await import("../site/public/surf-mtv.js");
   const { answers } = await import("./answers.js");
   const { History } = await import("./history.js");
-  const { newMaps, readRecords } = await import("./records.js");
+  const { KSF_MAPS, newMaps, readRecords, recordsOn } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
   const { Worth } = await import("./worth.js");
   const { recordStart } = await import("./speed.js");
@@ -117,6 +117,7 @@ if (role === "maps") {
     if (Object.keys(found).length) store.run([["SET", key, JSON.stringify({ ...read(), ...found })]]);
     return out;
   };
+  const watched = new Map(); // the maps I watch → their ids on Momentum
   const HOUR = 3600000, asked10 = 10 * 60000, LOOKED = 30;
   const said = async (path) => {
     const d = JSON.parse((await local(path)).body.toString());
@@ -290,6 +291,14 @@ if (role === "maps") {
       }
       return { rows, finish: ksf.finish };
     },
+    // the times at these places: [{ id: a map's, rank }] → the times, null where it couldn't be looked up (src/level-page.js)
+    timesAt: ({ asks }) => Promise.all(asks.map(({ id, rank }) => worth.timeAt(id, rank).catch(() => null))),
+    // the records on these maps now → { momentum: { map: { time, user, name } }, ksf: { map: { time } } }, null where the map isn't there or couldn't be asked
+    recordsOn: (maps) => background.run(true, () => recordsOn(maps, { get, idOf: mapIds(), ids: watched, ksfMaps: async () => {
+      const res = await out(KSF_MAPS, { headers: { RSC: "1" }, signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
+      return res.text();
+    } })),
     // the place a time would get on a map (null: the map isn't on Momentum) · src/worth.js
     async place({ map, secs }) {
       const id = await mapIds()(map);

@@ -112,7 +112,7 @@ test("the sidebar: pinned at the top, hidden left out, and nothing that isn't a 
 
 test("the folded sidebar: pinned, my own pages and the game's main two, and every page has an icon", () => {
   const ids = (...a) => rail(...a).map((part) => part.map((p) => p.id));
-  const own = ["since", "following", "rivals", "tonight", "lists", "replays", "faster", "points", "risk", "diary", "year"];
+  const own = ["since", "following", "rivals", "tonight", "lists", "replays", "faster", "points", "risk", "level", "diary", "year"];
   assert.deepEqual(ids(null), [own, ["stats", "maps"]]);
   assert.deepEqual(ids({ pinned: ["ksf-mine", "tonight"], hidden: ["year", "ksf-maps"] }, "ksf"), [["ksf-mine", "tonight"], own.filter((x) => !["year", "tonight"].includes(x))]);
   for (const p of PAGES) assert.match(iconOf(p.id) || "", /^[Mm][\d\w .-]+$/, p.id);

@@ -232,7 +232,7 @@ test("my lists: made, filled, renamed, and one map isn't on it twice under ksf's
   const s = settings(), l = new Lists({ settings: s, now: () => 1 }), { id } = l.do({ create: { name: " to learn " } });
   assert.equal(mapName("Mesa"), "surf_mesa");
   assert.equal(mapName("<b>"), null);
-  assert.deepEqual(l.do({ id, add: ["mesa", "surf_surreal"] }).lists[0], { id, name: "to learn", game: "momentum", alert: false, maps: ["surf_mesa", "surf_surreal"] });
+  assert.deepEqual(l.do({ id, add: ["mesa", "surf_surreal"] }).lists[0], { id, name: "to learn", game: "momentum", alert: false, records: false, maps: ["surf_mesa", "surf_surreal"] });
   assert.equal(l.do({ id, add: "surf_mesa_fixed" }).already, true);
   assert.match(l.do({ id, add: "../x" }).error, /isn't a map/);
   assert.match(l.do({ create: { name: "To Learn" } }).error, /already/);

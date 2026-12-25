@@ -2,6 +2,7 @@
 // and the goals I'm closest to. My places are written down on every visit, to be compared with on the next.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { arrival, pointsIn } from "./pace.js";
 import { goalCount, goalKey, goalText, placeOf } from "./alerts.js";
 import { GAMES } from "./following.js";
 
@@ -116,8 +117,8 @@ export class Since {
         const gap = a.pb && to != null ? Math.max(0.001, a.pb.secs - to) : null;
         goals.push({ map: g.map, text, gap, left: gap == null ? (a.pb ? null : "not finished yet") : `${gap.toFixed(3)} s to go`, share: gap == null ? Infinity : gap / a.pb.secs });
       } else {
-        const n = goalCount(g, mine, sys);
-        if (n != null && n < g.value) goals.push({ map: null, text, gap: null, left: `${(g.value - n).toLocaleString("en-US")} to go`, share: (g.value - n) / g.value });
+        const n = goalCount(g, mine, sys), p = g.kind === "points" ? pointsIn(mine, sys) : null, soon = p && arrival(p.history, p.total, g.value, this.now());
+        if (n != null && n < g.value) goals.push({ map: null, text, gap: null, left: `${(g.value - n).toLocaleString("en-US")} to go${soon ? `. ${soon}` : ""}`, share: (g.value - n) / g.value });
       }
     }
     return { goals: goals.sort((a, b) => a.share - b.share).slice(0, 5).map(({ share, ...g }) => g), any: true };

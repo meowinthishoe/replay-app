@@ -11,6 +11,7 @@ export const PAGES = [
   page("faster", "get faster", "/surf?faster"),
   page("points", "points plan", "/surf?points-plan"),
   page("risk", "places at risk", "/surf?at-risk"),
+  page("level", "your level", "/surf?my-level"),
   page("diary", "map diary", "/surf?diary"),
   page("year", "your year", "/surf?year"),
   // (what both games have is in the same order, so it stays put when they're switched)

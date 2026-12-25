@@ -8,6 +8,7 @@ import { isTonight, session } from "./session.js";
 import { startSpeeds } from "./speed.js";
 
 const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000;
+const MINUTE = 60000, GROUPS_AGAIN = 30 * MINUTE;
 const AT_ONCE = 10, RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
 const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track });
 
@@ -16,8 +17,9 @@ export class Mine {
   // ksf: src/ksf-now.js · join({ base, pieces }): the files of my best stages → one replay (src/join.js), { hash, time }
   // ahead({ map, key, under, which }): somebody to chase (src/ahead.js) · moments: src/moments.js
   // worth([{ map, secs, pb }]): the place each of these times would get · recordStarts(maps): how fast their records started
-  constructor({ settings, library, practice, study, recapOf, history, ksf = null, join = null, ahead = null, moments = null, worth = null, recordStarts = null, now = Date.now }) {
-    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, join, ahead, moments, worth, recordStarts, now, recap: null, played: null });
+  // groups(game, map): the times of the record, the top 10 and the groups there
+  constructor({ settings, library, practice, study, recapOf, history, ksf = null, join = null, ahead = null, moments = null, worth = null, recordStarts = null, groups = null, now = Date.now }) {
+    Object.assign(this, { settings, library, practice, study, recapOf, history, ksf, join, ahead, moments, worth, recordStarts, groups, now, recap: null, played: null, reached: new Map() });
   }
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
@@ -115,13 +117,26 @@ export class Mine {
     return { name: this.settings.get("me")?.alias || "", ...(await this.#everything()) };
   }
 
+  // the times to go for on the map that's played, for the second screen (src/level.js targets makes them): what's known, and
+  // looked up when that's nothing or old, with nobody waiting for it → as an answer of ?groups=, or null
+  #groupsOn(game, map) {
+    if (!this.groups || !map) return null;
+    const key = `${game} ${map}`, x = this.reached.get(key) || { d: null, at: -Infinity };
+    if (this.now() - x.at > (x.d ? GROUPS_AGAIN : MINUTE)) {
+      this.reached.set(key, { ...x, at: this.now() });
+      if (this.reached.size > 20) this.reached.delete(this.reached.keys().next().value);
+      this.groups(game, map).then((d) => !d?.error && this.reached.set(key, { d: { momentum: d.momentum, ksf: d.ksf }, at: this.now() })).catch(() => {});
+    }
+    return x.d;
+  }
+
   // ── the second screen ── the last run, and what was played in this session. Or what there is of ksf, when that's
   // where I am, or what's picked in the settings
   // (asked for every few seconds: worked out again when there's another run)
   async screen() {
     const picked = this.settings.get("screenGame"), now = this.now(), k = picked === "momentum" ? null : this.ksf?.view() || null;
     const list = this.settings.get("tonight"), tonight = list && now - list.at < 24 * 3600000 ? list.items : [];
-    if (gameNow(picked, k, this.#runs[0]?.date, now) === "ksf") return { at: now, game: "ksf", ksf: k && { ...k, at: undefined }, last: null, session: null, tonight, practice: [] };
+    if (gameNow(picked, k, this.#runs[0]?.date, now) === "ksf") return { at: now, game: "ksf", ksf: k && { ...k, at: undefined }, reach: k?.on?.known ? this.#groupsOn("ksf", k.on.map) : null, last: null, session: null, tonight, practice: [] };
     const runs = this.#runs, last = runs[0] || null, key = `${last?.id} ${last?.date} ${runs.length}`;
     if (this.played?.key !== key) {
       const s = session(runs.map(thin), [], now);
@@ -136,9 +151,9 @@ export class Mine {
     }
     const d = this.recap?.key === key ? this.recap.d : null;
     return {
-      at: now, game: "momentum",
+      at: now, game: "momentum", reach: last && on && last.track === "main" ? this.#groupsOn("momentum", last.map) : null,
       last: !last || !on ? null : {
-        ...thin(last), vsPb: d?.vsPb ?? null, vsWr: d?.vsWr ?? null, isPb: !!(d?.pb && d.isPb), isWr: !!d?.isWr, worst: d?.worst ? { label: d.rows[d.worst.i].label, ...d.worst } : null,
+        ...thin(last), vsPb: d?.vsPb ?? null, vsWr: d?.vsWr ?? null, pb: d ? last.time - Math.max(0, d.vsPb || 0) : null, isPb: !!(d?.pb && d.isPb), isWr: !!d?.isWr, worst: d?.worst ? { label: d.rows[d.worst.i].label, ...d.worst } : null,
         rows: (d?.rows || []).map(({ label, secs, pb, wr }) => ({ label, secs, pb, wr })), best: last.track === "main" ? this.best(last.map)?.total ?? null : null,
       },
       session: on ? { runs: s.runs, maps: s.maps.length, from: s.from, bests: better.slice(0, 5).map(thin), bestsN: better.length } : null,

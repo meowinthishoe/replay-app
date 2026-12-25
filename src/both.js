@@ -85,7 +85,7 @@ const TOP1 = [1.1938, 0.8939, 0.7337, 0.6057, 0.5034, 0.4218, 0.3558, 0.3038, 0.
 const RECORD1 = 2405; // (ksf v1 goes by what each map's record gives: the middle one, most are within a tenth of it)
 const MM = { wr: 3e3, top10: [1, 0.75, 0.68, 0.61, 0.57, 0.53, 0.505, 0.48, 0.455, 0.43], a: 5e4, b: 49, scale: [1, 1.5, 2, 2.5], exp: [0.5, 0.56, 0.62, 0.68], min: [10, 45, 125, 250], pct: [0.2, 0.13, 0.07, 0.03] };
 // the last place of g1 to g6
-function ends(total) {
+export function ends(total) {
   const x = Math.max(0, Math.floor(total)), g1 = Math.max(15, Math.floor((x * 2) / 100) + 10), last = Math.min(x, Math.max(Math.round((x * 67) / 100), 100));
   const end = Math.max(g1, Math.min(Math.max((x * 67) / 100, 100), last)), out = [];
   for (let i = 0, prev = 10; i < 6; i++) out.push((prev = Math.max(prev, Math.min(last, Math.max(Math.round(g1 * (end / g1) ** (i / 5)), prev + 5)))));

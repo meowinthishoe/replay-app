@@ -1,4 +1,6 @@
 // The ksf servers and what they're playing, from ksf.surf's own page (https://ksf.surf/connect), for the alerts.
+import { steam64 } from "./following.js";
+
 export const CONNECT = "https://ksf.surf/connect";
 const LOCKED = /top\s*\d+|expert|veteran/i; // servers only high ranks can join
 const MIN_LEFT = 120; // seconds: a map about to change isn't worth joining
@@ -22,5 +24,19 @@ export function serversIn(text, now = Date.now()) {
     });
   }
   return out;
+}
+// the same page, a server at a time
+export const parts = (text) => String(text).split(/(?="serverID":\d)/);
+// who's on one → [{ steam: their 64-bit id, minutes: how long they've been on it }]
+export const playersOn = (part) => [...part.matchAll(/"steamid":"(STEAM_[\d:]+)"(.*?)(?="steamid":|$)/gs)].map(([, id, row]) => ({ steam: steam64(id), secs: Number(/"timeconnected":(\d+)/.exec(row)?.[1]) || 0 })).filter((p) => p.steam);
+// the players followed who are on one now → [{ …the server, key, who: their name, steam, minutes }]
+// people: src/following.js's · keyOf: what they go by there
+export function friendsOn(text, people, keyOf, now = Date.now()) {
+  const by = new Map(people.filter((p) => p.steam).map((p) => [p.steam, p]));
+  if (!by.size) return [];
+  return parts(text).flatMap((part) => {
+    const here = playersOn(part).filter((p) => by.has(p.steam)), [s] = here.length ? serversIn(part, now) : [];
+    return s ? here.map((p) => ({ ...s, key: keyOf(by.get(p.steam)), who: by.get(p.steam).name, steam: p.steam, minutes: Math.floor(p.secs / 60) })) : [];
+  });
 }
 export const joinable = (s) => !LOCKED.test(s.name) && !(s.left != null && s.left < MIN_LEFT);

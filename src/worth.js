@@ -28,6 +28,10 @@ export class Worth {
     const d = await this.#once(`${API}/${id}/leaderboard?${TRACK}&take=${PAGE}&skip=${n * PAGE}`);
     return { total: d.totalCount || 0, times: (d.data || []).map((e) => e.time) };
   }
+  // the time at a place, or null: there are fewer runs than that
+  async timeAt(id, rank) {
+    return (await this.#page(id, Math.floor((rank - 1) / PAGE))).times[(rank - 1) % PAGE] ?? null;
+  }
   // my own place there: { time, rank }, or null
   async mine(id) {
     const [e] = this.me == null ? [] : (await this.#once(`${API}/${id}/leaderboard?${TRACK}&userIDs=${this.me}`)).data || [];

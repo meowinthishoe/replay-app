@@ -1,8 +1,8 @@
 // The second screen's ksf half: the server I'm on and my times on its map, my newest pb, and what this session brought.
 // ksf only keeps best times (its replays aren't in the game's folder either), so there's no "last run" like on Momentum.
 // Only asked for while somebody looks at the screen: every answer here is of what's known, and looks again when it's old.
-import { secs, steam64 } from "./following.js";
-import { serversIn } from "./servers.js";
+import { secs } from "./following.js";
+import { parts, playersOn, serversIn } from "./servers.js";
 import { isTonight, session } from "./session.js";
 
 const SERVERS = 60000, JOINING = 30000; // ksf's own list is a minute or so old · for discord, while I'm not on one: I could just have joined
@@ -13,12 +13,12 @@ export const GAMES = ["auto", "momentum", "ksf"]; // which game the screen is ab
 
 // text: the page serversIn reads · steam: my 64-bit id → the server I'm on, or null
 export function whereIs(text, steam, now = Date.now()) {
-  for (const part of String(text).split(/(?="serverID":\d)/)) {
-    if (![...part.matchAll(/"steamid":"(STEAM_[\d:]+)"/g)].some(([, id]) => steam64(id) === steam)) continue;
+  for (const part of parts(text)) {
+    const me = playersOn(part).find((p) => p.steam === steam);
+    if (!me) continue;
     const [s] = serversIn(part, now), count = (k) => Number(new RegExp(`"${k}":(\\d+)`).exec(part)?.[1]) || 0;
     // (joined: when I got on the server, from how long ksf says I've been on it)
-    const row = part.match(/\{[^{}]*"steamid":"STEAM_[\d:]+"[^{}]*\}/g)?.find((r) => steam64(/"steamid":"([^"]+)"/.exec(r)[1]) === steam), been = Number(/"timeconnected":(\d+)/.exec(row)?.[1]) || 0;
-    if (s) return { ...s, joined: Math.min(now, (count("updated") * 1000 || now) - been * 1000), stages: s.kind === "linear" ? 0 : count("cp_count"), bonuses: count("b_count"), until: s.left == null ? null : now + s.left * 1000 };
+    if (s) return { ...s, joined: Math.min(now, (count("updated") * 1000 || now) - me.secs * 1000), stages: s.kind === "linear" ? 0 : count("cp_count"), bonuses: count("b_count"), until: s.left == null ? null : now + s.left * 1000 };
   }
   return null;
 }

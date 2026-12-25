@@ -11,7 +11,7 @@ import { Backend } from "./backend.js";
 import { PAGE_KEYS, backup, readBackup } from "./backup.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
 import { Files } from "./files.js";
-import { Following } from "./following.js";
+import { Following, keyOf } from "./following.js";
 import { GAMES, KsfNow } from "./ksf-now.js";
 import { DAYS, sweep } from "./clean.js";
 import { clock } from "./clock.js";
@@ -34,7 +34,7 @@ import { Since } from "./since.js";
 import { cleanNav, fullName, pageNamed, pageOfId, suggestPages } from "./sidebar.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
-import { CONNECT, serversIn } from "./servers.js";
+import { CONNECT, friendsOn, serversIn } from "./servers.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Study } from "./study.js";
 import { Updates, updaterFor } from "./updates.js";
@@ -138,7 +138,7 @@ async function start() {
   moments = new Moments({ settings });
   alerts = new Alerts({
     lists, settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
-    servers, newMaps: (known) => backend.job("newMaps", { known }),
+    servers, newMaps: (known) => backend.job("newMaps", { known }), online: connect, records: (maps) => backend.job("recordsOn", maps),
   });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
   setInterval(atWindow, HERE_EVERY).unref();
@@ -155,7 +155,7 @@ async function start() {
   mine = new Mine({
     settings, library, practice, study, recapOf, moments, join: (files) => backend.study({ join: files }), ahead: (what) => backend.job("ahead", what),
     worth: (maps) => backend.job("worth", { maps }), recordStarts: (maps) => backend.job("recordStarts", { maps }),
-    history: () => backend.job("history"), ksf,
+    history: () => backend.job("history"), ksf, groups: groupsOn,
   });
   overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
   overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
@@ -194,13 +194,23 @@ async function askHere(path, quiet = false) {
   return JSON.parse(Buffer.from((await backend.request({ method: "GET", url: SITE + path, headers: {}, quiet, here: quiet })).body).toString());
 }
 
-// ksf's servers right now
-async function connect() {
-  const res = await outside(CONNECT, { headers: { RSC: "1" } });
-  if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
-  return res.text();
+// ksf's servers right now (what a few parts of the app want to know at the same time is asked once)
+let connected = null;
+function connect() {
+  if (connected && Date.now() - connected.at < 15000) return connected.text;
+  const it = (connected = { at: Date.now(), text: outside(CONNECT, { headers: { RSC: "1" } }).then((res) => {
+    if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
+    return res.text();
+  }) });
+  it.text.catch(() => connected === it && (connected = null));
+  return it.text;
 }
 const servers = async () => serversIn(await connect());
+// the same for the pages, with the players followed who are on one
+const serversNow = async () => {
+  const text = await connect();
+  return { servers: serversIn(text), friends: friendsOn(text, following.people, keyOf), at: Date.now() };
+};
 
 // ── the second screen ── a small window of its own, for next to the game
 // over: opened with its keys from inside a game, which stays the window that's typed in
@@ -413,6 +423,21 @@ async function cleaned({ days, go }) {
 const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
 // what a time would get on a map of Momentum's (src/whatif-page.js)
 const placeOf = ({ map, secs }) => (/^[\w.-]{1,64}$/.test(map) && secs > 0 && secs < 36000 ? backend.job("place", { map: map.toLowerCase(), secs }) : { error: "that isn't a time on a map" });
+// the times at some places on Momentum's leaderboards (src/level-page.js)
+const timesAt = ({ asks }) => backend.job("timesAt", { asks: (Array.isArray(asks) ? asks : []).slice(0, 40).filter((x) => Number.isInteger(x?.id) && Number.isInteger(x?.rank) && x.rank > 0) }).then((times) => ({ times }));
+// the times of the record, the top 10 and the groups on a map, for the second screen. ksf's own list has what there is of
+// them: on a ksf server nothing has to wait for Momentum
+async function groupsOn(game, map) {
+  if (game === "momentum") return askHere(`/api/surf?groups=${encodeURIComponent(map)}`, true);
+  const m = (await askHere("/api/surf?ksf-records=", true)).maps?.find((m) => m.map.toLowerCase() === map);
+  return m ? { ksf: { map: m.map, wr: m.wr, r10: m.r10, fin: m.fin } } : { error: "ksf doesn't have it" };
+}
+// my lists and the maps I watch (src/lists.js). One that's new: its record is looked at now, so what's told about is from now on
+function listed(what) {
+  const said = lists.do(what);
+  if (what.on || what.records || what.add || what.create) alerts.watching();
+  return said;
+}
 // my places in the top 10, and who's right behind (src/risk-page.js)
 const atRisk = ({ game, again }) => backend.job("atRisk", { game: game === "ksf" ? "ksf" : "momentum", again: !!again });
 // tonight's page (src/tonight-page.js): the list is kept here
@@ -510,7 +535,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: (what) => lists.do(what), moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: async () => ({ servers: await servers(), at: Date.now() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -910,7 +935,7 @@ on("set", async (changes) => {
     await overlay.set(changes.overlay);
   }
   if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
-  if (["people", "places", "goals", "maps", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (["people", "friends", "places", "records", "goals", "maps", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
   if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
   if (changes?.nav) (settings.set({ nav: cleanNav(changes.nav) }), tellShell());
   if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });

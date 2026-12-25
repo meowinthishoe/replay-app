@@ -25,3 +25,7 @@ li > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .worst { margin-top: .4rem; }
 .quiet, .done { color: var(--muted); }
 .done > :first-child { text-decoration: line-through; }
+.next { margin: .4rem 0; }
+.next li { font-variant-numeric: tabular-nums; }
+.next small { font-size: 1em; color: var(--muted); }
+.next b { color: var(--pink); }
