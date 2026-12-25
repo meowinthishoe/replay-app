@@ -76,6 +76,9 @@ nav a[aria-current="page"] #unseen { background: #6b4a66; }
 #recent-list button { position: absolute; top: calc(50% - 8px); right: 4px; width: 22px; height: 16px; padding: 0; background: var(--card); color: var(--muted); line-height: 1; opacity: 0; }
 #recent-list li:hover button, #recent-list button:focus-visible { opacity: 1; }
 #recent-list button:hover { color: var(--text); }
+.problem { display: flex; gap: 6px; align-items: center; margin-top: 8px; padding: 4px 4px 4px 10px; border-radius: 8px; background: var(--card); color: var(--muted); font-size: 12px; }
+.problem span { flex: 1; min-width: 0; }
+.problem button { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 .update { margin-top: 8px; padding-inline: 4px; font-size: 12px; white-space: nowrap; background: var(--pick); }
 .update:hover { background: #5b4057; }
 .foot { display: flex; gap: 2px; align-items: center; padding-top: 8px; }
@@ -146,13 +149,14 @@ body.folded .settings { left: 44px; }
 .check + .check, .row + .check { margin-top: 8px; }
 .row .check { align-items: center; }
 input:is([type="time"], [type="color"]) { border: 1px solid var(--line); border-radius: 7px; background: var(--card); color-scheme: dark; }
+textarea { display: block; width: 100%; margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; resize: vertical; user-select: text; }
 input[type="time"] { padding: 4px 8px; }
 input[type="color"] { width: 40px; height: 26px; padding: 3px; vertical-align: middle; cursor: pointer; }
 input[type="range"] { width: 160px; vertical-align: middle; accent-color: var(--pink); }
 #obs .row { margin: 12px 0; }
 #auto-say { color: var(--muted); }
 #auto-say:empty { display: none; }
-label.check + .row, .inner :is(.row, .check, .tags) + .note, #backup-say + .check { margin-top: 8px; }
+label.check + .row, label.check + p, .inner :is(.row, .check, .tags) + .note, #backup-say + .check { margin-top: 8px; }
 .inner section h3 { margin: 14px 0 6px; font-size: 13px; }
 #tiers { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 #tiers button { min-width: 30px; padding: 5px 8px; }

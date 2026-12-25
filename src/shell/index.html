@@ -50,6 +50,7 @@
         </section>
       </div>
 
+      <div class="problem" id="problem" role="status" hidden><span>something broke</span><button type="button" id="problem-send">report it</button><button type="button" id="problem-no" aria-label="don't send a report" title="don't send a report">×</button></div>
       <button type="button" class="update" id="update" title="the new version is downloaded: this closes the app, puts it in and opens it again" hidden></button>
       <div class="foot">
         <button type="button" class="who" id="who"></button>
@@ -105,6 +106,13 @@
                 <h2>opening and closing</h2>
                 <label class="check"><input type="checkbox" id="start-since" /><span>start with “since last time”<small>when you've been away for more than four hours. off: it always starts with your stats</small></span></label>
                 <label class="check"><input type="checkbox" id="tray" /><span>keep running when the window is closed<small>as the pink icon next to the clock. off: closing the window closes the app, and nothing is told then</small></span></label>
+              </section>
+              <section>
+                <h2>problems</h2>
+                <label class="check"><input type="checkbox" id="reports" /><span>send problems by themselves<small>each one once a day, to who makes this app. off: there's a “send a report” button when something goes wrong</small></span></label>
+                <p>a report says what went wrong, the last few problems before it, which page it was on, and the versions of the app and your system. your name, steam id and files aren't in it.</p>
+                <textarea id="report-note" maxlength="500" rows="3" placeholder="something broken? what were you doing? (you can leave this empty)" aria-label="what went wrong"></textarea>
+                <div class="row"><button type="button" id="report-send">send a report</button><span id="report-say" role="status"></span></div>
               </section>
             </div>
             <div>

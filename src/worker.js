@@ -81,6 +81,8 @@ if (role === "maps") {
   const { KSF_MAPS, newMaps, readRecords, recordsOn } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
   const { Worth } = await import("./worth.js");
+  const { quarters, usualHere, wholeRun } = await import("./predict.js");
+  const { levelAt, onMomentum: levels, rankAt } = await import("./level.js");
   const { recordStart } = await import("./speed.js");
   const { ahead, behindMe, behindOnKsf, byRisk, byRoom, inTop } = await import("./ahead.js");
   const history = new History({ me: me.id, store, fetch: out });
@@ -352,6 +354,25 @@ if (role === "maps") {
       // (finishing it gives points by its tier)
       const list = d.mine ? null : await all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null);
       return { momentum: { ...d, tier: list?.find((m) => m.id === id)?.tier ?? null } };
+    },
+    // the time I'd likely get on a map (src/predict.js) → { time, from, to, rank, total, n, tiers } from how I usually place, null
+    // when that can't be said · stages: a run with my stage pbs · board: { total, wr, half: the times a quarter, half and three quarters down }
+    async predict({ map }) {
+      const id = me.id == null ? null : await mapIds()(map);
+      if (id == null) return { none: true };
+      const mine = async (q) => JSON.parse((await all.get(new URLSearchParams(q), { here: true })).body.toString());
+      const [board, own, about, best] = await Promise.all([
+        worth.board(id), worth.mine(id), get(`https://api.momentum-mod.org/v1/maps/${id}?expand=leaderboards`), get(`https://api.momentum-mod.org/v1/runs?userID=${me.id}&mapID=${id}&isPB=true&gamemode=1&style=0&take=100`),
+      ]);
+      // (all my pbs only when there are enough places to compare them with: the first time, reading them can take a minute)
+      const enough = levelAt(1, board.total) != null, [every, list, runs] = enough ? await Promise.all([mine("all=1"), mine("maps=1").then((d) => d.maps, () => null), Promise.race([jobs.history(), new Promise((r) => setTimeout(r, 4000, []))]).catch(() => [])]) : [null, null, []];
+      const tracks = (about.leaderboards || []).filter((l) => l.gamemode === 1 && !l.style), tier = tracks.find((l) => l.trackType === 0)?.tier ?? list?.find((m) => m.id === id)?.tier ?? null;
+      const stages = wholeRun(tracks.filter((l) => l.trackType === 1).length, (best.data || []).filter((r) => r.trackType === 1), runs, board.wr);
+      const u = enough ? usualHere(levels(every.momentum?.maps || [], list).filter((r) => r.id !== id), tier) : null;
+      const half = board.total ? await Promise.all(quarters(board.total).map((r) => worth.timeAt(id, r))) : [], out = { board: { ...board, half }, mine: own, tier, stages };
+      if (!u) return out;
+      const ranks = [u.level, u.good, u.bad].map((l) => rankAt(l, board.total)), [time, from, to] = await Promise.all(ranks.map((r) => worth.timeAt(id, r)));
+      return time == null ? out : { ...out, likely: { time, from, to, rank: ranks[0], n: u.n, tiers: u.tiers } };
     },
     // the same for my best possible times, kept for a day, in the background: there can be many. maps: [{ map, secs, pb: my best run's time }]
     worth: ({ maps }) => background.run(true, () => forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs))),

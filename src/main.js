@@ -4,6 +4,7 @@ import { createReadStream, mkdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import { Readable } from "node:stream";
+import { homedir, release } from "node:os";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
@@ -40,6 +41,7 @@ import { Since } from "./since.js";
 import { cleanNav, fullName, pageNamed, pageOfId, suggestPages } from "./sidebar.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
+import { Reports, isAnswer } from "./reports.js";
 import { CONNECT, friendsOn, serversIn } from "./servers.js";
 import { dayOf } from "./session.js";
 import { momentumReplays, replaysIn } from "./steam.js";
@@ -68,7 +70,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null, grab = null, before = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null, grab = null, before = null, reports = null;
 let second = null; // the second screen's window
 let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
@@ -102,6 +104,13 @@ else {
     app.exit(1);
   });
 }
+// (something broken in here: Electron still shows what it was)
+process.on("uncaughtExceptionMonitor", (err) => reports?.saw(`the app itself: ${firstLines(err)}`));
+process.on("unhandledRejection", (err) => {
+  console.error("nobody waited for this:", err);
+  reports?.saw(`the app itself: ${firstLines(err)}`);
+});
+app.on("child-process-gone", (_ev, { type, name, reason, exitCode }) => BROKE.includes(reason) && reports?.saw(`a background process (${name || type}) stopped: ${reason}, ${exitCode}`));
 // (closed, the window is really gone, with the 3D view's memory. What's left is small: the tray icon and the checks)
 app.on("window-all-closed", () => {
   if (!tray || !settings.get("tray")) return app.quit();
@@ -116,6 +125,7 @@ async function start() {
   mkdirSync(join(dir, "surf"), { recursive: true });
   settings = new Settings(join(dir, "settings.json"));
   files = new Files(join(dir, "surf", "files"));
+  reports = new Reports({ settings, post: report, version: app.getVersion(), os: `${{ win32: "windows", darwin: "mac" }[process.platform] || process.platform} ${process.getSystemVersion?.() || release()} ${process.arch}`, home: homedir(), changed: () => tellShell() });
   ses = session.fromPartition("persist:surf");
   notices = new Notices({ file: join(dir, "surf", "notices.json") });
   weekly = new Weekly({ dir: join(dir, "backups"), make: async () => (page ? backup(settings, await pageKept()) : null) });
@@ -251,6 +261,7 @@ function openScreen({ over = false } = {}) {
     ...(!mac && { icon: here("shell/icon.png") }), webPreferences: { session: ses, sandbox: true, contextIsolation: true, spellcheck: false },
   });
   const w = second, keep = (top = !!settings.get("screen")?.top) => settings.set({ screen: { ...w.getNormalBounds(), top } });
+  watchFor(w.webContents, "the second screen");
   w.webContents.on("will-navigate", (ev) => ev.preventDefault());
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   w.webContents.on("context-menu", () => Menu.buildFromTemplate([
@@ -486,6 +497,8 @@ async function kept10({ make, update, remove, read, folder }) {
 const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
 // what a time would get on a map of Momentum's (src/whatif-page.js)
 const placeOf = ({ map, secs }) => (/^[\w.-]{1,64}$/.test(map) && secs > 0 && secs < 36000 ? backend.job("place", { map: map.toLowerCase(), secs }) : { error: "that isn't a time on a map" });
+// the time I'd likely get on a map (src/predict-page.js)
+const predicted = ({ map }) => (/^[\w.-]{1,64}$/.test(map) ? backend.job("predict", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
 // the times at some places on Momentum's leaderboards (src/level-page.js)
 const timesAt = ({ asks }) => backend.job("timesAt", { asks: (Array.isArray(asks) ? asks : []).slice(0, 40).filter((x) => Number.isInteger(x?.id) && Number.isInteger(x?.rank) && x.rank > 0) }).then((times) => ({ times }));
 // the times of the record, the top 10 and the groups on a map, for the second screen. ksf's own list has what there is of
@@ -529,6 +542,32 @@ function findLast() {
   if (map) go(`/surf?replay-finder=${encodeURIComponent(map)}&alone`);
   else toast("no run of yours in Momentum Mod's replays folder yet, so there's no last map to open");
 }
+
+// ── problems (src/reports.js) ──
+const BROKE = ["crashed", "oom", "abnormal-exit", "launch-failed", "integrity-failure"];
+// (an error with where it was)
+const firstLines = (err) => String(err?.stack || err).split("\n").slice(0, 3).map((l) => l.trim().replace(/\(?(?:file|https?):\/\/\S*\/([\w.-]+:\d+:\d+)\)?/, "$1")).join(" ");
+async function report(what) {
+  const res = await outside(`${SITE}/api/surf?report=app`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) }).catch(() => {
+    throw new Error("the site can't be reached right now");
+  });
+  const d = await res.json().catch(() => null);
+  if (!res.ok || !d?.sent) throw new Error(d?.error || "the site couldn't take it right now");
+}
+// a window or page of the app's: what breaks in it
+function watchFor(wc, name) {
+  wc.on("console-message", (ev) => ev.level === "error" && /^Uncaught /.test(ev.message) && reports.saw(`${name}: ${ev.message.slice(9)} (${String(ev.sourceId).split("/").at(-1).split("?")[0]}:${ev.lineNumber})`, { page: wc.getURL() }));
+  wc.on("render-process-gone", (_ev, { reason, exitCode }) => BROKE.includes(reason) && reports.saw(`${name} stopped: ${reason}, ${exitCode}`, { page: wc.getURL() }));
+}
+const pageUrl = () => page?.webContents.getURL() || "";
+const sendReport = async (what) => {
+  try {
+    await reports.send(what);
+    return { sent: true };
+  } catch (err) {
+    return { error: err.message };
+  }
+};
 
 // ── who "my stats" are ──
 const outside = (url, init) => ses.fetch(url, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(12000), ...init });
@@ -616,7 +655,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10 }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10 }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -635,6 +674,7 @@ async function answer(request) {
     return Response.json({ error: "not in the app" }, { status: 404 });
   } catch (err) {
     console.error(path, err.message);
+    reports.note(`${path}: ${err.message}`, pageUrl());
     return Response.json({ error: String(err.message || err) }, { status: 502 });
   }
 }
@@ -672,6 +712,7 @@ function createWindow() {
   });
   if (was?.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
+  watchFor(win.webContents, "the sidebar");
   win.loadFile(here("shell/index.html"));
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -701,6 +742,7 @@ function createPage(back = null) {
   page.setBackgroundColor("#1b1a1b");
   win.contentView.addChildView(page);
   const wc = page.webContents;
+  watchFor(wc, "a page");
   wc.setWindowOpenHandler(({ url }) => {
     follow(url);
     return { action: "deny" };
@@ -964,7 +1006,7 @@ function state() {
   return {
     path: isOwnRun(path) ? withPlayer(path, me?.id) : path,
     back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
-    sidebar: settings.get("sidebar"), nav: settings.get("nav"), recent: settings.get("recent"), me, panel, settingsAt, update: updates?.state, unseen: following?.unseen || 0,
+    sidebar: settings.get("sidebar"), nav: settings.get("nav"), recent: settings.get("recent"), me, panel, settingsAt, update: updates?.state, problem: reports?.open?.what || null, unseen: following?.unseen || 0,
   };
 }
 // (without its page there's nothing to say: it hears it when that's back)
@@ -1024,7 +1066,7 @@ on("settings", async () => ({
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error }, obs: cleanLook(settings.get("obs")),
-  quiet: settings.get("quiet"), streak: settings.get("streak"), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), backups: await weekly.list(),
+  quiet: settings.get("quiet"), streak: settings.get("streak"), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), reports: settings.get("reports"), backups: await weekly.list(),
 }));
 on("show-backups", () => shell.openPath(weekly.dir));
 on("used", () => files.size());
@@ -1059,12 +1101,22 @@ on("set", async (changes) => {
   }
   if (changes?.streak) settings.set({ streak: { on: yes(changes.streak.on, settings.get("streak").on), at: time(changes.streak.at, settings.get("streak").at) } });
   if (typeof changes?.autoBackup === "boolean") settings.set({ autoBackup: changes.autoBackup });
+  if (typeof changes?.reports === "boolean") (settings.set({ reports: changes.reports }), changes.reports && reports.dismiss());
   if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
   if (changes?.nav) (settings.set({ nav: cleanNav(changes.nav) }), tellShell());
   if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });
   if (Array.isArray(changes?.serverMaps)) settings.set({ serverMaps: changes.serverMaps.map((m) => String(m).toLowerCase()).filter((m) => /^[\w.-]{1,64}$/.test(m)).slice(0, 30) });
 });
 on("clear-files", () => files.clear());
+on("report", (note) => sendReport({ note: String(note || "").slice(0, 500), page: pageUrl() }));
+on("no-report", () => reports.dismiss());
+// (an error a page shows, page.cjs: is there anything left to press?)
+ipcMain.handle("problem", (ev, what) => {
+  if (!fromPage(ev)) return false;
+  const text = String(what).slice(0, 300), sent = reports.saw(text, { page: pageUrl(), seen: true });
+  return !sent && !isAnswer(text);
+});
+ipcMain.handle("report-this", (ev, what) => (fromPage(ev) ? sendReport({ what: String(what).slice(0, 300), page: pageUrl() }) : null));
 on("screen", () => openScreen());
 on("copy", (text) => clipboard.writeText(String(text).slice(0, 500)));
 // everything that's only here, in a file (src/backup.js). → { said }: what to show
@@ -1192,6 +1244,7 @@ function menu() {
     {
       role: "help",
       submenu: [
+        { label: "Report a problem…", click: () => openSettings("general") },
         { label: "This page on the site", click: () => page && shell.openExternal(page.webContents.getURL()) },
         ...(updates?.state.on ? [{ label: "Look for an update", click: () => (openSettings("general"), updates.look()) }] : []),
         { label: "The app's files", click: async () => (await mkdir(app.getPath("userData"), { recursive: true }), shell.openPath(app.getPath("userData"))) },

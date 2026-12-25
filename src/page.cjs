@@ -33,6 +33,36 @@ if (window === window.top) {
     const { app } = document.documentElement.dataset;
     new MutationObserver(app === "nobody" ? () => (look(), nobody()) : look).observe(document.body, { childList: true, subtree: true });
   });
+  // an error on the page ("couldn't load this right now :("): a button next to it sends it to who makes the app (src/reports.js),
+  // unless that goes by itself
+  const BROKEN = /(?:couldn't|busy|went wrong)[^]*:\(/;
+  const offer = async (at) => {
+    const text = at.textContent.trim(), inside = at.parentElement?.closest("button, a") || null, by = inside || at.parentElement;
+    if (!by || by.closest("textarea, .app-report") || !(await ipcRenderer.invoke("problem", text)) || !at.isConnected) return;
+    if ((inside ? inside.parentElement : by).querySelector(":scope > .app-report")) return;
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "more app-report", textContent: "[send a report]" });
+    b.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      b.disabled = true;
+      b.textContent = "sending…";
+      const { error } = (await ipcRenderer.invoke("report-this", text)) || {};
+      b.textContent = error ? `[${error}: try again]` : "reported, thank you";
+      b.disabled = !error;
+    });
+    if (inside) inside.after(" ", b);
+    else by.append(" ", b);
+  };
+  const broken = (node) => {
+    if (!BROKEN.test(node.textContent)) return;
+    if (node.nodeType === Node.TEXT_NODE) return void offer(node);
+    if (node.nodeType !== Node.ELEMENT_NODE || /^(?:SCRIPT|STYLE)$/.test(node.tagName)) return;
+    const all = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    while (all.nextNode()) if (BROKEN.test(all.currentNode.data) && !/^(?:SCRIPT|STYLE)$/.test(all.currentNode.parentElement?.tagName)) offer(all.currentNode);
+  };
+  addEventListener("DOMContentLoaded", () => new MutationObserver((all) => {
+    for (const m of all) for (const n of m.type === "characterData" ? [m.target] : m.addedNodes) broken(n);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true }));
   // (the players followed have new pbs, or were just looked at: following-page.js)
   ipcRenderer.on("following", () => dispatchEvent(new Event("app-following")));
   ipcRenderer.on("notices", () => dispatchEvent(new Event("app-notices")));

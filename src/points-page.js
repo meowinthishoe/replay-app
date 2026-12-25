@@ -23,7 +23,7 @@ game = (new URLSearchParams(location.search).get("on") || game) === "ksf" ? "ksf
 want = want > 0 ? Math.min(100000, Math.round(want)) : 500;
 effort = ABOUT[effort] ? effort : "normal";
 const skip = { momentum: new Set(), ksf: new Set() };
-const SHOWN = 10;
+const SHOWN = 10, AGAIN = 20000;
 let turn = 0, shown = SHOWN, which = "slower"; // which: of the maps I'm faster on in the other game
 
 // what there is to go by, asked for once. Momentum gives points for places, so it looks at who's above me on my maps
@@ -36,9 +36,8 @@ const both = (game) => ask("/__app/both", { game }).catch(() => ({ rows: [], fai
 const FROM = {
   momentum: () => once("momentum", async () => {
     const [rec, climb, mine, times] = await Promise.all([ask("/api/surf?recommend="), SYS === "mm" ? ask("/api/surf?recommend=&mm=1").catch(none) : null, ask("/api/surf").catch(none), both("momentum")]);
-    if (rec.pending > 0) throw new Error("your ranks are still being worked out, try again in a few minutes");
     const p = mine?.momentum?.points, other = fromKsf(times.rows, SYS, times.finish);
-    return { other, failed: times.failed, all: (e) => withOther(onMomentum(rec, climb, SYS, e), other), now: (SYS === "ksf" ? p : p?.by?.[SYS])?.total ?? null, missing: SYS === "mm" && !climb };
+    return { pending: Math.max(rec.pending || 0, climb?.pending || 0), other, failed: times.failed, all: (e) => withOther(onMomentum(rec, climb, SYS, e), other), now: (SYS === "ksf" ? p : p?.by?.[SYS])?.total ?? null, missing: SYS === "mm" && !climb };
   }),
   ksf: () => once("ksf", async () => {
     const [d, mine, times] = await Promise.all([ksfRecords(), ask("/api/surf").catch(none), both("ksf")]);
@@ -81,8 +80,20 @@ function drawOther(d, items) {
   $("other-more").textContent = `[show more · ${fmt(list.length - shown)} left]`;
 }
 $("other-more").addEventListener("click", () => ((shown += 25), draw()));
+// my ranks are still being worked out in the background: a plan with the ones that are in, made again by itself until all are
+let again = null;
+function drawLater() {
+  clearTimeout(again);
+  again = setTimeout(() => {
+    // (not while somebody is on something in it, or nobody looks)
+    if (document.hidden || document.activeElement?.closest?.("#plan, #plan-do, #other")) return drawLater();
+    delete got.momentum;
+    draw();
+  }, AGAIN);
+}
 async function draw() {
   const mine = ++turn, on = game;
+  clearTimeout(again);
   try {
     localStorage.setItem(KEY, JSON.stringify({ game, want, effort }));
   } catch {}
@@ -100,11 +111,14 @@ async function draw() {
     return void $("plan-note").replaceChildren(`couldn't make a plan :( ${err.message} `, button("more", "[try again]", draw));
   }
   if (mine !== turn) return;
+  if (d.pending) drawLater();
   const p = plan(d.all(effort), want, skip[on]), points = `${on === "ksf" ? "ksf " : ""}points${on === "momentum" && SYS_NAME ? ` (${SYS_NAME})` : ""}`, harder = effort !== "push";
-  $("plan-note").textContent = !p.items.length ? `nothing to go for${harder ? " at this level: try a harder one" : " right now"}` : [
+  const still = d.pending ? `your place on ${many(d.pending, "map")} is still being worked out. ` : "";
+  $("plan-note").textContent = !p.items.length && still ? `${still}the plan comes by itself` : !p.items.length ? `nothing to go for${harder ? " at this level: try a harder one" : " right now"}` : [
     p.enough ? `${many(p.items.length, "map")}, about ${fmt(p.sum)} ${points}` : `everything there is comes to about ${fmt(p.sum)} ${points}, short of ${fmt(want)}${harder ? ". a harder plan has more" : ""}`,
     d.now != null && `. you have ${fmt(d.now)}, that's ${fmt(d.now + p.sum)}`, `. it goes by ${ABOUT[effort]}. ${d.other.length ? `times you already have on ${NAMES[on === "ksf" ? "momentum" : "ksf"]} count too. ` : ""}new maps are a guess from how you usually place${on === "ksf" ? ", and so are ksf's groups" : ""}`,
     d.missing && ". the runs ahead of yours couldn't be read, so it's only new maps",
+    still && `. ${still}the plan gets better by itself until they're all in`,
   ].filter(Boolean).join("");
   $("plan").replaceChildren(...p.items.map((x) => row(x)));
   drawOther(d, p.items);

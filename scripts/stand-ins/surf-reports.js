@@ -2,4 +2,4 @@
 const none = async () => {
   throw Object.assign(new Error("not in the app"), { status: 404 });
 };
-export { none as saveReport, none as getReport };
+export { none as saveReport, none as getReport, none as saveAppReport };

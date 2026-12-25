@@ -122,6 +122,7 @@ function draw(s) {
     if (its) drawGame(its);
     moved = true;
   }
+  drawProblem(s.problem);
   unseen.hidden = !s.unseen;
   unseen.textContent = `${s.unseen} new`;
   mark();
@@ -278,6 +279,7 @@ async function drawSettings() {
   $("quiet-game-row").hidden = !s.windows; // (only Windows can tell)
   $("streak").checked = s.streak.on;
   $("streak-at").value = s.streak.at;
+  $("reports").checked = s.reports;
   $("auto-backup").checked = s.autoBackup;
   $("auto-say").textContent = s.backups.length ? `the last one: ${s.backups[0].slice(12, 22)}` : s.autoBackup ? "the first one is made a few minutes after the app starts" : "";
   $("show-backups").hidden = !s.backups.length;
@@ -318,6 +320,40 @@ function drawPages() {
   if (/^(?:show|pin)-/.test(had)) $(had)?.focus();
 }
 $("start-since").addEventListener("change", (ev) => surf.set({ startSince: ev.target.checked }));
+// ── problems ──
+$("reports").addEventListener("change", (ev) => surf.set({ reports: ev.target.checked }));
+$("report-send").addEventListener("click", async (ev) => {
+  ev.target.disabled = true;
+  $("report-say").textContent = "sending…";
+  const { error } = await surf.report($("report-note").value);
+  ev.target.disabled = false;
+  $("report-say").textContent = error ? `couldn't send it: ${error}` : "sent, thank you";
+  if (!error) $("report-note").value = "";
+});
+let problem = null, thanked = null; // the one that's offered now, and the timer of the thanks
+function drawProblem(what) {
+  if (thanked || what === problem) return;
+  problem = what;
+  $("problem").hidden = !what;
+  $("problem").title = what || "";
+  $("problem").firstElementChild.textContent = "something broke";
+  $("problem-send").hidden = $("problem-no").hidden = false;
+  $("problem-send").disabled = false;
+}
+$("problem-send").addEventListener("click", async () => {
+  $("problem-send").disabled = true;
+  thanked = -1;
+  const { error } = await surf.report("");
+  $("problem").firstElementChild.textContent = error ? `couldn't send it: ${error}` : "sent, thank you";
+  $("problem-send").hidden = true;
+  $("problem-no").hidden = !error;
+  thanked = setTimeout(async () => {
+    thanked = null;
+    problem = undefined;
+    drawProblem((await surf.state()).problem);
+  }, error ? 8000 : 3000);
+});
+$("problem-no").addEventListener("click", () => surf.noReport());
 $("screen-game").addEventListener("change", (ev) => surf.set({ screenGame: ev.target.value }));
 $("overlay").addEventListener("change", async (ev) => (await surf.set({ overlay: ev.target.checked }), drawSettings()));
 $("overlay-copy").addEventListener("click", async () => {
