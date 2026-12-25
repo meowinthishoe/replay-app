@@ -11,6 +11,13 @@
     ]
   },
   {
+    "version": "1.17.3",
+    "date": "2026-12-25",
+    "changes": [
+      "on a mac: everything that's new in 1.17.2, which only came out for windows. on windows nothing is different."
+    ]
+  },
+  {
     "version": "1.17.2",
     "date": "2026-12-25",
     "changes": [
