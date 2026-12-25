@@ -1643,7 +1643,7 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
       if (FLIPS[b.dataset.sort]) b.hidden = !m.bestBy?.[FLIPS[b.dataset.sort].high];
     });
     const what = m.bestBy?.[bestKey(bestSort)] ? SORTS[bestSort] : SORTS.top;
-    $("momentum-best-note").textContent = m.pending > 0 ? `my ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, the rest are being filled in (about ${Math.max(1, Math.ceil(m.pending / 30))} min, keep this page open)…` : m.saving ? `my ${what} across all ${m.bestFrom} surf maps i've completed` : `my ${what} out of the last ${m.bestFrom} surf maps i got a pb on`;
+    $("momentum-best-note").textContent = m.pending > 0 ? `my ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (about ${Math.max(1, Math.ceil(m.pending / 30))} min, keep this page open)…` : m.saving ? `my ${what} across all ${m.bestFrom} surf maps i've completed` : `my ${what} out of the last ${m.bestFrom} surf maps i got a pb on`;
   }
   document.querySelectorAll("#momentum-best-sort [data-sort]").forEach((b) => b.addEventListener("click", () => {
     bestSort = nextSort(b.dataset.sort, bestSort);
@@ -3023,7 +3023,7 @@ worth ${fmt(pts)}: ${p.title}`;
         list.replaceChildren(...(m.bestBy?.[bestKey(sort)] || m.best || []).map((r) => momentumRow(r, who)));
         sorts.querySelectorAll("button").forEach((b) => sortButton(b, sort));
         const what = SORTS[sort];
-        note.textContent = m.pending > 0 ? `${w.my} ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, the rest are being filled in (${fillEta(m)}, keep this open)…` : m.saving ? `${w.my} ${what} across all ${m.bestFrom} surf maps ${w.ive} completed` : `${w.my} ${what} out of the last ${m.bestFrom} surf maps ${w.i} got a pb on`;
+        note.textContent = m.pending > 0 ? `${w.my} ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (${fillEta(m)}, keep this open)…` : m.saving ? `${w.my} ${what} across all ${m.bestFrom} surf maps ${w.ive} completed` : `${w.my} ${what} out of the last ${m.bestFrom} surf maps ${w.i} got a pb on`;
       };
       for (const [k, label] of Object.entries({ top: "top %", group: "best group", rank: "best rank", tier: "highest tier", points: "highest points" })) {
         if (!m.bestBy?.[FLIPS[k]?.high || k] && k !== "top") continue;
@@ -4632,7 +4632,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const drawImp = () => {
       const by = recPick.improve;
       const list = by === "points" ? [...imp].sort((a, b) => (byVal(b, "gain") ?? -1) - (byVal(a, "gain") ?? -1) || effort(a) - effort(b)) : by === "group" ? [...imp].sort((a, b) => groupLevel(a.target.label) - groupLevel(b.target.label) || effort(a) - effort(b)) : [...imp].sort((a, b) => effort(a) - effort(b));
-      impNote.textContent = (by === "points" ? `the most points you could get from moving up one place (in ${PTS_SYSTEMS[ptsSys].name})` : by === "group" ? "the best group (or rank) you could move up to first, easiest first in each" : "where you're closest to the next group or rank: the least time to cut for how good the runs around yours are (a hundredth in g2 is harder than in g6)") + (d.pending > 0 ? `. from ${fmt(d.ranked)} of ${fmt(d.of)} maps ranked so far, the rest are being filled in (keep this open)…` : d.ranked ? `, out of the ${fmt(d.ranked)} maps you've finished` : "");
+      impNote.textContent = (by === "points" ? `the most points you could get from moving up one place (in ${PTS_SYSTEMS[ptsSys].name})` : by === "group" ? "the best group (or rank) you could move up to first, easiest first in each" : "where you're closest to the next group or rank: the least time to cut for how good the runs around yours are (a hundredth in g2 is harder than in g6)") + (d.pending > 0 ? `. from ${fmt(d.ranked)} of ${fmt(d.of)} maps ranked so far, ${d.ranked < d.of ? "the rest are being filled in" : "still checking the last ones"} (keep this open)…` : d.ranked ? `, out of the ${fmt(d.ranked)} maps you've finished` : "");
       const shown2 = recPick.more ? list : list.slice(0, IMP_SHOWN);
       impList.replaceChildren(...list.length ? shown2.map((r) => recImproveRow(r, who)) : [el("li", "surf-none", d.pending > 0 ? "nothing yet, still filling in your ranks…" : "nothing to move up on yet")]);
       impMore.hidden = list.length <= IMP_SHOWN;

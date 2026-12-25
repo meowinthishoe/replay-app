@@ -2,7 +2,7 @@
 // answered on this computer (src/backend.js), at the site's own address, so their links work anywhere.
 import { createReadStream, mkdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, sep } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
@@ -19,7 +19,7 @@ import { clock } from "./clock.js";
 import { isKeys } from "./hotkey.js";
 import { Grab } from "./grab.js";
 import { Library, same } from "./library.js";
-import { destination, isAppPath, isOwnRun, isPort, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { destination, isAppPath, isOwnRun, isPort, isReplay, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
 import { Look } from "./look.js";
 import { Mine } from "./mine.js";
@@ -153,12 +153,12 @@ async function start() {
   ported = new Ported({ settings, tell, game: gameHere, known: names, by: version, look: (what) => backend.study({ ported: what }) });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
   setInterval(atWindow, HERE_EVERY).unref();
-  // (both in folders that nothing clears, unlike "surf/files")
+  // (both in folders that nothing clears, unlike "surf/files". The replays go on to the game's, when it's here)
   const replaysOf = join(dir, "replays");
-  grab = new Grab({ dir: replaysOf, list: (part) => backend.job("myReplays", { part }), fetch: (url, init) => outside(url, init), done: () => library.scan().catch(() => {}) });
+  grab = new Grab({ dir: replaysOf, game: replaysFolder, saved: (run) => library.saved(run), ready: () => library.scan().catch(() => {}), list: (part) => backend.job("myReplays", { part }), fetch: (url, init) => outside(url, init), done: () => library.scan().catch(() => {}) });
   before = new Before({ dir: join(dir, "before 1.0"), shot: () => backend.job("before"), me: () => settings.get("me") });
   library = new Library({
-    own: replaysOf,
+    own: replaysOf, downloaded: (path) => grab.has(path),
     file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
     changed: () => {
       drawTray();
@@ -193,7 +193,10 @@ async function start() {
   ported.start();
   library.start();
   // (next to the clock it can be open for weeks, and what's downloaded meanwhile counts too)
-  const tidy = () => files.prune(settings.get("keepGB") * 1e9).catch(() => {});
+  const tidy = () => {
+    if (!settings.get("keepFiles") && !watching()) files.forget(Date.now() - 60000).catch(() => {});
+    files.prune(settings.get("keepGB") * 1e9).catch(() => {});
+  };
   setTimeout(tidy, 60000).unref();
   setInterval(tidy, TIDY_EVERY).unref();
   // (what's only here, once a week: the first look is when the page is there)
@@ -444,8 +447,8 @@ async function cleaned({ days, go }) {
   if (!DAYS.includes(days)) days = DAYS[1];
   await library.scan();
   const look = () => {
-    // (the downloaded ones aren't in the game's folder, and stay)
-    const { go: runs, ...d } = sweep(library.runs.filter((r) => !r.own), { days, practice: settings.get("practice"), moments: settings.get("moments") });
+    // (the downloaded ones that aren't in the game's folder stay)
+    const { go: runs, ...d } = sweep(library.runs.filter((r) => !r.path.startsWith(grab.dir + sep)), { days, practice: settings.get("practice"), moments: settings.get("moments") });
     return { runs, d: { ...d, days, runs: runs.length, bin: mac ? "trash" : "recycle bin" } };
   };
   const { runs, d } = look();
@@ -464,7 +467,7 @@ async function cleaned({ days, go }) {
 }
 // my replays that Momentum still has, onto this computer (src/grab-page.js). What to do, if anything → how far it is
 async function grabbed({ go, stop, folder }) {
-  if (folder) await shell.openPath(grab.dir);
+  if (folder) await shell.openPath(await grab.folder());
   if (go && !settings.get("me")) throw new Error("say who you are first, in the settings");
   if (go) grab.start();
   if (stop) grab.stop();
@@ -683,6 +686,7 @@ function createWindow() {
     page?.webContents?.close();
     if (second && !second.isVisible()) second.close(); // (nobody would know it's still there)
     win = page = kept = null;
+    replayClosed();
     covered = full = false;
   });
   layout();
@@ -707,10 +711,11 @@ function createPage(back = null) {
     ev.preventDefault();
     follow(ev.url);
   });
-  wc.on("did-navigate", tellShell);
+  wc.on("did-navigate", () => (tellShell(), replayClosed()));
   wc.on("did-navigate-in-page", (_ev, url, main) => {
     // (a replay closed: the page under it is my stats)
     const { pathname, search } = new URL(url);
+    replayClosed();
     if (main && !settings.get("me") && needsMe(pathname + search)) return search ? ask(pathname + search) : load(home());
     tellShell();
   });
@@ -732,6 +737,27 @@ function createPage(back = null) {
     ];
     if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
   });
+}
+
+// ── who doesn't want replays and maps kept (keepFiles) ── once a replay is closed they go. (one that's put away with its
+// page, below, is still open)
+let watched = false;
+function watching() {
+  try {
+    return isReplay(new URL(page ? page.webContents.getURL() : kept.entries[kept.index].url).pathname);
+  } catch {
+    return false; // (no window, or no page yet)
+  }
+}
+function replayClosed() {
+  const was = watched;
+  watched = watching();
+  if (!was || watched || settings.get("keepFiles")) return;
+  // (a bit later, when nothing reads them any more. What's been opened since stays)
+  const at = Date.now();
+  setTimeout(() => files.forget(at).catch(() => {}), 3000).unref();
+  // (parts of its map that were still being made)
+  setTimeout(() => !watching() && !settings.get("keepFiles") && files.forget(Date.now()).catch(() => {}), 45000).unref();
 }
 
 // ── a page nobody sees ── is most of the app's memory (more with a 3D map in it). After a few minutes it's put away,
@@ -994,7 +1020,7 @@ on("forget", (path) => {
 on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
-  keepGB: settings.get("keepGB"), replaysFolder: await replaysFolder(),
+  keepGB: settings.get("keepGB"), keepFiles: settings.get("keepFiles"), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error }, obs: cleanLook(settings.get("obs")),
@@ -1007,6 +1033,10 @@ on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });
     await files.prune(changes.keepGB * 1e9);
+  }
+  if (typeof changes?.keepFiles === "boolean") {
+    settings.set({ keepFiles: changes.keepFiles });
+    if (!changes.keepFiles && !watching()) await files.forget(Date.now());
   }
   if (GAMES.includes(changes?.screenGame)) settings.set({ screenGame: changes.screenGame });
   if (changes?.screenKey === null || isKeys(changes?.screenKey)) (settings.set({ screenKey: changes.screenKey }), setKey(changes.screenKey));

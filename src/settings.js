@@ -7,6 +7,7 @@ export const DEFAULTS = {
   seen: null, // the version whose changes were shown last (src/news.js)
   asked: false, // the first start's question was answered or skipped
   keepGB: 5, // how much of the disk replays and maps may use
+  keepFiles: true, // off: they're deleted when the replay is closed
   replaysFolder: null, // Momentum Mod's replays folder, when it isn't found by itself
   sidebar: true,
   nav: { pinned: [], hidden: [] }, // the sidebar's pages (src/sidebar.js)

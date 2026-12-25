@@ -9,6 +9,8 @@ export const playerPath = (who) => `/surf?stats=${seg(who)}&alone`;
 export const isSite = (host) => /^(?:www\.)?ibemeowing\.xyz$/i.test(host);
 // the pages of the site the app has
 export const isAppPath = (path) => /^\/(?:(?:surf|replays?|replayanalyzer)(?:\/|$)|port\/?(?:\?|$))/i.test(path);
+// a replay (or the analyzer) is open there: its files are in use
+export const isReplay = (path) => /^\/(?:replay\/[^/]|replayanalyzer(?:\/|$))/i.test(path);
 // Surfport (ksf maps for Momentum Mod) has an address of its own on the web: port.ibemeowing.xyz[/maps/surf_x or ?map=x]
 export const isPort = (host) => /^port(?:er)?\.ibemeowing\.xyz$/i.test(host);
 export function portPath(url) {

@@ -11,7 +11,7 @@ export function grabBox(box) {
   said.setAttribute("role", "status");
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-label", "replays downloaded");
-  note.textContent = "momentum mod keeps the replay of your pb on every map, stage and bonus, also the ones from before you had it on this computer. of slower runs it only keeps the time. they're saved on this computer and show up in your replays, get faster, the map diary and everywhere else that reads your runs. press it again later for the new ones: the old ones stay.";
+  note.textContent = "momentum mod keeps the replay of your pb on every map, stage and bonus, also the ones from before you had it on this computer. of slower runs it only keeps the time. they go into the game's replays folder, so you can play them in the game too (without the game here, into a folder of the app's), and show up in your replays, get faster, the map diary and everywhere else that reads your runs. press it again later for the new ones: the old ones stay.";
   const show = (d) => {
     const done = d.all == null ? 0 : d.there + d.got + d.gone + d.failed;
     go.hidden = d.busy;
@@ -21,12 +21,12 @@ export function grabBox(box) {
     go.textContent = d.have ? "look for new ones" : "download my replays";
     bar.firstChild.style.width = `${d.all ? (100 * done) / d.all : 0}%`;
     for (const [k, v] of [["min", 0], ["max", d.all || 1], ["now", done]]) bar.setAttribute(`aria-value${k}`, String(v));
-    const here = d.have ? `${many(d.have, "replay")} downloaded so far` : "";
+    const here = d.have ? `${many(d.have, "replay")} downloaded so far${d.inGame ? `, ${d.inGame === d.have ? "all" : fmt(d.inGame)} in the game's folder` : ""}` : "";
     said.textContent = nobody ? "say who you are first: press “my stats” on the left"
       : d.busy ? (d.all == null ? "asking momentum mod which there are…" : `${fmt(done)} of ${fmt(d.all)}…${d.looking ? " now looking at the beta maps, which momentum mod has to be asked about one at a time. this can take a minute or two" : ""}`)
         : d.error ? `couldn't download them :( ${d.error}`
           : d.all == null ? here
-            : [d.stopped ? "stopped" : d.got ? `${many(d.got, "new replay")}` : d.failed ? "" : d.all ? "you have all of them already" : "momentum mod has no replays of yours", d.failed && `${fmt(d.failed)} couldn't be downloaded right now: press it again for those`, d.gone && `momentum mod has no file of ${fmt(d.gone)}`, d.unread && `${many(d.unread, "beta map")} couldn't be looked at right now: press it again for those`, here].filter(Boolean).join(". ");
+            : [d.stopped ? "stopped" : d.got ? `${many(d.got, "new replay")}` : d.failed ? "" : d.all ? "you have all of them already" : "momentum mod has no replays of yours", d.failed && `${fmt(d.failed)} couldn't be downloaded right now: press it again for those`, d.gone && `momentum mod has no file of ${fmt(d.gone)}`, d.apart && "the game's folder couldn't be written to, so some are in the app's own folder for now", d.unread && `${many(d.unread, "beta map")} couldn't be looked at right now: press it again for those`, here].filter(Boolean).join(". ");
   };
   async function draw(what) {
     clearTimeout(timer);

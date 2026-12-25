@@ -49,6 +49,12 @@ export class Files {
   async size() {
     return (await this.list()).reduce((n, f) => n + f.bytes, 0);
   }
+  // the replays and maps not opened since `before` (ms): for who doesn't want them kept. Small pictures stay
+  async forget(before) {
+    let removed = 0;
+    for (const f of await this.list()) if (/^(?:maps|replays|ksf)\//.test(f.name) && !f.name.endsWith(".part") && f.used <= before && (await unlink(f.path).then(() => true, () => false))) removed++;
+    return removed;
+  }
   async clear() {
     await rm(this.dir, { recursive: true, force: true });
   }

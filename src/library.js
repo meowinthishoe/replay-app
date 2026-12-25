@@ -44,9 +44,10 @@ export async function readRun(path) {
 export class Library {
   // file: where what was read is kept · folder(): the game's replays folder, or null · me(): my Steam ID, or null
   // own: the app's folder with the ones downloaded from Momentum (src/grab.js), read along with the game's
+  // downloaded(path): it's one of those, in the game's folder
   // changed(): the list is different · ran(run): I just finished a run, and the game saved it
-  constructor({ file, folder, me, own = null, changed = () => {}, ran = () => {}, now = Date.now }) {
-    Object.assign(this, { file, folder, me, own, changed, ran, now });
+  constructor({ file, folder, me, own = null, downloaded = () => false, changed = () => {}, ran = () => {}, now = Date.now }) {
+    Object.assign(this, { file, folder, me, own, downloaded, changed, ran, now });
     this.known = new Map(); // path → { size, at, run }
     this.said = new Set(); // runs told about (the game can write the same one twice)
     this.first = true; // what's there at the start isn't new
@@ -147,7 +148,11 @@ export class Library {
   }
   // (downloaded, not saved by the game: never one I've just done)
   #isOwn(path) {
-    return !!this.own && path.startsWith(this.own + sep);
+    return (!!this.own && path.startsWith(this.own + sep)) || this.downloaded(path);
+  }
+  // has the game saved a file of this run itself?
+  saved(run) {
+    return this.runs.some((r) => !r.own && r.map === run.map && r.steam === run.steam && r.style === run.style && same(r, run));
   }
   #view(path, run) {
     return { id: idOf(path), path, own: this.#isOwn(path), size: this.known.get(path)?.size || 0, file: basename(path), mine: run.steam === this.me(), ...run };

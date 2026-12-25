@@ -254,6 +254,9 @@ const size = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(byt
 async function drawSettings() {
   const s = await surf.settings();
   $("keep").value = String(s.keepGB);
+  $("keep-files").value = s.keepFiles ? "yes" : "no";
+  $("keep-row").hidden = !s.keepFiles;
+  $("files-say").textContent = s.keepFiles ? "replays and maps you've opened stay here, so they open right away next time, even offline." : "replays and maps are deleted when you close the replay, and downloaded again the next time. your own replays, in the game's folder and downloaded ones, are never touched by this.";
   surf.used().then((bytes) => ($("used").textContent = `now: ${size(bytes)}.`)); // (every file is looked at: nothing waits for it)
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
@@ -497,6 +500,7 @@ addEventListener("keydown", (ev) => {
   else surf.panel(null);
 });
 $("keep").addEventListener("change", async (ev) => (await surf.set({ keepGB: Number(ev.target.value) }), drawSettings()));
+$("keep-files").addEventListener("change", async (ev) => (await surf.set({ keepFiles: ev.target.value === "yes" }), drawSettings()));
 $("clear").addEventListener("click", async () => (await surf.clearFiles(), drawSettings()));
 $("game-pick").addEventListener("click", async () => (await surf.pickReplaysFolder(), drawSettings()));
 

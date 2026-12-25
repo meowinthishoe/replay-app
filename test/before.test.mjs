@@ -58,7 +58,7 @@ test("downloading: only from momentum, the ones that aren't here yet, whole file
     return new Response(hash === b && broken ? files.get(hash).subarray(0, 50) : files.get(hash));
   } });
   await g.start();
-  assert.deepEqual(await g.view(), { busy: false, have: 1, all: 3, got: 1, there: 0, gone: 1, failed: 1, unread: 1, looking: null });
+  assert.deepEqual(await g.view(), { busy: false, have: 1, inGame: 0, all: 3, got: 1, there: 0, gone: 1, failed: 1, unread: 1, looking: null });
   assert.equal(statSync(join(at, `${a}.mtv`)).mtimeMs, 1e12);
   assert.ok(asked.every((u) => u.startsWith("https://cdn.momentum-mod.org/runs/")));
   // a was beaten by c since: it stays
@@ -83,6 +83,47 @@ test("downloading: only from momentum, the ones that aren't here yet, whole file
   setTimeout(() => g.stop(), 10);
   await g.start();
   assert.equal((await g.view()).stopped, true);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("downloaded replays go in the game's folder when it's there, never over or next to one the game has", async () => {
+  const dir = temp(), at = join(dir, "replays"), game = join(dir, "momentum", "momtv"), now = Date.now(), ran = [];
+  const files = new Map([[10, now], [20, 2e12], [30, 3e11]].map(([time, date]) => { const b = mtv({ time, date }); return [sha(b), b]; })), [a, b, c] = files.keys();
+  let folder = null, runs = [{ hash: a, date: now - 60000 }];
+  const make = (l) => new Grab({ dir: at, game: async () => folder, saved: (r) => l().saved(r), ready: () => l().scan(), list: async (part) => ({ runs: part === "maps" ? runs : [], unread: 0 }), done: () => {}, fetch: async (url) => new Response(files.get(url.split("/").at(-1))) });
+  let g;
+  const l = new Library({ file: join(dir, "l.json"), own: at, downloaded: (p) => g.has(p), folder: async () => folder, me: () => ME, ran: (r) => ran.push(r), now: () => Date.now() + 10000 });
+  g = make(() => l);
+  await l.scan();
+  // no game: in the app's folder
+  await g.start();
+  assert.deepEqual([readdirSync(at), await g.folder()], [[`${a}.mtv`], at]);
+  // the game's there now, and has saved run b itself: a goes over, c goes there, b stays apart
+  mkdirSync(game, { recursive: true });
+  folder = game;
+  writeFileSync(join(game, "mine.mtv"), files.get(b));
+  writeFileSync(join(game, "x.part"), "not ours");
+  writeFileSync(join(game, `${c}.mtv.00000000.part`), "half");
+  runs = [a, b, c].map((hash) => ({ hash, date: now - 60000 }));
+  await g.start();
+  assert.deepEqual(readdirSync(game).sort(), [`${a}.mtv`, `${c}.mtv`, "mine.mtv", "x.part"].sort());
+  assert.deepEqual(readdirSync(at).filter((f) => /mtv/.test(f)), [`${b}.mtv`]);
+  const v = await g.view();
+  assert.deepEqual([v.have, v.inGame, v.got, v.there, v.apart, await g.folder()], [3, 2, 2, 1, undefined, game]);
+  assert.equal(Math.round(statSync(join(game, `${a}.mtv`)).mtimeMs), now - 60000);
+  // each run once, and none of them is one I've just done: also after the app was closed
+  await l.scan();
+  assert.deepEqual(l.runs.map((r) => [r.time, r.own]).sort((x, y) => x[0] - y[0]), [[10, true], [20, false], [30, true]]);
+  assert.equal(ran.length, 0);
+  assert.equal(make(() => l).has(join(game, `${a}.mtv`)), true);
+  await g.start();
+  assert.deepEqual([(await g.view()).got, (await g.view()).there], [0, 3]);
+  // it can't be written to: they stay in the app's
+  rmSync(game, { recursive: true });
+  writeFileSync(game, "a file");
+  await g.start();
+  assert.deepEqual([(await g.view()).apart, (await g.view()).have], [true, 3]);
+  l.stop();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -160,4 +201,14 @@ test("backups: a new one next to the old, or the old one updated, and after the 
   me = null;
   await assert.rejects(b.make(), /who you are/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("with every map ranked, my stats don't say the rest are being filled in", () => {
+  const text = readFileSync(new URL("../site/public/surf.js", import.meta.url), "utf8"), says = [...text.matchAll(/maps ranked(?: so far)?, (\$\{(\w+)\.(\w+) < \w+\.(\w+) \? [^}]*\})/g)];
+  assert.equal(says.length, 3);
+  assert.doesNotMatch(text, /maps ranked(?: so far)?, the rest/);
+  for (const [, part, d, from, of] of says) {
+    const say = (a, b) => new Function(d, `return \`${part}\``)({ [from]: a, [of]: b });
+    assert.deepEqual([say(157, 157), say(150, 157)], ["still checking the last ones", "the rest are being filled in"]);
+  }
 });
