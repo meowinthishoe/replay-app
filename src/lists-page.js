@@ -6,15 +6,15 @@ let lists = [], watch = [];
 const waiting = new URLSearchParams(location.search).get("add");
 let first = /^[\w.-]{1,64}$/.test(waiting || "") ? waiting.toLowerCase() : null;
 
-const SHOWN = 12;
+const SHOWN = 40;
 const whole = new Set(); // the lists shown with all their maps
 // maps next to each other, each with a button that takes it off. key: what's remembered as shown whole
-function mapsOf(maps, key, its, off, what) {
+function mapsOf(maps, key, its, off, what, word = "[remove]") {
   const list = el("ul", "lib-list map-chips"), few = whole.has(key) || maps.length <= SHOWN + 4 ? maps : maps.slice(0, SHOWN);
-  list.append(...few.map((m) => el("li", "lib-row", its(m), Object.assign(button("more map-off", "×", () => off(m)), { ariaLabel: `${what} ${m}`, title: what }))));
+  list.append(...few.map((m) => el("li", "lib-row", its(m), el("span", "lib-do", Object.assign(button("more map-off", word, () => off(m)), { ariaLabel: `${what} ${m}` })))));
   const more = few.length < maps.length && button("more", `[all ${maps.length}]`, () => {
     whole.add(key);
-    const all = mapsOf(maps, key, its, off, what);
+    const all = mapsOf(maps, key, its, off, what, word);
     more.remove();
     list.replaceWith(...all);
     all[0].children[SHOWN]?.querySelector("a")?.focus({ preventScroll: true });
@@ -91,7 +91,7 @@ function one(l) {
   gone.addEventListener("blur", () => ((sure = false), (gone.textContent = "[remove the list]")));
   box.append(el("div", "map-list-head", name, game, gone), form,
     ...(l.maps.length ? mapsOf(l.maps, l.id, (m) => (l.game === "ksf" ? link("lib-map", m, `/surf/ksf-maps?q=${encodeURIComponent(m)}`, `${m} on ksf`) : mapLink(m)), (m) => change({ drop: m }, `.map-chips li:nth-child(${Math.min(l.maps.indexOf(m) + 1, l.maps.length - 1)}) .map-off`), "take it off the list:") : [el("p", "surf-all-note", "no maps on it yet")]),
-    el("div", "map-list-tells", el("span", "", "tell me when"), tick("alert", "a ksf server plays one of these"), tick("records", `one gets a new record on ${l.game === "ksf" ? "ksf" : "momentum mod"}`)));
+    tick("alert", "tell me when a ksf server plays one of these"), tick("records", `tell me when somebody sets a new record on one of these, on ${l.game === "ksf" ? "ksf" : "momentum mod"}`));
   return box;
 }
 // the maps I watch for new records, one by one
@@ -100,7 +100,7 @@ function drawWatch() {
   $("watch").replaceChildren(...mapsOf(watch, "watch", mapLink, async (m) => {
     const i = watch.indexOf(m);
     if (await watched({ watch: m, on: false })) ($("watch").querySelectorAll(".map-off")[Math.min(i, watch.length - 1)] || $("watch-map")).focus({ preventScroll: true });
-  }, "stop watching"));
+  }, "stop watching", "[stop]"));
 }
 async function watched(what) {
   $("watch-say").textContent = "";
@@ -120,14 +120,7 @@ $("watch-new").addEventListener("submit", async (ev) => {
 });
 function draw(id = null) {
   $("lists-note").textContent = first ? `${first} goes on the new list: give it a name` : lists.length ? "tonight can pick from these. a map's page, the points plan and places at risk have “+ list” to add to one" : "lists of maps you keep yourself, like “to learn” or “with friends”. tonight can pick from them, and you can be told when a ksf server plays one";
-  // (in two columns, each list under the shorter one so far. The watched maps are the last)
-  const cols = [el("div"), el("div")], tall = [0, 0];
-  for (const [box, n] of [...lists.map((l) => [one(l), l.maps.length]), [$("watching"), watch.length]]) {
-    const i = tall[1] < tall[0] ? 1 : 0;
-    cols[i].append(box);
-    tall[i] += 6 + Math.ceil(Math.min(n, SHOWN) / 2);
-  }
-  $("lists").replaceChildren(...cols.filter((c) => c.children.length));
+  $("lists").replaceChildren(...lists.map(one));
   const box = id && $("lists").querySelector(`[data-id="${id}"]`);
   box?.querySelector(".map-list-add input")?.focus({ preventScroll: true });
   box?.scrollIntoView({ block: "nearest" });

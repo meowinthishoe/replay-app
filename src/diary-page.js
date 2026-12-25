@@ -11,11 +11,11 @@ const here = (map) => `/surf?diary&map=${encodeURIComponent(map)}`, nobody = doc
 const only = (all) => (all ? "" : nobody ? "say who you are in the settings (ctrl+,) to see your runs here" : "only the runs the game saved here: momentum mod's list couldn't be read right now");
 
 // ── every map ──
-// (how it was left, when this is "back" to it, or [all maps] on a map's page. shown: how many, 0: as many as fit in the window)
+// (how it was left, when this is "back" to it, or [all maps] on a map's page. shown: how many)
 const LEFT = "app-diary-left", BACK = "app-diary-back";
 const before = sessionStorage.getItem(BACK) ? JSON.parse(sessionStorage.getItem(LEFT)) : history.state?.diary;
 sessionStorage.removeItem(BACK);
-let { q: left = "", shown = 0, atLeast = 0, tag = "", order = "last", y = 0 } = before || {};
+let { q: left = "", shown = MORE, atLeast = 0, tag = "", order = "last", y = 0 } = before || {};
 let maps = [], keeping = 0;
 const keep = () => {
   clearTimeout(keeping);
@@ -29,7 +29,7 @@ const starsOf = (n) => Object.assign(el("span", "diary-stars", "★".repeat(n)),
 // the filters by what I think of them, once there's a map with stars or tags
 function drawBy() {
   const tags = [...new Set(maps.flatMap((m) => m.tags))].sort(), box = $("diary-by");
-  box.hidden = !maps.length;
+  box.hidden = !tags.length && !maps.some((m) => m.stars);
   if (box.hidden) return;
   if (!tags.includes(tag)) tag = "";
   const pick = (label, options, value, does) => {
@@ -49,16 +49,10 @@ function drawMaps() {
   const q = $("diary-q").value.trim().toLowerCase(), box = $("diary-maps"), list = maps.filter((m) => (!q || m.map.includes(q) || m.note.toLowerCase().includes(q) || m.tags.some((t) => t.includes(q))) && m.stars >= atLeast && (!tag || m.tags.includes(tag)));
   if (order !== "last") list.sort((a, b) => b[order] - a[order]);
   const row = (m) => {
-    const about = [m.stars > 0 && starsOf(m.stars), ...m.tags.map((t) => chip(t, "dim")), m.note && Object.assign(el("span", "diary-bit", m.note.trim().split("\n")[0]), { title: m.note })].filter(Boolean);
-    return el("li", "lib-row", link("lib-map", m.map, here(m.map), `${m.map}: notes and runs`), el("span", "lib-time", m.best != null && clock(m.best)), el("span", "lib-date", m.runs > 0 && many(m.runs, "run")), el("span", "lib-date", day(m.last, false)), about.length > 0 && el("div", "diary-about", ...about));
+    return el("li", "lib-row", link("lib-map", m.map, here(m.map), `${m.map}: notes and runs`), m.best != null && el("span", "lib-time", clock(m.best)), m.runs > 0 && el("span", "lib-date", many(m.runs, "run")), el("span", "lib-date", day(m.last, false)),
+      m.stars > 0 && starsOf(m.stars), ...m.tags.map((t) => chip(t, "dim")), m.note && Object.assign(el("span", "diary-bit", m.note.trim().split("\n")[0]), { title: m.note }));
   };
-  box.replaceChildren(...list.slice(0, shown || MORE).map(row));
-  if (!shown && list.length) {
-    // (what's under the list fits too)
-    const end = innerHeight + scrollY - 85, fit = [...box.children].filter((li) => li.getBoundingClientRect().bottom + scrollY <= end).length;
-    shown = Math.max(10, fit);
-    for (const li of [...box.children].slice(shown)) li.remove();
-  }
+  box.replaceChildren(...list.slice(0, shown).map(row));
   // (a map without runs yet can have notes too. After the ones there are: enter opens the first)
   const name = q.startsWith("surf_") ? q : `surf_${q}`, fresh = q && /^surf_[\w.-]+$/.test(name) && name.length <= 64 && !maps.some((m) => m.map === name) && (name === q || !list.length);
   if (fresh) box.append(el("li", "lib-row", link("lib-map", name, here(name)), el("span", "lib-date diary-start", "start its page")));
@@ -69,7 +63,7 @@ function drawMaps() {
   keep();
 }
 // (another list: from its start again)
-const again = () => ((shown = 0), drawMaps());
+const again = () => ((shown = MORE), drawMaps());
 async function all() {
   const d = await say({});
   ({ maps } = d);
@@ -140,11 +134,11 @@ function thinks(d) {
   });
   said.setAttribute("role", "status");
   draw();
-  return el("div", "diary-thinks", stars, said, tags);
+  return el("div", "lib-filters", stars, tags, said);
 }
 function notes(d) {
   const box = el("textarea", "diary-text"), said = el("span", "lib-say");
-  Object.assign(box, { value: d.note, defaultValue: d.note, maxLength: 4000, rows: 6, placeholder: "what to remember here: where to turn, what line to take, settings…" });
+  Object.assign(box, { value: d.note, defaultValue: d.note, maxLength: 4000, rows: 5, placeholder: "what to remember here: where to turn, what line to take, settings…" });
   box.setAttribute("aria-label", `notes on ${d.map}`);
   said.setAttribute("role", "status");
   let timer = 0;
@@ -187,7 +181,7 @@ function runsOf(d, track, out) {
   };
   const rows = () => {
     const its = (every ? runs : sets).toReversed(), had = list.children.length;
-    n ||= Math.max(5, Math.floor((innerHeight - 60 - (list.getBoundingClientRect().top + scrollY)) / 29));
+    n ||= MORE;
     if (had > n || had > its.length) list.replaceChildren();
     list.append(...its.slice(list.children.length, n).map(row));
     more.hidden = its.length <= n;
@@ -218,11 +212,10 @@ async function one(map) {
   pick.setAttribute("role", "group");
   pick.setAttribute("aria-label", "which part of the map");
   if (tracks.length > 1) choices(pick, tracks.map((t) => [t, trackName(t) || "the map"]), tracks[0], (t) => runsOf(d, t, out));
-  box.replaceChildren(el("div", "head-row", el("h3", "surf-sub diary-name", mapLink(map)), back()), el("div", "cols diary-cols",
-    el("div", "", thinks(d), ...notes(d),
-      d.best?.runs > 1 && d.best.gap > 0 && el("p", "surf-all-note", `your best parts add up to ${clock(d.best.total)}, ${d.best.gap.toFixed(3)} s under your fastest saved run. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(map)}`)),
-      ...(d.moments?.length ? pinned(d) : [])),
-    el("div", "", d.runs.length ? el("h3", "surf-sub", "your runs") : el("p", "surf-all-note", ["no finished runs here yet", only(d.all)].filter(Boolean).join(". ")), d.runs.length > 0 && !d.all && el("p", "surf-all-note", only(d.all)), pick, out)));
+  box.replaceChildren(el("p", "", back()), el("h3", "surf-sub diary-name", mapLink(map)), thinks(d), ...notes(d),
+    d.best?.runs > 1 && d.best.gap > 0 ? el("p", "surf-all-note", `your best parts add up to ${clock(d.best.total)}, ${d.best.gap.toFixed(3)} s under your fastest saved run. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(map)}`)) : "",
+    ...(d.moments?.length ? pinned(d) : []),
+    d.runs.length ? el("h3", "surf-sub", "your runs") : el("p", "surf-all-note", ["no finished runs here yet", only(d.all)].filter(Boolean).join(". ")), d.runs.length > 0 && !d.all ? el("p", "surf-all-note", only(d.all)) : "", pick, out);
   if (tracks.length) runsOf(d, tracks[0], out);
 }
 // notes at a moment of a replay on this map (src/viewer.js puts them there)

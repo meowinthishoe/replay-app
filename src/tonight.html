@@ -7,48 +7,25 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/tonight-page.js"></script>
-    <style>
-      .surf-section:only-child .cols .head-row:first-child .surf-sub { margin-top: 10px; }
-      :is(#list-with, #list-from) { gap: 4px 14px; margin: 0 0 6px; }
-      #list li { gap: 10px; padding: 4px 10px; border-radius: 8px; font-size: 13px; }
-      #list li:hover { background: rgba(255, 255, 255, .04); }
-      #list input { margin-top: 2px; }
-      :is(#warmup, #session) .surf-all-note .more { margin: 0 0 0 6px; }
-      /* (the four boxes, two next to each other) */
-      #random .lib-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 0 0 6px; }
-      #random .ton-select { min-width: 0; padding: 6px 8px; font-size: 12px; }
-      #random .mm-vs-go { justify-self: start; min-width: 150px; padding: 6px 14px; }
-      #random .ton-random { margin: 6px 0; }
-    </style>
   </head>
   <body>
-    <main class="wrap surf wide">
+    <main class="wrap surf">
       <section class="surf-section">
         <h2 class="heading">tonight</h2>
-        <div class="cols side">
-          <div>
-            <div class="head-row">
-              <h3 class="surf-sub">what to play</h3>
-              <p class="surf-all-note" id="list-note" role="status"></p>
-              <button type="button" class="more end" id="list-new">[make a list]</button>
-            </div>
-            <div class="surf-sort" id="list-with" role="group" aria-label="with" hidden></div>
-            <div class="surf-sort" id="list-from" role="group" aria-label="maps from"></div>
-            <ul class="ton-list" id="list"></ul>
-            <h3 class="surf-sub">a warm-up</h3>
-            <div id="warmup"></div>
-          </div>
-          <div>
-            <h3 class="surf-sub">a random map</h3>
-            <div id="random"></div>
-            <div class="head-row">
-              <h3 class="surf-sub" id="was">what you played</h3>
-              <div class="surf-sort" id="session-from" role="group" aria-label="played on" hidden></div>
-            </div>
-            <p class="surf-all-note" id="session-note" role="status">adding it up…</p>
-            <div id="session"></div>
-          </div>
-        </div>
+        <h3 class="surf-sub">what to play</h3>
+        <div class="surf-sort" id="list-with" role="group" aria-label="with" hidden></div>
+        <div class="surf-sort" id="list-from" role="group" aria-label="maps from"></div>
+        <p class="surf-all-note" id="list-note" role="status"></p>
+        <ul class="ton-list" id="list"></ul>
+        <button type="button" class="more" id="list-new">[make a list]</button>
+        <h3 class="surf-sub">a random map</h3>
+        <div id="random"></div>
+        <h3 class="surf-sub">a warm-up</h3>
+        <div id="warmup"></div>
+        <h3 class="surf-sub" id="was">what you played</h3>
+        <div class="surf-sort" id="session-from" role="group" aria-label="played on" hidden></div>
+        <p class="surf-all-note" id="session-note" role="status">adding it up…</p>
+        <div id="session"></div>
       </section>
     </main>
   </body>

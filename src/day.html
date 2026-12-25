@@ -7,29 +7,15 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/day-page.js"></script>
-    <style>
-      #day-note .more { margin: 0 0 0 6px; }
-      #day .day-map { display: grid; gap: 10px; margin: 10px 0; }
-      #day .day-map img { width: 100%; max-width: 480px; }
-      #day .surf-all-note { margin: 2px 0 4px; }
-      #day .app-listed { margin: 0; }
-      #day-before .day-when { min-width: 7.5em; }
-    </style>
   </head>
   <body>
-    <main class="wrap surf wide">
+    <main class="wrap surf">
       <section class="surf-section">
-        <div class="head-row">
-          <h2 class="heading">map of the day</h2>
-          <p class="surf-all-note" id="day-note" role="status">looking it up…</p>
-        </div>
-        <div class="cols">
-          <div id="day"></div>
-          <div id="day-past" hidden>
-            <h3 class="surf-sub">the days before</h3>
-            <ul class="lib-list" id="day-before"></ul>
-          </div>
-        </div>
+        <h2 class="heading">map of the day</h2>
+        <p class="surf-all-note" id="day-note" role="status">looking it up…</p>
+        <div id="day"></div>
+        <h3 class="surf-sub">the days before</h3>
+        <ul class="lib-list" id="day-before"></ul>
       </section>
     </main>
   </body>

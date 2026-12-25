@@ -39,8 +39,7 @@ async function show() {
   on = today;
   sayDay();
   draw(m);
-  $("day-past").hidden = false;
-  $("day-before").replaceChildren(...daysBefore(today, BEFORE).map((k) => ({ k, m: mapOfDay(maps, k) })).filter((x) => x.m).map(({ k, m }) => el("li", "lib-row", el("span", "lib-date day-when", date(k)), mapLink(m.map), el("span", "lib-date", `t${m.tier}`), !nobody && (m.done ? chip(m.group || "finished", "lib-won") : chip("not finished", "dim")), el("span", "lib-do", link("more", "[wr ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}_wr`, `watch the wr on ${m.map}`)))));
+  $("day-before").replaceChildren(...daysBefore(today, BEFORE).map((k) => ({ k, m: mapOfDay(maps, k) })).filter((x) => x.m).map(({ k, m }) => el("li", "lib-row", el("span", "lib-date day-when", date(k)), mapLink(m.map), el("span", "lib-date", `t${m.tier}`), !nobody && (m.done ? chip(m.group || "finished", "lib-won") : chip("not finished", "dim")), el("span", "lib-do", link("more", "[watch the wr ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}_wr`, `watch the wr on ${m.map}`)))));
   const d = await ask(`/api/surf?mappage=${encodeURIComponent(m.map)}`).catch(none);
   if (on === today) draw(m, d || null);
 }

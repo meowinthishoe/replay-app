@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.17.1",
+    "date": "2026-12-25",
+    "changes": [
+      "the app's own pages look like they did before 1.17.0 again: one column, normal spacing and big pictures. the sidebar that fits without scrolling, the settings' tabs and all the fixes stay."
+    ]
+  },
+  {
     "version": "1.17.0",
     "date": "2026-12-25",
     "changes": [

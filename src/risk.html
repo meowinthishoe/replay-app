@@ -6,40 +6,22 @@
     <title>places at risk · surf</title>
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
-    <style>
-      /* every row in two lines: the numbers, and what they mean. no top 10 places: the groups have all the room */
-      :is(#risk, #groups) .lib-date { flex: 1 0 100%; order: 1; padding-left: 34px; }
-      :is(#risk, #groups) .lib-row { column-gap: 8px; }
-      :is(#risk, #groups) .risk-place { min-width: 26px; }
-      :is(#risk, #groups) .surf-chip { padding: 2px 7px; }
-      .lib-date .more { margin: 0; white-space: nowrap; text-decoration: none; }
-      #risk-parts.flat { display: block; }
-      .head-row #risk-game { margin: 0; }
-    </style>
     <script type="module" src="/__app/risk-page.js"></script>
   </head>
   <body>
-    <main class="wrap wide surf">
+    <main class="wrap surf">
       <section class="surf-section">
-        <div class="head-row">
-          <h2 class="heading">places at risk</h2>
-          <div class="surf-sort" id="risk-game" role="group" aria-label="game"></div>
-          <button type="button" class="more end" id="risk-again" hidden>[look again]</button>
-        </div>
-        <div class="cols" id="risk-parts">
-          <div>
-            <h3 class="surf-sub">top 10 places</h3>
-            <p class="surf-all-note" id="risk-note" role="status"></p>
-            <ul class="lib-list" id="risk"></ul>
-            <button type="button" class="more" id="risk-more" hidden></button>
-          </div>
-          <div id="groups-part">
-            <h3 class="surf-sub">groups</h3>
-            <p class="surf-all-note" id="groups-note" role="status"></p>
-            <ul class="lib-list" id="groups"></ul>
-            <button type="button" class="more" id="groups-more" hidden></button>
-          </div>
-        </div>
+        <h2 class="heading">places at risk</h2>
+        <div class="surf-sort" id="risk-game" role="group" aria-label="game"></div>
+        <h3 class="surf-sub">top 10 places</h3>
+        <p class="surf-all-note" id="risk-note" role="status"></p>
+        <ul class="lib-list" id="risk"></ul>
+        <button type="button" class="more" id="risk-more" hidden>[show more]</button>
+        <button type="button" class="more" id="risk-again" hidden>[look again]</button>
+        <h3 class="surf-sub">groups</h3>
+        <p class="surf-all-note" id="groups-note" role="status"></p>
+        <ul class="lib-list" id="groups"></ul>
+        <button type="button" class="more" id="groups-more" hidden>[show more]</button>
       </section>
     </main>
   </body>

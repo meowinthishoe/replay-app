@@ -65,7 +65,7 @@ export async function warmup(again = false) {
     const d = await ask("/__app/warmup", { turn: again ? turn + 1 : turn }), n = d.maps.length + d.stages.length, now = JSON.stringify([d.maps, d.stages]), same = again && now === shown;
     if (again) turn++;
     shown = now;
-    $("warmup").replaceChildren(say(n ? `about ${Math.max(1, Math.round(d.secs / 60))} min: maps you know well${d.stages.length ? ", then stages from your practice list, a few times each" : ". put stages on your practice list (get faster) and they come after these"}` : "nothing to warm up with yet: it needs a map you've finished three times with a replay saved, or something on your practice list", n > 0 && more(same ? "[that's the only one for now]" : "[another one]")),
+    $("warmup").replaceChildren(say(n ? `about ${Math.max(1, Math.round(d.secs / 60))} min: maps you know well${d.stages.length ? ", then stages from your practice list, a few times each" : ". put stages on your practice list (get faster) and they come after these"}` : "nothing to warm up with yet: it needs a map you've finished three times with a replay saved, or something on your practice list", " ", n > 0 && more(same ? "[that's the only one for now]" : "[another one]")),
       el("ol", "lib-list", ...d.maps.map((m) => el("li", "lib-row", mapLink(m.map), el("span", "lib-date", `you usually get ${clock(m.usual)}, your best is ${clock(m.best)}`))),
         ...d.stages.map((x) => el("li", "lib-row", mapLink(x.map), el("span", "", x.label), el("span", "lib-date", `under ${clock(x.goal)}`)))));
   } catch (err) {

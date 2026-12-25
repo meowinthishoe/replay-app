@@ -7,40 +7,25 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/since-page.js"></script>
-    <style>
-      a.more { text-decoration: none; }
-      .surf-all-note .more { margin: 0 0 0 6px; }
-    </style>
   </head>
   <body>
-    <main class="wrap surf wide">
+    <main class="wrap surf">
       <section class="surf-section">
-        <div class="head-row">
-          <h2 class="heading">since last time</h2>
-          <p class="surf-all-note" id="since-when"></p>
-          <a class="more end" href="/surf?tonight">[what to play tonight]</a>
-        </div>
-        <div class="cols">
-          <div>
-            <h3 class="surf-sub">places you lost</h3>
-            <p class="surf-all-note" id="places-note" role="status">looking…</p>
-            <ul class="lib-list" id="places"></ul>
-            <button type="button" class="more" id="places-more" hidden></button>
-            <h3 class="surf-sub">goals you're close to</h3>
-            <p class="surf-all-note" id="goals-note" role="status">looking…</p>
-            <ul class="lib-list" id="goals"></ul>
-          </div>
-          <div>
-            <h3 class="surf-sub">players you follow</h3>
-            <p class="surf-all-note" id="people-note" role="status">looking…</p>
-            <ul class="lib-list" id="people"></ul>
-            <button type="button" class="more" id="people-more" hidden></button>
-            <h3 class="surf-sub">new maps</h3>
-            <p class="surf-all-note" id="maps-note" role="status">looking…</p>
-            <ul class="lib-list" id="maps"></ul>
-            <button type="button" class="more" id="maps-more" hidden></button>
-          </div>
-        </div>
+        <h2 class="heading">since last time</h2>
+        <p class="surf-all-note" id="since-when"></p>
+        <h3 class="surf-sub">places you lost</h3>
+        <p class="surf-all-note" id="places-note" role="status"></p>
+        <ul class="lib-list" id="places"></ul>
+        <h3 class="surf-sub">players you follow</h3>
+        <p class="surf-all-note" id="people-note" role="status"></p>
+        <ul class="lib-list" id="people"></ul>
+        <h3 class="surf-sub">new maps</h3>
+        <p class="surf-all-note" id="maps-note" role="status"></p>
+        <ul class="lib-list" id="maps"></ul>
+        <h3 class="surf-sub">goals you're close to</h3>
+        <p class="surf-all-note" id="goals-note" role="status"></p>
+        <ul class="lib-list" id="goals"></ul>
+        <p class="since-next"><a class="more" href="/surf?tonight">[what to play tonight]</a></p>
       </section>
     </main>
   </body>
