@@ -450,6 +450,9 @@ try {
   await step("replays and maps deleted, now and once a replay is closed", async () => {
     const kept = () => readdirSync(join(data, "surf", "files"), { recursive: true }).filter((f) => /^(?:maps|replays)\b.*\.\w+$/.test(f)).length;
     if (!kept()) throw new Error("nothing was kept to delete");
+    await nav("maps"); // (not with a replay open: then they stay until it's closed)
+    await until("the maps", () => page(`location.pathname === "/surf/maps"`));
+    await shell.click("#settings");
     await shell.selectOption("#keep-files", "no");
     await until("the kept ones deleted", async () => !kept());
     await shell.locator("#keep-files").scrollIntoViewIfNeeded();
@@ -459,7 +462,7 @@ try {
     await until("the 3D view", () => page(`location.pathname === "/replay/surf_surreal_wr" && !!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
     await new Promise((r) => setTimeout(r, 4000));
     if (!kept()) throw new Error("they were deleted with the replay still open");
-    await nav("lists");
+    await nav("maps");
     await until("them deleted", async () => !kept(), 90000);
   });
   await step("closed, it stays by the clock, and opens again", async () => {

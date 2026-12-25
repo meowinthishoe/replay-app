@@ -52,7 +52,7 @@ Version 1.0.0 also came for Linux:
 - **Port to momentum**: ksf maps for Momentum Mod with their timer zones, like [port.ibemeowing.xyz](https://port.ibemeowing.xyz), but they go straight into the game by themselves. A map or zones you already have are only replaced if you say so. Once a day it looks whether there's a newer version of the ones you ported, with a button that gets it.
 - **Replay files**: double-click a `.mtv` file, drop it on the window, or use *open replay file* (the folder icon at the bottom left, Ctrl+O). Ctrl+L opens the replay finder for the map you played last.
 - **Save it for the game**, under a replay, puts it straight into Momentum Mod's replays folder.
-- **Settings** (Ctrl+,): whose stats "my stats" are, how much disk space to use, the pages in the sidebar, the notifications, the second screen and Discord, each on a tab of its own.
+- **Settings** (Ctrl+,): whose stats "my stats" are, whether the replays and maps you open are kept or deleted when you close them, how much disk space to use, the pages in the sidebar, the notifications, the second screen and Discord, each on a tab of its own.
 
 The first time, the app works out every rank by itself in the background, which takes a while with it open (Momentum allows 200 questions a minute; it carries on where it was if you close it). Until then it asks the site as well.
 
