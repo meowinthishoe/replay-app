@@ -7,21 +7,46 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/diary-page.js"></script>
+    <style>
+      #diary-by { display: contents; }
+      #diary-by[hidden] { display: none; }
+      #diary-form { gap: 8px 10px; }
+      /* a map's parts under each other, with what I think of it on a line of its own */
+      #diary-maps .lib-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em 5.8em 7em; align-content: start; gap: 1px 10px; }
+      #diary-maps .lib-map { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #diary-maps :is(.lib-time, .lib-date) { text-align: right; white-space: nowrap; }
+      #diary-maps .diary-start { grid-column: 2 / -1; }
+      .diary-about { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+      .diary-about .surf-chip { flex: none; padding: 0 7px; }
+      .diary-about .diary-bit { flex: 1; }
+      .diary-sheets { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .07); font-size: 12px; color: var(--muted); }
+      .diary-sheets .mm-vs-go { padding: 5px 10px; font-size: 12px; }
+      #diary-map .diary-name { margin: 4px 0 8px; font-size: 16px; }
+      @media (min-width: 900px) { #diary-map .diary-cols { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 0 28px; } }
+      #diary-map .diary-cols > div > :first-child { margin-top: 0; }
+      .diary-thinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+      .diary-thinks .mm-vs-input { flex: 1 1 100%; }
+      .diary-text + .lib-say:empty { display: none; }
+      #diary-map .surf-sort { margin: 6px 0; }
+      #diary-map .surf-sort .surf-sub { margin: 0; }
+      #diary-map .run-plot { margin: 4px 0; }
+      #diary-map .surf-chip { padding: 1px 7px; }
+    </style>
   </head>
   <body>
-    <main class="wrap surf">
+    <main class="wrap surf wide">
       <section class="surf-section">
         <h2 class="heading">map diary</h2>
         <div id="diary-list">
           <p class="surf-all-note" id="diary-note" role="status">looking at your runs…</p>
           <form class="lib-filters" id="diary-form" autocomplete="off">
             <input class="mm-vs-input" id="diary-q" type="text" maxlength="64" spellcheck="false" placeholder="a map, a tag, or a word in your notes" aria-label="search: a map, a tag, or a word in your notes" />
+            <span id="diary-by" hidden></span>
           </form>
-          <div class="lib-filters" id="diary-by" hidden></div>
-          <ul class="lib-list" id="diary-maps"></ul>
+          <p class="surf-all-note" id="diary-none" role="status" hidden>no map like that in your diary</p>
+          <ul class="lib-list two" id="diary-maps"></ul>
           <button type="button" class="more" id="diary-more" hidden>[show more]</button>
-          <h3 class="surf-sub">as a spreadsheet</h3>
-          <p class="lib-actions"><button type="button" class="mm-vs-go" id="csv-runs">every run</button><button type="button" class="mm-vs-go" id="csv-pbs">your pbs on both games</button><span class="lib-say" id="csv-say" role="status">as .csv files, for excel or google sheets</span></p>
+          <p class="lib-actions diary-sheets"><span>as a spreadsheet:</span><button type="button" class="mm-vs-go" id="csv-runs">every run</button><button type="button" class="mm-vs-go" id="csv-pbs">your pbs on both games</button><span class="lib-say" id="csv-say" role="status">as .csv files, for excel or google sheets</span></p>
         </div>
         <div id="diary-map" hidden></div>
       </section>

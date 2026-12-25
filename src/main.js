@@ -677,7 +677,7 @@ function createPage(back = null) {
   });
   wc.on("will-navigate", (ev) => {
     const u = new URL(ev.url), path = u.pathname + u.search, me = !!settings.get("me");
-    if (isSite(u.hostname) && isAppPath(path) && (me || !needsMe(path)) && placed(path, me) === path) return;
+    if (isSite(u.hostname) && isAppPath(u.pathname) && (me || !needsMe(path)) && placed(path, me) === path) return;
     ev.preventDefault();
     follow(ev.url);
   });
