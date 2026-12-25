@@ -205,6 +205,7 @@ function mmUncounted(records, from) {
     return { ...s, m };
   } };
 }
+var lateMapsIn = (est, from) => !!est && Number.isFinite(from) && est >= dayKey(from - DAY);
 function oldBonuses(records, from, { counted = 0, lateFrom = 0 } = {}) {
   const list = records.filter((r) => counts(r) && r.mapID != null).map((r) => ({ r, id: String(r.mapID), all: bonusPoints(r), more: bonusPoints(r) - oldBonusPoints(r), n: (r.bonuses || []).length })).filter((x) => x.n);
   const share2 = (x, t, had, count) => Math.round((t < counted && !had ? x.all : x.more) * Math.min(1, (count || 0) / x.n));
@@ -1363,6 +1364,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     delete raw.whole;
     const tiered = raw.tiers || "";
     delete raw.tiers;
+    const lateFix = bonusFix && sys === "mm" && !whole && lateMapsIn(est, mmFrom) ? oldBonuses(scored, tiersFrom, { counted: bonusFrom }) : null;
     const history = Object.fromEntries(Object.entries(raw).map(([d, v]) => [d, Number(v)]));
     const mapsHistory = {};
     (saved?.[5 + i * 2] || []).forEach((v, j) => {
@@ -1378,7 +1380,8 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
       for (const d of Object.keys(history)) {
         if (d <= tiered) continue;
         const t = mapsHistory[d]?.t || Date.parse(`${d}T00:00:00Z`) + DAY2 - 1;
-        history[d] += bonusFix[sys].total(t, snaps, d <= whole) + (sys === "mm" && d > whole ? mmFix.total(t, ksfHad[d] || null) : 0);
+        if (lateFix && d <= est) history[d] += lateFix.total(t, snaps);
+        else history[d] += bonusFix[sys].total(t, snaps, d <= whole) + (sys === "mm" && d > whole ? mmFix.total(t, ksfHad[d] || null) : 0);
       }
       for (const d of Object.keys(mapsHistory)) {
         mapsHistory[d] = bonusFix[sys].snap(mapsHistory[d]);

@@ -1132,7 +1132,8 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
       return a;
     };
     if (g.mine == null) {
-      if (g.estimate) parts.push(el("p", "mm-gc-note", `estimated from the maps i pb'd then: each counts all the points it gives now, and ${ksf ? "stages, bonuses and " : ""}other players' runs aren't in it`));
+      if (g.estimate && g.since && !ksf) parts.push(el("p", "mm-gc-note", "estimated: a map counts from the first time i finished it, so a faster time on one i'd finished before then isn't in the number"));
+      else if (g.estimate) parts.push(el("p", "mm-gc-note", `estimated from the maps i pb'd then: each counts all the points it gives now, and ${ksf ? "stages, bonuses and " : ""}other players' runs aren't in it`));
       else parts.push(el("p", "mm-gc-note", "can't split this map by map yet (each map's points aren't saved from that far back), so here are the maps i pb'd in that time, each at the points it gives now"));
       const pbs = g.pbs;
       if (pbs?.list?.length) {

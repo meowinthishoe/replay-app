@@ -79,7 +79,7 @@ export function namedFor(q, me) {
 }
 
 // both answers know me; the site's points go in when it has the same total (its gains are measured from its
-// hourly saves), else its days go under today's own total
+// hourly saves), else its days go under today's own total, and into the gains this computer can only estimate
 export function withSitePoints(mine, site) {
   const put = (part) => {
     const a = mine?.[part]?.points, b = site?.[part]?.points;
@@ -93,6 +93,13 @@ export function withSitePoints(mine, site) {
         if (!x?.history) return;
         x.history = days(x, y);
         if (Array.isArray(y?.history) && "estUntil" in y) x.estUntil = y.estUntil;
+        // (a gain that's only estimated here goes by the site's days as well, up to today's own total: what's between the
+        // two totals isn't a pb of mine)
+        const more = x.total - y?.total;
+        if (Array.isArray(y?.history) && Number.isFinite(more)) for (const [name, g] of Object.entries(x.gained || {})) {
+          const theirs = y.gained?.[name];
+          if (g?.estimate && theirs?.points != null) x.gained[name] = { ...theirs, points: theirs.points + more, ...(theirs.others != null && { others: theirs.others + more }) };
+        }
       };
       put(a, b);
       for (const sys of Object.keys(a.by || {})) put(a.by[sys], b.by?.[sys]);

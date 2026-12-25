@@ -159,6 +159,13 @@ test("the points chart's days: the site's with where they're estimated, this com
   assert.deepEqual(days.ksf.points, { total: 120, history: [["d1", 10], ["d2", 90], ["d3", 120]], estUntil: "d1" });
 });
 
+test("points gained: what's only estimated here goes by the site's days, what's measured here stays", () => {
+  const mine = { total: 40048, history: [["d1", 45163], ["d2", 40048]], estUntil: "d1", gained: { day: { points: 1737, estimate: false }, week: { points: -5115, estimate: true }, year: { points: 40048, estimate: true } } };
+  const site = { total: 40044, history: [["d1", 35795], ["d2", 40044]], estUntil: null, gained: { day: { points: 1727 }, week: { points: 4249, estimate: false, mine: 4790, others: -541 }, year: { points: null } } };
+  const { by } = withSitePoints({ momentum: { points: { total: 1, by: { mm: mine } } } }, { momentum: { points: { total: 2, by: { mm: site } } } }).momentum.points;
+  assert.deepEqual(by.mm.gained, { day: { points: 1737, estimate: false }, week: { points: 4253, estimate: false, mine: 4790, others: -537 }, year: { points: 40048, estimate: true } });
+});
+
 test("my stats come from the site at once while the ranks are still being worked out here", async () => {
   const { a } = rig({ owner: true, site: () => good({ momentum: { n: "site" } }), local: () => new Promise(() => {}) });
   assert.equal(body(await a.get(q(""))).momentum.n, "site");

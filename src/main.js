@@ -28,6 +28,7 @@ import { pageFile, pageOf } from "./pages.js";
 import { Pictures } from "./pictures.js";
 import { playing } from "./playing.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
+import { Ported, names, version } from "./ported.js";
 import { Practice } from "./practice.js";
 import { Settings, withRecent } from "./settings.js";
 import { Since } from "./since.js";
@@ -61,7 +62,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null;
 let second = null; // the second screen's window
 let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
@@ -138,8 +139,9 @@ async function start() {
   moments = new Moments({ settings });
   alerts = new Alerts({
     lists, settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
-    servers, newMaps: (known) => backend.job("newMaps", { known }), online: connect, records: (maps) => backend.job("recordsOn", maps),
+    servers, newMaps: (known) => backend.job("newMaps", { known }), online: connect, records: (maps, soon) => backend.job("recordsOn", { ...maps, soon }),
   });
+  ported = new Ported({ settings, tell, game: gameHere, known: names, by: version, look: (what) => backend.study({ ported: what }) });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
   setInterval(atWindow, HERE_EVERY).unref();
   library = new Library({
@@ -174,6 +176,7 @@ async function start() {
   updates.start();
   following.start();
   alerts.start();
+  ported.start();
   library.start();
   // (next to the clock it can be open for weeks, and what's downloaded meanwhile counts too)
   const tidy = () => files.prune(settings.get("keepGB") * 1e9).catch(() => {});
@@ -535,7 +538,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -808,9 +811,10 @@ function download(_ev, item) {
 
 // ── Surfport's maps, put into the game (page.cjs) ── the page has the finished ZIP: it says so, "downloads" it, which
 // the app takes over, and hears what came of it. auto: nobody pressed anything, so nothing is asked and nothing replaced
+const gameHere = async () => (await gameFolder(settings.get("replaysFolder"))) || (await gameFolder((foundReplays ??= await momentumReplays())));
 let porting = null; // { url, game, auto, done, result }
 async function portStart(url, auto) {
-  let game = (await gameFolder(settings.get("replaysFolder"))) || (await gameFolder((foundReplays ??= await momentumReplays())));
+  let game = await gameHere();
   if (!game) {
     if (auto) return { missing: true };
     const { filePaths } = await dialog.showOpenDialog(win, { title: "Where is Momentum Mod? (in Steam: right-click it → Manage → Browse local files)", properties: ["openDirectory"] });
@@ -832,6 +836,7 @@ function portDone(item) {
     try {
       if (how !== "completed") throw new Error("the finished map couldn't be saved");
       const put = await putPort(zip, game, { replace: async ({ name, map, zones }) => {
+        if (auto && ported.may(name)) return true;
         if (auto) {
           other = { name, map, zones };
           return false;
@@ -842,6 +847,7 @@ function portDone(item) {
         });
         return response === 0;
       } });
+      if (put) await ported.put(put.map, game).catch((err) => console.error("couldn't keep what was ported:", err.message));
       done(put ? { ...put, folder: join(game, "maps") } : other ? { other } : { cancelled: true });
     } catch (err) {
       done({ error: String(err.message || err).slice(0, 200) });
@@ -935,7 +941,7 @@ on("set", async (changes) => {
     await overlay.set(changes.overlay);
   }
   if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
-  if (["people", "friends", "places", "records", "goals", "maps", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (["people", "friends", "places", "records", "goals", "maps", "ports", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
   if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
   if (changes?.nav) (settings.set({ nav: cleanNav(changes.nav) }), tellShell());
   if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });

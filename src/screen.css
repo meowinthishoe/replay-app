@@ -29,3 +29,4 @@ li > :last-child { flex: none; font-variant-numeric: tabular-nums; }
 .next li { font-variant-numeric: tabular-nums; }
 .next small { font-size: 1em; color: var(--muted); }
 .next b { color: var(--pink); }
+.note { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; overflow: hidden; }
