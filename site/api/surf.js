@@ -1,11 +1,11 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-VHHD24YH.js";
-import "../lib/shared-DOWXOVFI.js";
-import { getReplayMovement } from "../lib/shared-LO7AFKML.js";
-import { REPLAY_CDN, fetchReplay } from "../lib/shared-74QSTKVM.js";
-import "../lib/shared-6WIPVXN4.js";
-import "../lib/shared-BYHFEZ7C.js";
-import "../lib/shared-V2DNCVGE.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-7KCG4IZG.js";
+import "../lib/shared-GYZLMAFG.js";
+import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
+import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
+import "../lib/shared-BNFTJNDT.js";
+import "../lib/shared-INT2BORQ.js";
+import "../lib/shared-AXJOZSLK.js";
 import "../lib/shared-LGHIKQ4L.js";
 import { gzipSync } from "node:zlib";
 var ALLOWED_HOSTS = /* @__PURE__ */ new Set(["cdn.momentum-mod.org", "api.momentum-mod.org", "www.ibemeowing.xyz", "ibemeowing.xyz"]);
