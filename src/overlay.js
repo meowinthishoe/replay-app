@@ -3,7 +3,7 @@
 import { createServer } from "node:http";
 
 export const PORT = 47110;
-const FILES = /^\/(?:(?:fonts|__app)\/[\w-]+\.(?:css|js|woff2)|style\.css)$/;
+const FILES = /^\/(?:(?:fonts|__app)\/[\w-]+\.(?:css|js|woff2)|style\.css|surf-(?:ksf|depth)\.js)$/;
 
 export class Overlay {
   // page(path): a file of the page's → { type, body } or null · data(): what's on it (src/mine.js screen)

@@ -59,3 +59,29 @@ export async function newMaps({ known = null, get }) {
   }));
   return { ids: [...new Set([...(known || []), ...maps.map((m) => m.id)])], news: news.filter(Boolean) };
 }
+
+// ── the records right now, for the maps I watch (src/alerts.js) ──
+export const KSF_MAPS = "https://ksf.surf/maps"; // every map there, with its record's time
+export function ksfRecordsIn(text) {
+  const out = new Map();
+  for (const part of String(text).split(/(?=\{"mapID":\d+,"name":")/)) {
+    const name = /^\{"mapID":\d+,"name":"([\w.-]{1,64})"/.exec(part)?.[1], time = Number(/"wrTime":(\d+(?:\.\d+)?)/.exec(part)?.[1]);
+    if (name && time > 0) out.set(name.toLowerCase(), time);
+  }
+  return out;
+}
+// momentum, ksf: names of maps · ids: kept between calls, name → id (null: not on Momentum) · ksfMaps(): that page's text
+export async function recordsOn({ momentum = [], ksf = [] }, { get, idOf, ids, ksfMaps }) {
+  const out = { momentum: {}, ksf: {} }, there = ksf.length ? ksfMaps().then(ksfRecordsIn).catch((err) => (console.error("couldn't look at ksf's records:", err.message), new Map())) : new Map();
+  await Promise.all(momentum.map(async (map) => {
+    out.momentum[map] = null;
+    try {
+      if (!ids.has(map)) ids.set(map, await idOf(map));
+      const id = ids.get(map), [e] = id == null ? [] : (await get(`${API}/maps/${id}/leaderboard?${TRACK}&take=1`)).data || [];
+      if (e?.time > 0) out.momentum[map] = { time: e.time, user: e.userID ?? e.user?.id ?? null, name: String(e.user?.alias || "").slice(0, 64) };
+    } catch {}
+  }));
+  const times = await there;
+  for (const map of ksf) out.ksf[map] = times.has(map) ? { time: times.get(map) } : null;
+  return out;
+}

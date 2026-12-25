@@ -51,6 +51,26 @@ async function guess(box, map) {
   box.replaceChildren(x.fresh ? `a guess for ${where}: around ${around(x.aim)}, ${get}. ` : `your ${toKsf ? "momentum" : "ksf"} time would be ${get} ${where}. `, link("", "more like this", `/surf?points-plan&on=${toKsf ? "ksf" : "momentum"}`));
   box.hidden = false;
 }
+// a notification for every new record on it (src/lists.js keeps which maps)
+function watchIt(map) {
+  let on = false;
+  const b = button("more app-watch-it", "", async () => {
+    b.disabled = true;
+    const d = await ask("/__app/lists", { watch: map, on: !on }).catch((err) => ((b.title = err.message), null));
+    b.disabled = false;
+    if (d) draw(!on);
+    b.focus();
+  });
+  const draw = (is) => {
+    on = is;
+    b.textContent = on ? "[★ watching for new records]" : "[☆ tell me about new records]";
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? "you're told when somebody sets a new record on this map, on momentum mod or ksf. press to stop" : "a notification when somebody sets a new record on this map, on momentum mod or ksf";
+  };
+  draw(false);
+  ask("/__app/lists").then((d) => draw(d.watch.includes(map)), () => {});
+  return b;
+}
 function look() {
   const body = document.querySelector("#surf-map-page .mp-body"), map = /^\/surf\/map\/([\w.-]{1,64})\/?$/i.exec(location.pathname)?.[1];
   if (!map || !body || body.querySelector(".app-records")) return;
@@ -63,7 +83,7 @@ function look() {
   }, { rootMargin: "200px" });
   top.before(...whatIf(map.toLowerCase()), el("h2", "surf-sub", "record history"), box);
   const other = Object.assign(el("p", "surf-all-note"), { hidden: true });
-  body.prepend(el("p", "app-listed", toList(map.toLowerCase())));
+  body.prepend(el("p", "app-listed", toList(map.toLowerCase()), watchIt(map.toLowerCase())));
   body.querySelector(":scope > .mp-ksf")?.after(other);
   guess(other, map.toLowerCase()).catch(() => {});
   seen.observe(box);

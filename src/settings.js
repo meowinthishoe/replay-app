@@ -17,14 +17,15 @@ export const DEFAULTS = {
   following: null, // players followed: [{ id, steam, name, avatar, seen }] (src/following.js), or null: not asked the page yet
   tray: true, // closing the window leaves the app next to the clock, for the notifications
   trayTold: false, // that was said, the first time
-  alerts: {}, // which notifications are off: { people, places, goals, maps, runs: false } (src/alerts.js; runs: src/main.js)
+  alerts: {}, // which notifications are off: { people, friends, places, records, goals, maps, runs: false } (src/alerts.js; runs: src/main.js)
   serverTiers: [], // ksf's servers: tell about maps I haven't finished in these tiers
   serverMaps: [], // and about these whenever they're on
   told: {}, // what the notifications were about already
   goals: null, // my goals as the page has them: { who, sys, list }
   tonight: null, // tonight's list: { at, items } (src/tonight-page.js)
   practice: [], // stages to get better at (src/practice.js)
-  lists: [], // my own lists of maps: [{ id, name, game, alert, maps }] (src/lists.js)
+  lists: [], // my own lists of maps: [{ id, name, game, alert, records, maps }] (src/lists.js)
+  watch: [], // maps to tell about when there's a new record (src/lists.js)
   moments: [], // notes at a moment of a replay: [{ id, map, replay, t, text, at, run }] (src/moments.js)
   notes: {}, // my notes on maps: { map: { text, at } } (src/mine.js)
   screen: null, // the second screen: { x, y, width, height, top: over other windows }

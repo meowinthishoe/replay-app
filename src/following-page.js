@@ -192,6 +192,41 @@ function cards(box, alone) {
   });
 }
 
+// who of them is on a ksf server right now (ksf's own list, a minute or so old), over the cards
+function online(list) {
+  const box = el("ul", "lib-list app-online"), EVERY = 60000;
+  box.setAttribute("aria-label", "on ksf right now");
+  list.before(box);
+  let friends = [], asked = 0, who = "";
+  const draw = () => {
+    box.hidden = !friends.length;
+    box.replaceChildren(...friends.map((f) => {
+      const join = Object.assign(link("mm-vs-go", "join", `steam://connect/${f.address}`, `opens the game and joins ${f.name}`), { target: "_blank" });
+      join.setAttribute("aria-label", `join ${f.who} on ${f.name}`);
+      const been = f.minutes < 1 ? "just got on" : f.minutes < 60 ? `for ${f.minutes} min` : `for ${Math.floor(f.minutes / 60)} h${f.minutes % 60 ? ` ${f.minutes % 60} min` : ""}`;
+      return el("li", "lib-row", el("span", "app-online-dot", "●"), el("b", "", f.who), el("span", "lib-date", "is on"), link("lib-map", f.map, `/surf/ksf-maps?q=${encodeURIComponent(f.map)}`, `${f.map} on ksf`), ...(f.tier == null ? [] : [chip(`t${f.tier}`, "dim")]), el("span", "lib-date", [f.name, f.players != null && `${f.players} player${f.players === 1 ? "" : "s"}`, been].filter(Boolean).join(" · ")), el("span", "lib-do", join));
+    }));
+  };
+  const look = async () => {
+    if (document.visibilityState !== "visible" || !now?.people.length || Date.now() - asked < EVERY - 1000) return;
+    asked = Date.now();
+    ({ friends = [] } = await (await fetch("/__app/servers")).json().catch(() => ({})));
+    draw();
+  };
+  setInterval(() => look().catch(() => {}), EVERY);
+  document.addEventListener("visibilitychange", () => look().catch(() => {}));
+  // (somebody new is followed, or somebody isn't any more)
+  views.push(() => {
+    const is = now.people.map((p) => p.key).join();
+    if (is === who) return;
+    who = is;
+    asked = 0;
+    friends = friends.filter((f) => now.people.some((p) => p.key === f.key));
+    draw();
+    look().catch(() => {});
+  });
+}
+
 // ── /surf?following: who to follow ──
 function form() {
   const q = $("follow-q"), note = $("follow-say"), picks = $("follow-picks"), go = $("follow-form").querySelector("button");
@@ -239,6 +274,7 @@ export function start() {
   if (own) {
     form();
     cards(own, true);
+    online(own);
     views.push(() => {
       if (!now.people.length && $("follow-say").hidden) own.hidden = true;
     });

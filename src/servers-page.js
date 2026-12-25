@@ -3,7 +3,7 @@ import { $, ask, chip, choices, el, link, many } from "/__app/kit.js";
 import { ksfRecords } from "/__app/pbs.js";
 
 const { app } = document.documentElement.dataset, EVERY = 60000, LOCKED = /top\s*\d+|expert|veteran/i;
-let list = [], at = 0, mine = null, show = "all";
+let list = [], friends = [], at = 0, mine = null, show = "all";
 const left = (s) => (s.left == null ? null : s.left - (Date.now() - at) / 1000);
 const timer = (secs) => (secs <= 0 ? "changing map" : secs < 60 ? "under a minute left" : `${Math.floor(secs / 60)} min left`);
 const done = (s) => mine?.get(s.map);
@@ -16,15 +16,16 @@ function draw() {
     join.target = "_blank";
     join.dataset.at = s.address;
     join.setAttribute("aria-label", `join ${s.name}`);
+    const here = friends.filter((f) => f.address === s.address);
     return el("li", "lib-row", el("span", "srv-name", s.name, el("small", "", [s.players != null && many(s.players, "player"), t != null && timer(t), LOCKED.test(s.name) && "high ranks only"].filter(Boolean).join(" · "))), link("lib-map", s.map, `/surf/ksf-maps?q=${encodeURIComponent(s.map)}`, `${s.map} on ksf`), s.tier != null && chip(`t${s.tier}`, "dim"), chip(s.kind, "dim"),
       mine && (rec ? chip(`finished: ${rec.time}`, "lib-won", rec.label || "") : chip("not finished", "dim")),
-      el("span", "lib-do", join));
+      here.length > 0 && chip(`★ ${here.map((f) => f.who).join(", ")}`, "srv-friends", `you follow ${here.length > 1 ? "them" : "this player"}`), el("span", "lib-do", join));
   }));
   if (had) $("servers").querySelector(`[data-at="${had}"]`)?.focus();
 }
 async function look() {
   try {
-    ({ servers: list, at } = await ask("/__app/servers"));
+    ({ servers: list, friends, at } = await ask("/__app/servers"));
     draw();
     if (!list.length) $("servers-note").textContent = "ksf doesn't say which servers it has right now";
   } catch (err) {

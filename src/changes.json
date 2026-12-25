@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.14.0",
+    "date": "2026-12-25",
+    "changes": [
+      "see who you follow is on a ksf server right now: at the top of the following page and on the ksf servers page, with the map and a join button. you also get a notification when somebody gets on.",
+      "new page: your level. the group you usually get on linear and staged maps, short and long ones and every tier, and what holds you back the most, on momentum mod and ksf.",
+      "on the same page: old pbs you'd beat now, with about the time and points you'd get.",
+      "the second screen says what to go for next on the map you're on: the time for the next group and the top 10. on ksf the groups are estimates.",
+      "watch a map: you're told when somebody sets a new record on it, on momentum mod or ksf. there's a button on a map's page, and a box to tick on your map lists for all the maps in one.",
+      "a points goal says when you'll get there at the pace of your last four weeks."
+    ]
+  },
+  {
     "version": "1.13.9",
     "date": "2026-12-24",
     "changes": [

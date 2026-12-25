@@ -185,3 +185,19 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-moment-row .more { margin: 0; }
 .app-moment-row span { flex: 1; }
 .diary-moment { white-space: normal; }
+/* your level (level-page.js) */
+#level-game { margin: 10px 0; }
+.level-say { margin: 6px 0; font-size: 14px; line-height: 1.5; }
+.level-title { margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.level-name { flex: 0 1 260px; }
+.level-name small { display: block; font-size: 12px; color: var(--muted); }
+/* when a goal is reached (goals-page.js) */
+.goal-pace { color: #e889d8; }
+/* who I follow and is on ksf now (following-page.js, servers-page.js), and watching a map (records-page.js) */
+.app-online { margin: 14px 0; }
+.app-online[hidden] { display: none; }
+.app-online-dot { color: #7ee08a; font-size: 10px; }
+.app-online .mm-vs-go { text-decoration: none; }
+.srv-friends { color: #7ee08a; }
+.app-listed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.app-listed .more { margin: 0; }

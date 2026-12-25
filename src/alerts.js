@@ -1,11 +1,15 @@
 // What the app says by itself, as notifications of the computer, also while only its tray icon is there: new pbs of the
-// players followed, a record or top 10 place of mine that's gone, goals that are done, new maps, and ksf servers playing a
-// map to go for. Everything is asked and worked out here (Momentum Mod, ksf.surf, the app's own database), never on the site.
-import { GAMES, keyOf } from "./following.js";
-import { joinable } from "./servers.js";
+// players followed and when they get on ksf, a record or top 10 place of mine that's gone, new records on maps I watch, goals
+// that are done, new maps, and ksf servers playing a map to go for. Everything is asked and worked out here (Momentum Mod,
+// ksf.surf, the app's own database), never on the site.
+import { GAMES, keyOf, steam64 } from "./following.js";
+import { clock } from "./clock.js";
+import { friendsOn, joinable } from "./servers.js";
 
 const MINUTE = 60000, SERVERS_EVERY = 5 * MINUTE, MINE_EVERY = 30 * MINUTE;
 const AGAIN = 3 * 3600000; // the same map on the same server
+const GONE = 45 * MINUTE; // somebody who was on ksf less than this ago hasn't just got on
+const RECORDS = 120, HAIR = 0.0015; // maps watched that are looked at in one go, on each game · (ksf's records come rounded)
 const TOP = 10, AT_ONCE = 3; // (more than that at once: one notification for all of them)
 const NAMES = { momentum: "momentum mod", ksf: "ksf" };
 const short = (s) => `${Math.abs(s).toFixed(3).replace(/\.?0+$/, "")} s`;
@@ -43,9 +47,10 @@ export class Alerts {
   // tops(ids): my places on Momentum's leaderboards → [{ id, map, rank }] (rank null: not on it any more), for the maps
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
   // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
-  // lists: my own lists of maps (src/lists.js)
-  constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, now = Date.now }) {
-    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, now });
+  // lists: my own lists of maps, and the ones I watch (src/lists.js) · online(): the text of ksf's servers page
+  // records({ momentum: maps, ksf: maps }): who has the record on these now (src/worker.js)
+  constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, online = null, records = null, now = Date.now }) {
+    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, online, recordsOn: records, now });
     this.busy = new Set();
     this.looked = -Infinity; // for new maps
   }
@@ -56,16 +61,18 @@ export class Alerts {
       setInterval(go, every).unref?.();
     };
     each("onServers", 20000, SERVERS_EVERY);
+    each("friends", 25000, 3 * MINUTE);
     each("places", 90000, MINE_EVERY);
+    each("records", 120000, MINE_EVERY);
     each("goals", 60000, MINE_EVERY);
     each("maps", 40000, MINE_EVERY);
   }
   // (one that's slow isn't started twice; one that failed is tried again the next time)
-  async #once(what) {
+  async #once(what, how) {
     if (this.busy.has(what)) return;
     this.busy.add(what);
     try {
-      await this[what]();
+      await this[what](how);
     } catch (err) {
       console.error(`alerts (${what}):`, err.message);
     } finally {
@@ -109,6 +116,54 @@ export class Alerts {
         open: "/surf?following",
       });
     }
+  }
+
+  // ── the players followed getting on a ksf server ── (told: when each was last seen there)
+  async friends() {
+    const me = this.settings.get("me")?.steam, people = this.following.people.filter((p) => p.steam);
+    if (!this.online || !people.length || !this.on("friends")) return;
+    const text = await this.online(), there = friendsOn(text, people, keyOf, this.now()), mine = me && friendsOn(text, [{ steam: me, name: "" }], () => "", this.now())[0]?.address;
+    const told = this.#told("friends"), next = Object.fromEntries(Object.entries(told).filter(([, at]) => this.now() - at < GONE));
+    // (with me on the same server: I know)
+    const fresh = there.filter((p) => next[p.key] == null && p.address !== mine);
+    for (const p of there) next[p.key] = this.now();
+    if (JSON.stringify(next) !== JSON.stringify(told)) this.#tell("friends", next);
+    if (fresh.length > AT_ONCE) return this.tell({ title: `${fresh.length} players you follow are on ksf`, body: fresh.map((p) => `${p.who}: ${p.map}`).join(", ").slice(0, 200), open: "/surf?following" });
+    for (const p of fresh) {
+      const can = joinable(p);
+      this.tell({ title: `${p.who} is on ksf`, body: `${p.map}${p.tier == null ? "" : ` (t${p.tier})`} on ${p.name}${p.players == null ? "" : ` · ${p.players} player${p.players === 1 ? "" : "s"}`}`, open: "/surf?following", ...(can && { join: p.address }) });
+    }
+  }
+
+  // ── new records on the maps I watch ── (told: each game's maps → { time: the record when it was looked at, at: when })
+  // look: only what isn't known yet, so that what's new is from now on (a map was just added)
+  async records({ look = false } = {}) {
+    const wanted = this.lists?.watched;
+    if (!wanted || !this.recordsOn || !this.on("records") || !GAMES.some((g) => wanted[g].size)) return;
+    const was = this.#told("records"), known = (g, map) => was[g]?.[map];
+    // (the ones that weren't looked at for the longest first)
+    const now = await this.recordsOn(Object.fromEntries(GAMES.map((g) => [g, [...wanted[g].keys()].filter((m) => !look || !known(g, m)).sort((a, b) => (known(g, a)?.at || 0) - (known(g, b)?.at || 0)).slice(0, RECORDS)])));
+    const next = {}, me = this.settings.get("me"), news = [];
+    for (const g of GAMES) {
+      next[g] = Object.fromEntries(Object.entries(this.#told("records")[g] || {}).filter(([m]) => wanted[g].has(m)));
+      for (const [map, r] of Object.entries(now?.[g] || {})) {
+        if (!r) continue;
+        const before = next[g][map];
+        next[g][map] = { time: r.time, at: this.now() };
+        // (a record that got slower was taken away)
+        if (!before || r.time > before.time - HAIR) continue;
+        // (ksf's list of maps doesn't say who: its leaderboard does)
+        const [top] = g === "ksf" ? (await this.ask(`/api/surf?ksf-board=${encodeURIComponent(map)}&now=1`).catch(() => null))?.rows || [] : [], who = top && top.time < r.time + HAIR ? top : null;
+        if (g === "ksf" ? who && me?.steam && steam64(who.steam) === me.steam : me && r.user === me.id) continue;
+        news.push({ game: g, map, time: r.time, name: r.name || who?.player || "", before: before.time, from: wanted[g].get(map) });
+      }
+    }
+    this.#tell("records", next);
+    if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new records on maps you watch`, body: news.map((r) => r.map).join(", ").slice(0, 200), open: "/surf?map-lists" });
+    for (const r of news) this.tell({ title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf/ksf-maps?q=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
+  }
+  watching() {
+    return this.#once("records", { look: true });
   }
 
   // ── my records and top 10 places ──

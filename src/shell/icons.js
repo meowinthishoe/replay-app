@@ -7,6 +7,7 @@ const ICONS = {
   lists: "M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
   points: "M2 12.5 6 8l3 2.5 5-6.5M10.5 4H14v3.5",
   risk: "M8 2 14.5 13.5h-13zM8 6.5v3.2M8 11.6h.01",
+  level: "M2 13.5h3V10H2zM6.5 13.5h3v-7h-3zM11 13.5h3v-11h-3z",
   replays: "M2 3h12v10H2zM6.7 5.8v4.4L10.3 8z",
   faster: "M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z",
   diary: "M4 2h9v12H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 2ZM5.5 2v12M8 5.5h2.5M8 8h2.5",

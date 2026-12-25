@@ -1,7 +1,9 @@
 // The second screen (/surf?second-screen): the last run, what it lost and what's next, big, updated by itself. Or ksf: the
 // map of the server I'm on with my times there, and my new pbs (src/ksf-now.js: ksf doesn't keep other runs). In its own
 // window, or in OBS from this computer (src/overlay.js), so it has nothing to press.
+import { groupEnd, groupEnds } from "/surf-ksf.js";
 import { clock } from "/__app/clock.js";
+import { targets } from "/__app/level.js";
 
 const box = document.getElementById("screen"), EVERY = 3000;
 const el = (tag, className = "", ...kids) => {
@@ -19,9 +21,16 @@ const vs = (v, text) => v != null && el("span", v <= 0 ? "won" : "lost", signed(
 const quiet = (text) => el("p", "quiet", text);
 const row = (r) => el("li", "", el("span", "", `${r.map}${trackName(r.track)}`), el("b", "", clock(r.time)));
 
+// the next times to go for on this map. mine: { secs, label }, or null: not finished yet
+function goFor(game, reach, mine) {
+  const all = reach ? targets(game, reach, mine, { groupEnd, groupEnds }) : [];
+  if (!all.length) return null;
+  return el("ul", "next", ...all.map((t) => el("li", "", el("span", "", t.name, el("small", "", t.about ? " at about " : " at "), clock(t.at)), el("b", "", t.gap == null ? "" : `${t.gap.toFixed(3)} to go`))));
+}
+
 // ── ksf ──
 const away = (k) => (!k ? "ksf goes by your steam account: say who you are in the app first" : k.error ? (/played on ksf/.test(k.error) ? "no times of yours on ksf yet" : "ksf isn't answering right now, trying again in a bit") : !k.ready ? "looking up your times on ksf…" : null);
-function drawKsf(k, parts, list) {
+function drawKsf(k, parts, list, reach) {
   const { on, last, session: s, stats } = k || {}, say = away(k);
   if (on) {
     const { pb } = on;
@@ -30,6 +39,7 @@ function drawKsf(k, parts, list) {
       quiet([`on ksf ${on.server}`, on.players != null && many(on.players, "player"), on.left != null && `${on.left || "under 1"} min left`].filter(Boolean).join(" · ")),
       !on.known ? quiet(say) : pb ? el("p", "time", clock(pb.time)) : el("p", "tag", "not finished yet"),
       pb && el("p", "vs", el("span", "", pb.label || "", el("small", "", " your pb")), pb.vsWr > 0 && vs(pb.vsWr, "wr")),
+      on.known && goFor("ksf", reach, pb && { secs: pb.time, label: pb.label }),
       on.worst && el("p", "worst", `furthest from the wr on${trackName(on.worst.track)}: `, el("b", "lost", signed(on.worst.vsWr))),
       quiet([on.stages && `${on.stages[0]} of ${many(on.stages[1], "stage")}`, on.bonuses && `${on.bonuses[0]} of ${on.bonuses[1]} bonus${on.bonuses[1] === 1 ? "" : "es"}`].filter(Boolean).join(" and ") + (on.stages || on.bonuses ? " done" : "") + (pb?.runs ? `${on.stages || on.bonuses ? " · " : ""}finished ${pb.runs === 1 ? "once" : `${pb.runs} times`}` : ""))));
   }
@@ -49,7 +59,7 @@ function drawKsf(k, parts, list) {
 function draw(d) {
   const { last, session, tonight, practice } = d, parts = [];
   const list = (title, rows, always = false) => (rows.length || always) && parts.push(el("section", "", el("h2", "", title), el("ul", "", ...rows)));
-  if (d.game === "ksf") drawKsf(d.ksf, parts, list);
+  if (d.game === "ksf") drawKsf(d.ksf, parts, list, d.reach);
   else if (!last) parts.push(el("p", "quiet", "your runs show up here as you finish them. the game has to save a replay of them. on a ksf server, your times there do"));
   else {
     parts.push(el("section", "",
@@ -57,6 +67,8 @@ function draw(d) {
       el("p", "time", clock(last.time)),
       (last.isWr || last.isPb) && el("p", "tag", last.isWr ? "the wr!" : "new pb"),
       el("p", "vs", vs(last.vsPb, last.isPb ? "old pb" : "pb"), vs(last.vsWr, "wr")),
+      // (against my pb, which this run can be)
+      last.pb != null && goFor("momentum", d.reach, { secs: last.pb }),
       last.worst && el("p", "worst", `most lost ${/^to /.test(last.worst.label) ? `on the way ${last.worst.label}` : `in ${last.worst.label}`}: `, el("b", "lost", signed(last.worst.lost)), ` vs ${last.worst.vs}`),
       last.best != null && last.best < last.time - 5e-4 && el("p", "quiet", `your best parts add up to ${clock(last.best)}`)));
   }

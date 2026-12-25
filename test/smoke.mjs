@@ -254,6 +254,21 @@ try {
     if (/object/.test(await page(`document.getElementById("rivals").textContent`))) throw new Error("the times aren't times");
     await shoot("rivals");
   });
+  await step("my level on both games, and watching a map", async () => {
+    await nav("level");
+    for (const game of [0, 1]) {
+      await page(`document.querySelectorAll("#level-game button")[${game}].click()`);
+      await until("my level", () => page(`document.getElementById("old-note").textContent !== ""`), 120000);
+      const said = await page(`document.querySelector("main").innerText`);
+      if (/NaN|undefined|null|couldn't/.test(said)) throw new Error(said.slice(0, 500));
+      await shoot(`level-${game ? "ksf" : "momentum"}`);
+    }
+    await nav("lists");
+    await until("the box", () => page(`document.getElementById("watch-note").textContent !== ""`));
+    await page(`(() => { const box = document.getElementById("watch-map"); box.value = "mesa"; box.form.requestSubmit(); })()`);
+    await until("a map that's watched", () => page(`/surf_mesa/.test(document.getElementById("watch").textContent)`));
+    await until("its records learned", () => JSON.parse(readFileSync(join(data, "settings.json"), "utf8")).told?.records?.momentum?.surf_mesa?.time > 0, 120000);
+  });
   await step("the points plan on both games, places at risk and my own lists", async () => {
     await nav("points");
     const planned = () => until("a plan", () => page(`document.getElementById("plan-note").textContent !== "" && !/^looking/.test(document.getElementById("plan-note").textContent)`), 120000);
