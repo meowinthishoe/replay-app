@@ -33,7 +33,16 @@ if (role === "maps") {
   };
 } else if (role === "runs") {
   const { studyRun } = await import("./study-run.js");
-  handle = async ({ path, wr, join }) => {
+  handle = async ({ path, wr, join, ported }) => {
+    // (is there a newer version of a ported map: src/ported.js)
+    if (ported) {
+      const { look, porter } = await import("./ported.js"), get = async (url) => {
+        const res = await out(url, { signal: AbortSignal.timeout(20000) });
+        if (!res.ok) throw Object.assign(new Error(`momentum mod answered ${res.status}`), { status: res.status });
+        return res.json();
+      };
+      return look(ported, await porter({ get, API: "https://api.momentum-mod.org/v1" }));
+    }
     // (the files of my best stages → one replay, kept like a downloaded one)
     if (join) {
       const { join: joined } = await import("./join.js"), read = new Map();
@@ -294,7 +303,7 @@ if (role === "maps") {
     // the times at these places: [{ id: a map's, rank }] → the times, null where it couldn't be looked up (src/level-page.js)
     timesAt: ({ asks }) => Promise.all(asks.map(({ id, rank }) => worth.timeAt(id, rank).catch(() => null))),
     // the records on these maps now → { momentum: { map: { time, user, name } }, ksf: { map: { time } } }, null where the map isn't there or couldn't be asked
-    recordsOn: (maps) => background.run(true, () => recordsOn(maps, { get, idOf: mapIds(), ids: watched, ksfMaps: async () => {
+    recordsOn: ({ soon = false, ...maps }) => (soon ? (does) => does() : (does) => background.run(true, does))(() => recordsOn(maps, { get, idOf: mapIds(), ids: watched, ksfMaps: async () => {
       const res = await out(KSF_MAPS, { headers: { RSC: "1" }, signal: AbortSignal.timeout(30000) });
       if (!res.ok) throw new Error(`ksf.surf answered ${res.status}`);
       return res.text();

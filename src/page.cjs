@@ -73,6 +73,7 @@ if (window === window.top) {
         Object.assign(document.createElement("a"), { href: url, download: zip.download }).click();
         r = await end;
       }
+      if (r?.map) dispatchEvent(new Event("app-ported"));
       if (!now()) return;
       if (!r?.map) {
         fresh();

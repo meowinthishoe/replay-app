@@ -1,11 +1,12 @@
 // Tonight (/surf?tonight): a short list of maps to play, ticked off as they're done, and what was played, as a picture to
 // share. What's in both is worked out in src/session.js.
-import { isTonight, long, pickFrom, sessions } from "/__app/session.js";
+import { isTonight, long, pickFrom, secsOf, sessions } from "/__app/session.js";
 import { groupEnd, groupEnds, recommend as ksfRecommend } from "/surf-ksf.js";
 import { stagesLeft } from "/surf-depth.js";
 import { $, INK, ask, board, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { SYS, SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
+import { forTwo } from "/__app/two.js";
 
 const { app } = document.documentElement.dataset;
 const NAMES = { momentum: "momentum mod", ksf: "ksf" };
@@ -75,12 +76,27 @@ const FROM = {
     };
   },
 };
+// ── for two ── with somebody I follow: { key, name, momentum: their id, ksf: their steam }, or null: just me
+let withWho = null;
+const both2 = (maps) => (maps || []).filter((m) => typeof m.diff === "number").map((m) => ({ map: m.map, tier: m.tier, diff: m.diff, me: secsOf(m.me?.time ?? m.me) })), names = (...lists) => new Set(lists.flat().map((m) => m.map.toLowerCase()));
+const TWO = {
+  async momentum(p, only) {
+    const [d, all] = await Promise.all([ask(`/api/surf?compare=${encodeURIComponent(p.momentum)}`), ask("/api/surf?maps=1")]), v = d.versus;
+    return forTwo({ all: all.maps.filter((m) => m.ranked), me: names(v.maps, v.onlyMine), them: names(v.maps, v.onlyTheirs), both: both2(v.maps) }, { name: p.name, game: "momentum", only });
+  },
+  async ksf(p, only) {
+    const [d, all] = await Promise.all([ask(`/api/surf?ksf=${encodeURIComponent(p.ksf)}&vs=1`), ksfRecords()]);
+    return forTwo({ all: all.maps.map((m) => ({ map: m.map, tier: m.tier, finishers: m.fin })), me: names(all.maps.filter((m) => m.time)), them: names(d.maps.list), both: both2(d.vs.maps) }, { name: p.name, game: "ksf", only });
+  },
+};
 let making = 0;
 async function make() {
-  const own = listOf(from), b = $("list-new"), mine = ++making, games = own ? [own.game] : from === "both" ? ["momentum", "ksf"] : [from];
+  const own = listOf(from), b = $("list-new"), mine = ++making, p = withWho, picked = own ? [own.game] : from === "both" ? ["momentum", "ksf"] : [from], known = (g) => !p || p[g] != null;
+  // (with somebody who's only on the other game: that one)
+  const games = picked.some(known) || own ? picked.filter(known) : ["momentum", "ksf"].filter(known);
   b.disabled = true;
-  $("list-note").textContent = "picking maps…";
-  const kinds = await Promise.all(games.map((g) => (own ? { goals: own.maps.map((map) => ({ map, game: g, why: `from “${own.name}”` })) } : FROM[g]().catch(() => ({})))));
+  $("list-note").textContent = p ? `picking maps for you and ${p.name}… the first time can take a while` : "picking maps…";
+  const kinds = await Promise.all(games.map((g) => (p ? TWO[g](p, own && names(own.maps.map((map) => ({ map })))).catch(() => ({})) : own ? { goals: own.maps.map((map) => ({ map, game: g, why: `from “${own.name}”` })) } : FROM[g]().catch(() => ({})))));
   if (mine !== making) return; // (another game was picked meanwhile)
   const made = pickFrom(Object.fromEntries(games.map((g, i) => [g, kinds[i]])), turn++);
   b.disabled = false;
@@ -91,6 +107,7 @@ async function make() {
       ask("/__app/tonight", { items: [] }).catch(none);
     }
     drawList();
+    if (p) return void ($("list-note").textContent = games.length ? `couldn't find maps for you and ${p.name} right now` : `${p.name} isn't known on ${NAMES[own.game]}, and that's what “${own.name}” is for`);
     return void ($("list-note").textContent = `couldn't find ${from === "both" ? "" : `${NAMES[from]} `}maps for a list right now, try again in a bit`);
   }
   list = { items: made };
@@ -110,6 +127,16 @@ function drawFrom() {
   });
 }
 $("list-new").addEventListener("click", make);
+ask("/__app/following").then(({ people }) => {
+  const who = people.map((p) => ({ key: p.key, name: p.name, momentum: p.id ?? null, ksf: p.steam ?? null }));
+  $("list-with").hidden = !who.length || app === "nobody";
+  choices($("list-with"), [["", "just me"], ...who.map((p) => [p.key, `with ${p.name}`])], "", (key) => {
+    if (key === (withWho?.key || "")) return;
+    withWho = who.find((p) => p.key === key) || null;
+    turn = 0;
+    make();
+  });
+}, none);
 
 // ── what was played ──
 const label = (p) => (p.rank === 1 ? "wr" : p.rank && p.rank <= 10 ? `#${p.rank}` : p.group || (p.rank ? `#${fmt(p.rank)}` : ""));

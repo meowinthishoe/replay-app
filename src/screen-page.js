@@ -72,12 +72,15 @@ function draw(d) {
       last.worst && el("p", "worst", `most lost ${/^to /.test(last.worst.label) ? `on the way ${last.worst.label}` : `in ${last.worst.label}`}: `, el("b", "lost", signed(last.worst.lost)), ` vs ${last.worst.vs}`),
       last.best != null && last.best < last.time - 5e-4 && el("p", "quiet", `your best parts add up to ${clock(last.best)}`)));
   }
+  // (right under the map. They're mine: not on a stream)
+  if (d.note && !inObs) parts.splice(1, 0, el("section", "", el("h2", "", "your notes on it"), el("p", "note", d.note)));
   if (session) list(`this session: ${many(session.runs, "run")} on ${many(session.maps, "map")}${session.bestsN ? `, ${many(session.bestsN, "new best")}` : ""}`, session.bests.map(row), true);
   list("tonight", tonight.map((x) => el("li", x.done ? "done" : "", el("span", "", x.map), el("span", "", x.done ? "done" : "to go"))));
   list("to practice", practice.map((x) => el("li", "", el("span", "", `${x.map}, ${x.label}`), el("span", "", `under ${clock(x.goal)}`))));
   box.replaceChildren(...parts);
 }
 let was = "", timer = 0;
+const inObs = document.documentElement.classList.contains("obs");
 async function look() {
   clearTimeout(timer);
   // (hidden with its keys: nothing is asked for until it's back. OBS knows best itself)

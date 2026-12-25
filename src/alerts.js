@@ -48,7 +48,7 @@ export class Alerts {
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
   // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
   // lists: my own lists of maps, and the ones I watch (src/lists.js) · online(): the text of ksf's servers page
-  // records({ momentum: maps, ksf: maps }): who has the record on these now (src/worker.js)
+  // records({ momentum: maps, ksf: maps }, soon): who has the record on these now, soon: before other work (src/worker.js)
   constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, online = null, records = null, now = Date.now }) {
     Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, online, recordsOn: records, now });
     this.busy = new Set();
@@ -78,6 +78,7 @@ export class Alerts {
     } finally {
       this.busy.delete(what);
     }
+    if (what === "records" && !how && this.again) await this.watching();
   }
   on(what) {
     return this.settings.get("alerts")?.[what] !== false;
@@ -142,7 +143,7 @@ export class Alerts {
     if (!wanted || !this.recordsOn || !this.on("records") || !GAMES.some((g) => wanted[g].size)) return;
     const was = this.#told("records"), known = (g, map) => was[g]?.[map];
     // (the ones that weren't looked at for the longest first)
-    const now = await this.recordsOn(Object.fromEntries(GAMES.map((g) => [g, [...wanted[g].keys()].filter((m) => !look || !known(g, m)).sort((a, b) => (known(g, a)?.at || 0) - (known(g, b)?.at || 0)).slice(0, RECORDS)])));
+    const now = await this.recordsOn(Object.fromEntries(GAMES.map((g) => [g, [...wanted[g].keys()].filter((m) => !look || !known(g, m)).sort((a, b) => (known(g, a)?.at || 0) - (known(g, b)?.at || 0)).slice(0, RECORDS)])), look);
     const next = {}, me = this.settings.get("me"), news = [];
     for (const g of GAMES) {
       next[g] = Object.fromEntries(Object.entries(this.#told("records")[g] || {}).filter(([m]) => wanted[g].has(m)));
@@ -162,8 +163,13 @@ export class Alerts {
     if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new records on maps you watch`, body: news.map((r) => r.map).join(", ").slice(0, 200), open: "/surf?map-lists" });
     for (const r of news) this.tell({ title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf/ksf-maps?q=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
   }
-  watching() {
-    return this.#once("records", { look: true });
+  // (while the ones there are being looked at: right after)
+  async watching() {
+    if (this.busy.has("records")) return void (this.again = true);
+    do {
+      this.again = false;
+      await this.#once("records", { look: true });
+    } while (this.again);
   }
 
   // ── my records and top 10 places ──

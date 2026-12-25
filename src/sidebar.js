@@ -13,6 +13,7 @@ export const PAGES = [
   page("risk", "places at risk", "/surf?at-risk"),
   page("level", "your level", "/surf?my-level"),
   page("diary", "map diary", "/surf?diary"),
+  page("week", "your week", "/surf?my-week"),
   page("year", "your year", "/surf?year"),
   // (what both games have is in the same order, so it stays put when they're switched)
   page("stats", "my stats", "/surf", "momentum"),

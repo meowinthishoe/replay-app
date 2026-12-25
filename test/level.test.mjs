@@ -119,6 +119,15 @@ test("alerts: a new record on a map I watch, but not mine, and not the one there
   world.asked = [];
   await a.records({ look: true });
   assert.deepEqual([world.asked, said.length], [[{ momentum: ["surf_b"], ksf: ["surf_b"] }], 2]);
+  // one that's added while the others are being looked at: right after
+  const ask = a.recordsOn, soon = [];
+  a.recordsOn = async (maps, first) => (soon.push([maps.momentum, first]), first && soon.length === 1 && (lists.do({ watch: "surf_c", on: true }), await a.watching()), ask(maps));
+  lists.do({ watch: "surf_d", on: true });
+  await a.watching();
+  assert.deepEqual([soon.length, soon[0], soon[1][1]], [2, [["surf_d"], true], true]);
+  assert.ok(soon[1][0].includes("surf_c"));
+  for (const m of ["surf_c", "surf_d"]) lists.do({ watch: m, on: false });
+  a.recordsOn = ask;
   // one that isn't watched any more is forgotten
   lists.do({ watch: "surf_a", on: false });
   await a.records();

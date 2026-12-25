@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-12-25",
+    "changes": [
+      "your notes from the map diary show on the second screen when you're on that map, on momentum mod and ksf. they're not in OBS.",
+      "tonight for two: pick somebody you follow and get maps neither of you has finished, and ones where your times are close.",
+      "new page: your week. points, runs, new pbs and the groups you moved up, next to the week before, with a picture to share.",
+      "port to momentum tells you when a map you ported has a newer version or newer timer zones, with a button that updates it. it looks once a day.",
+      "fixed: when the site ksf's maps are downloaded from was down, no map could be ported at all. the ones momentum mod has work now."
+    ]
+  },
+  {
     "version": "1.14.0",
     "date": "2026-12-25",
     "changes": [
