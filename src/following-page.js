@@ -84,7 +84,7 @@ function ksfButton(head) {
 // ── the cards ──
 function ago(ms) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
-  for (const [each, word] of [[86400 * 365, "year"], [86400 * 30, "month"], [86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= each) return `${Math.floor(s / each)} ${word}${s >= each * 2 ? "s" : ""} ago`;
+  for (const [each, word] of [[86400 * 365, "y"], [86400 * 30, "mo"], [86400, "d"], [3600, "h"], [60, "min"]]) if (s >= each) return `${Math.floor(s / each)} ${word} ago`;
   return "just now";
 }
 const short = (secs) => `${secs.toFixed(3).replace(/\.?0+$/, "")} s`;
@@ -117,31 +117,55 @@ function pb(p, r, lead) {
   let vs = null;
   if (app !== "nobody" && typeof r.vs?.diff === "number") {
     const d = r.vs.diff;
-    vs = d > 0 ? chip(`beat my time by ${short(d)}`, "surf-follow-beat") : d < 0 ? chip(`${short(-d)} behind my time`, "dim") : chip("tied my time", "dim");
+    vs = d > 0 ? chip(`beat me by ${short(d)}`, "surf-follow-beat") : d < 0 ? chip(`${short(-d)} behind me`, "dim") : chip("tied my time", "dim");
     vs.title = `${r.time} vs my ${r.vs.time}`;
   }
   const line = (...kids) => el("div", "surf-follow-line", ...kids.filter(Boolean));
   if (lead) {
     const watch = r.game === "momentum" && okay && link("app-watch", "watch ▶", `/replay/${r.map.toLowerCase()}?user=${p.id}`, "their replay, in 3d");
-    li.append(pic, el("div", "surf-follow-body", line(map, r.tier != null && chip(`t${r.tier}`, "dim"), r.beta && chip("beta", "dim")), line(time, place), ...(vs ? [line(vs)] : []), line(when, watch)));
+    li.append(pic, el("div", "surf-follow-body", line(map, r.tier != null && chip(`t${r.tier}`, "dim"), r.beta && chip("beta", "dim"), when), line(time, place, vs, watch)));
   } else {
     if (vs) li.title = vs.textContent;
     li.append(pic, el("div", "surf-follow-body", line(map, time, place, when)));
   }
   return li;
 }
+const NEW = 4, opened = new Set(); // new pbs of a game on a card at first (without any: only the newest one) · the games whose others are open, too
 function game(p, g) {
   const who = encodeURIComponent(g.game === "ksf" ? p.steam : p.id);
   const stats = g.game === "ksf" ? `/surf?ksf=player&ksf-stats=${who}` : `/surf?stats=${who}&alone`, compare = g.game === "ksf" ? `/surf?ksf=compare&ksf-compare=${who}` : `/surf?compare=${who}&alone`;
   const head = el("div", "app-follow-game", el("h4", "", NAMES[g.game]), link("surf-follow-act", "stats", stats, `${p.name}'s ${NAMES[g.game]} stats`));
   if (app !== "nobody") head.append(link("surf-follow-act", "compare", compare, `${p.name} and me on ${NAMES[g.game]}`));
-  const list = el("ul", "surf-follow-pbs");
-  if (!g.pbs.length) list.append(el("li", "surf-follow-note", g.waiting ? "looking for their pbs…" : g.failed ? "couldn't look for their pbs right now :(" : "no surf pbs yet"));
-  g.pbs.forEach((r, i) => {
-    if (g.news && i === g.news) list.append(el("li", "surf-follow-earlier", "before that"));
-    list.append(pb(p, r, i === 0));
+  const list = el("ul", "surf-follow-pbs"), at = `${p.key} ${g.game}`, few = g.news ? Math.min(g.news, NEW) : 1, left = g.pbs.length - few;
+  // (nothing to list: said beside the game's name)
+  if (!g.pbs.length) head.firstChild.append(el("span", "app-follow-none", ` · ${g.waiting ? "looking…" : g.failed ? "couldn't look now :(" : "no pbs yet"}`));
+  const more = button("surf-follow-act", "", () => {
+    if (!opened.delete(at)) opened.add(at);
+    draw();
   });
+  more.dataset.at = `more ${at}`;
+  const draw = () => {
+    const all = opened.has(at), shown = all ? g.pbs : g.pbs.slice(0, few);
+    more.textContent = all ? "less" : g.news > few ? `+${g.news - few} new` : `+${left} more`;
+    more.title = all ? "only the newest" : `${left} more of ${p.name}'s pbs on ${NAMES[g.game]}`;
+    more.setAttribute("aria-label", more.title);
+    more.setAttribute("aria-expanded", String(all));
+    list.replaceChildren(...shown.flatMap((r, i) => [g.news && i === g.news && el("li", "surf-follow-earlier", "before that"), pb(p, r, i === 0)].filter(Boolean)));
+  };
+  draw();
+  if (left > 0) head.firstChild.after(more);
   return el("section", "", head, list);
+}
+// (on their own page it's said, with a way back)
+let tell = null;
+async function leave(p) {
+  const { seen } = now.list?.find((x) => (p.id != null && x.id === p.id) || (p.steam && x.steam === p.steam)) || {};
+  try {
+    await say({ unfollow: p.key });
+    tell?.(`you don't follow ${p.name} any more. `, button("more", "[undo]", () => say({ follow: { id: p.id, steam: p.steam, name: p.name, avatar: p.avatar, seen } }).then(() => tell(`you follow ${p.name} again`), () => tell("couldn't do that, try again"))));
+  } catch {
+    tell?.("couldn't do that, try again");
+  }
 }
 function card(p) {
   const li = el("li", `surf-follow-who${p.news ? " has-new" : ""}`), top = el("div", "surf-follow-top");
@@ -154,7 +178,7 @@ function card(p) {
   }
   name.append(el("span", "surf-follow-alias", p.name));
   name.dataset.at = p.key;
-  const un = button("more surf-follow-un", "", () => say({ unfollow: p.key }).catch(() => {}));
+  const un = button("more surf-follow-un", "", () => leave(p));
   un.append(el("span", "mm-follow-star", "★"), el("span", "surf-follow-un-text", " unfollow"));
   un.setAttribute("aria-label", `unfollow ${p.name}`);
   un.dataset.at = `un ${p.key}`;
@@ -230,15 +254,16 @@ function online(list) {
 // ── /surf?following: who to follow ──
 function form() {
   const q = $("follow-q"), note = $("follow-say"), picks = $("follow-picks"), go = $("follow-form").querySelector("button");
-  const tell = (text) => {
-    note.textContent = text;
-    note.hidden = !text;
+  tell = (...what) => {
+    note.replaceChildren(...what);
+    note.hidden = !note.textContent;
   };
   let asked = 0;
   const follow = async (who) => {
-    const mine = ++asked;
+    const mine = ++asked, inPicks = picks.contains(document.activeElement);
     go.disabled = true;
     picks.hidden = true;
+    if (inPicks) q.focus(); // (what was pressed is gone)
     tell("looking…");
     const said = await say({ follow: who }).catch(() => ({ error: "couldn't look that up, try again" }));
     if (mine !== asked) return;
@@ -264,7 +289,10 @@ function form() {
   };
   $("follow-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
-    if (!go.disabled) follow(q.value);
+    if (go.disabled) return;
+    if (q.value.trim()) return follow(q.value);
+    tell("put in a name, a link to their profile or a steam id");
+    q.focus();
   });
   q.focus();
 }
@@ -288,5 +316,9 @@ export function start() {
   }
   addEventListener("app-following", () => say().catch(() => {}));
   // (the first time: who was followed before the app kept the list)
-  say("following" in document.documentElement.dataset ? null : { import: stored() }).catch(() => {});
+  const first = () => say("following" in document.documentElement.dataset ? null : { import: stored() });
+  first().catch(() => {
+    if (!own) return;
+    tell("couldn't get who you follow. ", button("more", "[try again]", () => first().then(() => tell(""), () => {})));
+  });
 }

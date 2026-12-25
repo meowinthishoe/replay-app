@@ -74,6 +74,8 @@ test("tier planner: what's left, the easiest first", () => {
   const t = tiers([{ map: "a", tier: 1, done: true }, { map: "b", tier: 2, done: false, finishers: 5 }, { map: "c", tier: 2, done: false, finishers: 50 }, { map: "d", tier: 2, done: true }, { map: "e", tier: null }, { map: "f", tier: 3, rating: 3.8, finishers: 9 }, { map: "g", tier: 3, rating: 3.1, finishers: 1 }]);
   assert.deepEqual(t.map((x) => [x.tier, x.done, x.total, x.left.map((m) => m.map).join("")]), [[1, 1, 1, ""], [2, 1, 3, "cb"], [3, 0, 2, "gf"]]);
   assert.equal(nextTier(t), 2);
+  // (one nobody rated on ksf isn't the easiest)
+  assert.equal(tiers([{ map: "a", tier: 1, rating: null, finishers: 9 }, { map: "b", tier: 1, rating: 1.9 }, { map: "c", tier: 1, rating: 1.2 }])[0].left.map((m) => m.map).join(""), "cba");
   assert.equal(nextTier([]), null);
 });
 
@@ -133,6 +135,9 @@ test("notifications are kept, new until they've been looked at", () => {
   assert.equal(n.unseen, 2);
   assert.deepEqual(n.view().list.map((x) => [x.title, x.open, x.quiet, x.isNew]), [["two", null, true, true], ["one", "/surf?rivals", false, true]]);
   assert.deepEqual(new Notices({ file, now: () => now }).view().list.map((x) => x.isNew), [false, false]);
+  // (what surfport's leads to is a page of the app's too)
+  for (const open of ["/port", "/port?map=surf_a", "/portal"]) n.add({ title: "x", open });
+  assert.deepEqual(n.list.slice(0, 3).map((x) => x.open), [null, "/port?map=surf_a", "/port"]);
   for (let i = 0; i < 250; i++) n.add({ title: String(i) });
   assert.equal(n.list.length, 200);
   assert.deepEqual(n.view({ clear: true }), { list: [] });
@@ -155,6 +160,9 @@ test("a backup by itself: one a week, the last five, and only when it can be mad
   writeFileSync(join(dir, "surf backup 2027-01-01.json"), "{}");
   now += 7 * DAY;
   assert.ok(await w.check());
+  // (nor does it make for one every hour)
+  now += DAY;
+  assert.equal(await w.check(), null);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -184,6 +192,17 @@ test("the reminder about days in a row: at its time, once a day, and only when t
   assert.equal(said.length, 1);
 });
 
+test("the reminder about days in a row: a time just before midnight isn't missed", async () => {
+  // (looked at every five minutes: at 23:57, and then it's tomorrow)
+  for (const first of [0, 2, 4]) {
+    let now = new Date(2026, 0, 2, 23, 40 + first).getTime();
+    const d = { streak: { on: true, at: "23:59" }, told: {} }, said = [];
+    const a = new Alerts({ settings: { get: (k) => d[k], set: (x) => Object.assign(d, x) }, now: () => now, tell: (x) => said.push(new Date(now).getDate()), playedDays: async () => new Set(["2026-01-01", "2025-12-31"]) });
+    for (let i = 0; i < 8; i++, now += 5 * 60000) await a.streak();
+    assert.deepEqual(said, [2]);
+  }
+});
+
 test("how it looks in OBS: always a whole look", () => {
   assert.deepEqual(cleanLook(null), LOOK);
   assert.deepEqual(cleanLook({ hide: ["run", "x"], size: 900, accent: "#FF0000", text: "red; }", solid: "50" }), { ...LOOK, hide: ["run"], size: 200, accent: "#ff0000" });
@@ -210,6 +229,9 @@ test("me and who I follow on a map, on both games", async () => {
   const k = await f.board("surf_mesa", "ksf");
   assert.deepEqual([k.rows.map((r) => [r.name, r.time, r.rank]), k.failed], [[["bob", 59, 7], ["me", 60.5, null]], 1]);
   assert.equal((await f.board("surf_x", "momentum", async () => null)).missing, true);
+  // (somebody I followed is who the app is for now: there once)
+  d.me = { id: 2, steam: "76561197960265735", alias: "bob" };
+  assert.deepEqual((await f.board("surf_mesa", "ksf")).rows.map((r) => [r.name, r.me]), [["bob", true]]);
 });
 
 test("the new pages: their files are there, and which ones need to know who I am", async () => {

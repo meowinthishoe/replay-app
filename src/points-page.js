@@ -1,9 +1,9 @@
 // The points plan (/surf?points-plan): the fewest maps that are likely to get me as many points as I want, on Momentum Mod
-// or ksf. What's in it is worked out in src/points.js. Under it: the maps where the other game has my better time
+// or ksf. What's in it is worked out in src/points.js. Beside it: the maps where the other game has my better time
 // (src/both.js), which are in the plan too when they give enough.
 import * as depth from "/surf-depth.js";
 import * as ksfSite from "/surf-ksf.js";
-import { $, ask, button, chip, choices, el, fmt, link, many, mapLink, none, stored, toList } from "/__app/kit.js";
+import { $, ask, button, chip, choices, el, fmt, link, many, mapLink, none, part, stored, toList } from "/__app/kit.js";
 import { SYS, SYS_NAME, ksfRecords } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
 import { onKsf, onMomentum, plan, withOther } from "/__app/points.js";
@@ -23,8 +23,8 @@ game = (new URLSearchParams(location.search).get("on") || game) === "ksf" ? "ksf
 want = want > 0 ? Math.min(100000, Math.round(want)) : 500;
 effort = ABOUT[effort] ? effort : "normal";
 const skip = { momentum: new Set(), ksf: new Set() };
-const SHOWN = 10;
-let turn = 0, shown = SHOWN, which = "slower"; // which: of the maps I'm faster on in the other game
+const MORE = 25, room = (tall, low) => (innerHeight >= 860 ? tall : low); // room: how many of a list there are at first, as many as fit in the window
+let turn = 0, which = "slower"; // which: of the maps I'm faster on in the other game
 
 // what there is to go by, asked for once. Momentum gives points for places, so it looks at who's above me on my maps
 const got = {}, once = (k, load) => (got[k] ??= load().catch((err) => {
@@ -48,42 +48,50 @@ const FROM = {
   }),
 };
 
-// (planned: it's in the plan, where it can be left out; or in the list under it: does it say there that it's in the plan?)
+// (planned: it's in the plan, where it can be left out; or in the list beside it: does it say there that it's in the plan?)
 function row(x, planned = null) {
   const map = game === "ksf" ? link("lib-map", x.map, `/surf/ksf-maps?q=${encodeURIComponent(x.map)}`, `${x.map} on ksf`) : mapLink(x.map), at = encodeURIComponent(x.map.toLowerCase());
-  return el("li", "lib-row", map, x.tier != null && chip(`t${x.tier}`, "dim"), x.gain > 0 ? chip(`${x.about ? "≈ " : ""}+${fmt(x.gain)}`, "lib-won", "points") : chip(x.unknown ? "your rank isn't in yet" : "no new points", "dim", x.unknown ? "" : "about the same place as the one you have"), planned && chip("in the plan"), el("span", "lib-date", x.why),
-    el("span", "lib-do", x.see && link("more", `[watch ${x.see.name} ▶]`, x.see.wr ? `/replay/${at}_wr` : `/replay/${at}?user=${encodeURIComponent(x.see.user)}`), toList(x.map.toLowerCase()), planned == null && Object.assign(button("more", "[not this one]", () => {
+  return el("li", "lib-row", map, x.tier != null && chip(`t${x.tier}`, "dim"), x.gain > 0 ? chip(`${x.about ? "≈ " : ""}+${fmt(x.gain)}`, "lib-won", "points") : chip(x.unknown ? "your rank isn't in yet" : "no new points", "dim", x.unknown ? "" : "about the same place as the one you have"), planned && chip("in the plan"), el("span", "lib-date", x.why, " ", x.see && link("more", `[watch ${x.see.name} ▶]`, x.see.wr ? `/replay/${at}_wr` : `/replay/${at}?user=${encodeURIComponent(x.see.user)}`)),
+    el("span", "lib-do", toList(x.map.toLowerCase()), planned == null && Object.assign(button("more", "[not this one]", async (ev) => {
+      const at = [...$("plan").children].indexOf(ev.target.closest("li"));
       skip[game].add(x.key);
-      draw();
+      await draw();
+      // (the keyboard goes on at the one that's in its place)
+      ($("plan").children[at] || $("plan").lastElementChild)?.querySelector("button")?.focus({ preventScroll: true });
     }), { ariaLabel: `leave ${x.key} out` })));
 }
 // every map where the other game has my better time, the ones worth the most first
 function drawOther(d, items) {
   const there = NAMES[game === "ksf" ? "momentum" : "ksf"], all = d.other, slow = all.filter((x) => !x.fresh), fresh = all.filter((x) => x.fresh), sum = all.reduce((s, x) => s + x.gain, 0);
-  $("other").hidden = !all.length && !d.failed;
+  const alone = $("other").hidden = !all.length && !d.failed;
+  $("plan-parts").classList.toggle("flat", alone);
+  $("plan").classList.toggle("two", alone);
   $("other-title").textContent = `faster on ${there}`;
   $("other-note").textContent = d.failed ? `your times on ${there} couldn't be compared right now, so they aren't in the plan` : [
-    [slow.length && `${many(slow.length, "map")} where your ${NAMES[game]} pb is slower than your ${there} one`, fresh.length && `${many(fresh.length, "map")} you've only finished on ${there}`].filter(Boolean).join(", and "),
-    `. in all that's about ${fmt(sum)} more points. ${fresh.length ? "for a map you haven't finished here, the time is a guess from how your times on the two games usually compare. " : ""}the places are estimates too`].join("");
+    [slow.length && `your pb is slower here on ${many(slow.length, "map")}`, fresh.length && `${fmt(fresh.length)} you've only finished there`].filter(Boolean).join(", and "),
+    `: about ${fmt(sum)} more points in all. the places are estimates${fresh.length ? ", and so are your times on maps you haven't finished here" : ""}`].join("");
+  $("other-note").title = fresh.length ? "for a map you haven't finished here, the time is a guess from how your times on the two games usually compare" : "";
   const plan = new Set(items.map((x) => x.key)), kinds = { slower: slow, fresh }, on = kinds[which].length ? which : slow.length ? "slower" : "fresh", list = kinds[on];
   $("other-which").hidden = !slow.length || !fresh.length;
   choices($("other-which"), [["slower", `slower on ${NAMES[game]}`], ["fresh", `not finished on ${NAMES[game]}`]], on, (k) => {
     which = k;
-    shown = SHOWN;
+    $("other-list").replaceChildren();
     drawOther(d, items);
     $("other-which").querySelector("[aria-pressed=true]").focus();
   });
-  $("other-list").replaceChildren(...list.slice(0, shown).map((x) => row(x, plan.has(x.key))));
-  $("other-more").hidden = list.length <= shown;
-  $("other-more").textContent = `[show more · ${fmt(list.length - shown)} left]`;
+  part($("other-list"), $("other-more"), list, (x) => row(x, plan.has(x.key)), Math.max(room(9, 6), $("other-list").children.length), MORE);
 }
-$("other-more").addEventListener("click", () => ((shown += 25), draw()));
+function clear() {
+  for (const id of ["plan", "plan-do", "other-list"]) $(id).replaceChildren();
+  for (const id of ["plan-title", "plan-more", "other"]) $(id).hidden = true;
+}
 async function draw() {
   const mine = ++turn, on = game;
   try {
     localStorage.setItem(KEY, JSON.stringify({ game, want, effort }));
   } catch {}
   $("plan-want").value = want;
+  if (document.documentElement.dataset.app === "nobody") return void ($("plan-note").textContent = "say who you are first: press “my stats” on the left");
   $("plan-do").replaceChildren();
   if (!$("plan").childElementCount) $("plan-note").textContent = on === "momentum" ? "looking at your maps and the runs just ahead of yours… the first time can take half a minute" : "looking at your ksf times…";
   let d;
@@ -91,8 +99,7 @@ async function draw() {
     d = await FROM[on]();
   } catch (err) {
     if (mine !== turn) return;
-    $("plan").replaceChildren();
-    $("other").hidden = true;
+    clear();
     return void $("plan-note").replaceChildren(`couldn't make a plan :( ${err.message} `, button("more", "[try again]", draw));
   }
   if (mine !== turn) return;
@@ -102,8 +109,9 @@ async function draw() {
     d.now != null && `. you have ${fmt(d.now)}, that's ${fmt(d.now + p.sum)}`, `. it goes by ${ABOUT[effort]}. ${d.other.length ? `times you already have on ${NAMES[on === "ksf" ? "momentum" : "ksf"]} count too. ` : ""}new maps are a guess from how you usually place${on === "ksf" ? ", and so are ksf's groups" : ""}`,
     d.missing && ". the runs ahead of yours couldn't be read, so it's only new maps",
   ].filter(Boolean).join("");
-  $("plan").replaceChildren(...p.items.map((x) => row(x)));
   drawOther(d, p.items);
+  $("plan-title").hidden = !p.items.length;
+  part($("plan"), $("plan-more"), p.items, (x) => row(x), Math.max($("other").hidden ? 20 : room(12, 8), $("plan").children.length), MORE);
   if (!p.items.length && !skip[on].size) return;
   const said = el("span", "lib-say"), save = button("mm-vs-go", "save as a list", async () => {
     save.disabled = true;
@@ -121,15 +129,15 @@ async function draw() {
 
 choices($("plan-game"), [["momentum", NAMES.momentum], ["ksf", NAMES.ksf]], game, (k) => {
   game = k;
-  shown = SHOWN;
-  $("plan").replaceChildren();
-  $("other").hidden = true;
+  clear();
   draw();
 });
-choices($("plan-effort"), EFFORT, effort, (k) => ((effort = k), draw()));
+choices($("plan-effort"), EFFORT, effort, (k) => ((effort = k), $("plan").replaceChildren(), draw()));
+[...$("plan-effort").children].forEach((b, i) => (b.title = ABOUT[EFFORT[i][0]]));
 $("plan-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   want = Math.max(1, Math.min(100000, Math.round(Number($("plan-want").value)) || 500));
+  $("plan").replaceChildren();
   draw();
 });
 draw();

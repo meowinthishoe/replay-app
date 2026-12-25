@@ -77,6 +77,7 @@ let saving = 0; // downloads that aren't done
 let maps = JSON.parse(readFileSync(here("../site/maps.json"), "utf8")); // every map's name, for the search box
 let full = false; // the page is showing something in fullscreen
 let panel = null; // what's open over the page: "settings", "news" (what changed) or "ask" (who are you?)
+let settingsAt = null; // the settings' part that was asked for: { part, at: when } (src/shell/shell.js)
 let news = null; // after an update: the versions that are new here, while they're shown
 let asking = null; // the page to go to once that's answered
 let askedIn = null; // what was open when it was asked: back to it when it's skipped
@@ -104,7 +105,7 @@ app.on("window-all-closed", () => {
   if (!tray || !settings.get("tray")) return app.quit();
   if (settings.get("trayTold")) return;
   settings.set({ trayTold: true });
-  tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings", always: true });
+  tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings#general", always: true });
 });
 app.on("quit", () => (backend?.stop(), overlay?.set(false), discord?.stop(), globalShortcut.unregisterAll()));
 
@@ -326,7 +327,7 @@ function drawTray() {
 }
 function openAt(path) {
   show();
-  if (path === "settings") setPanel("settings");
+  if (/^settings\b/.test(path)) openSettings(path.split("#")[1]);
   else if (path === "second-screen") openScreen();
   else go(path);
 }
@@ -341,11 +342,17 @@ async function keptBack(own) {
   if (Date.now() - gameSeen.at > 20000) gameSeen = { at: Date.now(), open: gameHere().then((game) => gameOpen({ game })).catch(() => null) };
   return (await gameSeen.open) === true;
 }
+// (its page reads them, and they're seen then: only while somebody can see it. The others are read once the window is back)
+let unread = false;
+function tellNotices() {
+  unread = !(win?.isVisible() && !win.isMinimized());
+  if (!unread) page?.webContents.send("notices");
+}
 async function tell({ title, body, open: to, join, own = false, always = false }) {
   const quiet = !always && (await keptBack(own));
   if (!always) {
     notices.add({ title, body, open: to, quiet });
-    page?.webContents.send("notices");
+    tellNotices();
   }
   if (quiet) return;
   if (!Notification.isSupported()) return;
@@ -643,7 +650,7 @@ function createWindow() {
   createPage();
   for (const ev of ["resize", "enter-full-screen", "leave-full-screen", "maximize", "unmaximize"]) win.on(ev, layout);
   for (const ev of ["minimize", "hide"]) win.on(ev, () => inView(false));
-  for (const ev of ["restore", "show", "focus"]) win.on(ev, () => inView(true));
+  for (const ev of ["restore", "show", "focus"]) win.on(ev, () => (inView(true), unread && tellNotices()));
   win.on("close", () => settings.set({ window: { ...win.getNormalBounds(), maximized: win.isMaximized() } }));
   win.on("closed", () => {
     clearTimeout(resting);
@@ -905,7 +912,7 @@ function state() {
   return {
     path: isOwnRun(path) ? withPlayer(path, me?.id) : path,
     back: !!wc?.navigationHistory.canGoBack(), forward: !!wc?.navigationHistory.canGoForward(),
-    sidebar: settings.get("sidebar"), nav: settings.get("nav"), recent: settings.get("recent"), me, panel, update: updates?.state, unseen: following?.unseen || 0,
+    sidebar: settings.get("sidebar"), nav: settings.get("nav"), recent: settings.get("recent"), me, panel, settingsAt, update: updates?.state, unseen: following?.unseen || 0,
   };
 }
 // (without its page there's nothing to say: it hears it when that's back)
@@ -936,7 +943,7 @@ on("page-menu", (id) => {
     pinned.includes(id) ? { label: "Unpin", click: () => put({ pinned: without(pinned), hidden }) } : { label: "Pin to the top", click: () => put({ pinned: [...pinned, id], hidden: without(hidden) }) },
     { label: "Hide", click: () => put({ pinned: without(pinned), hidden: [...hidden, id] }) },
     { type: "separator" },
-    { label: "Choose the pages…", click: openSettings },
+    { label: "Choose the pages…", click: () => openSettings("sidebar") },
   ]).popup({ window: win });
 });
 on("back", () => page.webContents.navigationHistory.goBack());
@@ -1045,7 +1052,7 @@ async function putBack({ settings: parts, page: kept }) {
   load(home());
   tellShell();
 }
-on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings", always: true }));
+on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings#notifications", always: true }));
 on("pick-replays-folder", async () => {
   const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory", "createDirectory"] });
   if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });
@@ -1081,9 +1088,12 @@ function zoom(by) {
   page.webContents.setZoomLevel(level);
   settings.set({ zoom: level });
 }
-function openSettings() {
+// part: the one to show, or none: the one that was open last. (a menu gives its item)
+function openSettings(part) {
   show();
-  setPanel("settings");
+  if (typeof part === "string") settingsAt = { part, at: Date.now() };
+  if (panel === "settings") tellShell();
+  else setPanel("settings");
 }
 function focusSearch() {
   show();
@@ -1127,7 +1137,7 @@ function menu() {
       role: "help",
       submenu: [
         { label: "This page on the site", click: () => page && shell.openExternal(page.webContents.getURL()) },
-        ...(updates?.state.on ? [{ label: "Look for an update", click: () => (openSettings(), updates.look()) }] : []),
+        ...(updates?.state.on ? [{ label: "Look for an update", click: () => (openSettings("general"), updates.look()) }] : []),
         { label: "The app's files", click: async () => (await mkdir(app.getPath("userData"), { recursive: true }), shell.openPath(app.getPath("userData"))) },
       ],
     },

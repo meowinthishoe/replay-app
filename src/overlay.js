@@ -29,6 +29,7 @@ export class Overlay {
         this.error = err.code === "EADDRINUSE" ? `another program uses port ${this.port}` : err.message;
         done();
       });
+      server.once("close", done); // (turned off before it was there)
       server.listen(this.port, "127.0.0.1", () => {
         if (!this.port) this.port = server.address().port;
         done();

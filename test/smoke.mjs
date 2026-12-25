@@ -142,6 +142,7 @@ try {
     await until("its four parts", () => page(`location.search === "?since" && ["places", "people", "maps", "goals"].every((x) => /^(?!looking|couldn't)./.test(document.getElementById(x + "-note").textContent))`));
     await shoot("since");
     await shell.click("#settings");
+    await shell.click("#tab-sidebar");
     await shell.click("#pin-ksf-compare");
     await shell.waitForSelector("#pinned [data-page=ksf-compare]");
     await shell.uncheck("#show-year");
@@ -348,6 +349,7 @@ try {
     await second.screenshot({ path: join(OUT, "screen.png") });
     await second.close();
     await shell.click("#settings");
+    await shell.click("#tab-screen");
     // (its keys: an F key nobody else has, and none again)
     await shell.click("#keys-set");
     await shell.press("#keys-set", "Shift+F11");
@@ -372,6 +374,7 @@ try {
       dialog.showOpenDialog = async () => ({ filePaths: [file] });
       dialog.showMessageBox = async () => ({ response: 0 });
     }, file);
+    await shell.click("#tab-general");
     await shell.click("#backup");
     await shell.waitForFunction(() => /^saved/.test(document.getElementById("backup-say").textContent));
     const d = JSON.parse(readFileSync(file, "utf8"));

@@ -36,7 +36,9 @@ export const stored = (k) => {
 };
 // (the header: these pages ask once, so they'd rather wait for a new answer than get an old one, src/main.js myStats)
 export const ask = async (path, what) => {
-  const d = await (await fetch(path, { headers: { "x-app-page": "1" }, ...(what && { method: "POST", body: JSON.stringify(what) }) })).json();
+  // (what went wrong, in words: the browser's own mean nothing to anybody)
+  const fail = (text) => () => { throw new Error(text); };
+  const r = await fetch(path, { headers: { "x-app-page": "1" }, ...(what && { method: "POST", body: JSON.stringify(what) }) }).catch(fail("no answer")), d = await r.json().catch(fail("the answer couldn't be read"));
   if (d?.error) throw new Error(d.error);
   return d;
 };
@@ -52,7 +54,28 @@ export function choices(box, options, on, does) {
   }));
 }
 
+// a long list, a part at a time: draws the first `most` of all with row(x, i), and `more` ("[show 12 more]") has the rest.
+// also: how many come with a press (as many as there are, when it isn't said)
+export function part(box, more, all, row, most, also = Infinity) {
+  let shown = 0;
+  const go = (n) => {
+    const next = all.slice(shown, shown + n).map((x, i) => row(x, shown + i)), first = shown;
+    shown += next.length;
+    box.append(...next);
+    more.hidden = shown >= all.length;
+    more.textContent = `[show ${fmt(Math.min(also, all.length - shown))} more]`;
+    // (the button can be gone now: the keyboard goes on at the first new one)
+    if (first && more.hidden) box.children[first]?.querySelector("a, button")?.focus({ preventScroll: true });
+  };
+  box.replaceChildren();
+  more.onclick = () => go(also);
+  go(most);
+}
+
 // "add to a list": my own lists of maps (src/lists.js), and a new one
+// (every row of a list has one: they ask together)
+let listed = null;
+const lists = () => (listed ??= ask("/__app/lists").then((d) => d.lists, () => []).finally(() => setTimeout(() => (listed = null), 1000)));
 export function toList(map, tell = none) {
   const box = el("select", "app-to-list"), first = new Option("+ list", "");
   box.setAttribute("aria-label", `add ${map} to one of your lists`);
@@ -60,9 +83,9 @@ export function toList(map, tell = none) {
   box.append(first);
   // (which there are is asked when it's opened)
   const fill = async () => {
-    const { lists } = await ask("/__app/lists").catch(() => ({ lists: [] }));
+    const all = await lists();
     if (box.value) return;
-    box.replaceChildren(first, ...lists.map((l) => new Option(l.name, l.id)), new Option("a new list…", "new"));
+    box.replaceChildren(first, ...all.map((l) => new Option(l.name, l.id)), new Option("a new list…", "new"));
   };
   box.addEventListener("focus", fill);
   box.addEventListener("pointerenter", fill);
@@ -89,6 +112,7 @@ export async function watch(ids, tell, { ghosts = [], more = "" } = {}) {
   try {
     const { runs: files } = await ask("/__app/replays", { open: ids });
     const [first, ...others] = files.filter((f, i) => files.findIndex((x) => x.hash === f.hash) === i);
+    if (!first) throw new Error("it isn't in the folder any more");
     race(first, [...others.map((f) => ({ hash: f.hash, time: f.time, label: `${f.mine ? "" : `${f.player} `}${clock(f.time)}` })), ...ghosts.filter((g) => g?.hash && g.hash !== first.hash)], more);
   } catch (err) {
     tell(`couldn't open it :( ${err.message}`);
@@ -128,13 +152,15 @@ export function numbersOn({ text, fit }, all, y, W) {
     text(fit(what, 19, each - 16, 500), 60 + i * each, y + 32, 19, INK.muted, 500);
   });
 }
-// the picture with its two buttons
+// the picture, small, with its buttons
 export function sharing(c, name, about) {
   const note = el("span", "lib-say"), blob = new Promise((r) => c.toBlob(r, "image/png"));
   note.setAttribute("role", "status");
   c.className = "ton-picture";
   c.setAttribute("role", "img");
   c.setAttribute("aria-label", about);
+  const size = button("more", "[bigger]", () => (size.textContent = c.classList.toggle("big") ? "[smaller]" : "[bigger]"));
+  size.style.margin = "0";
   return [c, el("div", "lib-actions",
     button("mm-vs-go", "copy picture", async () => {
       note.textContent = await navigator.clipboard.write([new ClipboardItem({ "image/png": await blob })]).then(() => "copied: paste it anywhere", () => "couldn't copy it, save it instead");
@@ -143,5 +169,5 @@ export function sharing(c, name, about) {
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await blob), download: name });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    }), note)];
+    }), size, note)];
 }

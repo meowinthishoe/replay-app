@@ -84,7 +84,9 @@ async function notes({ controls, run }) {
   if (!d.note) text.append(make("a", { href: `/surf?diary&map=${encodeURIComponent(map)}`, textContent: "write some in the map diary" }));
   box.append(make("summary", { textContent: `your notes on ${map}` }), text);
   if (d.note) box.append(make("a", { href: `/surf?diary&map=${encodeURIComponent(map)}`, textContent: "open the diary" }));
-  (controls.closest(".r3-stage") || controls).after(box);
+  // (under the notes in this replay, whichever is there first)
+  const stage = controls.closest(".r3-stage") || controls, under = stage.nextElementSibling;
+  (under?.matches(".app-notes") ? under : stage).after(box);
 }
 
 // notes at a moment of this replay (src/moments.js): a button that pins one where playback is, a word over the view when it
@@ -128,6 +130,7 @@ async function moments({ state, url, run, play, controls, loop, rate, seek, time
   const box = make("input", { type: "text", maxLength: 300, placeholder: "turn earlier here…" }), said = make("span"), at = make("b"), cancel = make("button", { type: "button", textContent: "cancel" });
   const form = make("form", { className: "app-moment app-moment-new", hidden: true, autocomplete: "off" }, at, box, make("button", { type: "submit", textContent: "save" }), cancel, said);
   box.setAttribute("aria-label", "a note at this moment");
+  said.setAttribute("role", "status");
   let when = 0;
   const b = make("button", { type: "button", className: "rv-icon app-note-add", textContent: "Add note", title: "pin a note to this moment: it shows up when playback gets here" });
   const close = () => {

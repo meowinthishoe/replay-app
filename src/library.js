@@ -83,7 +83,8 @@ export class Library {
   }
   soon(ms = SETTLE) {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.scan().catch(() => {}), ms);
+    // (while it's being looked at already: once more after that, which can have missed what's new)
+    this.timer = setTimeout(() => Promise.resolve(this.busy).catch(() => {}).then(() => this.scan()).catch(() => {}), ms);
     this.timer.unref?.();
   }
   #watch(dirs) {

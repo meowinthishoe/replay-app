@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.17.0",
+    "date": "2026-12-25",
+    "changes": [
+      "a lot less scrolling: at the usual window sizes the app's own pages fit on the screen, with things next to each other. long lists open up when you want more.",
+      "every page in the sidebar fits without scrolling: the rows get lower in a lower window. your name and “open replay file” are at the bottom now.",
+      "the settings are on tabs (general, sidebar, notifications, second screen, discord) instead of one long page.",
+      "following: small cards with the newest pbs first, and unfollowing can be undone. rivals: the maps to take back are next to the ones to look out for.",
+      "the second screen makes itself fit its window, in two columns when it's wide. in OBS, text that was cut off gets smaller instead.",
+      "make room keeps your five newest runs on every map, also when a run is in both of the game's folders.",
+      "fixed: a run saved while the app was still looking through your replays could take a minute to show up.",
+      "fixed: notifications that came while the window was hidden could count as seen, the days in a row reminder never came when it was set just before midnight, and the weekly backup wasn't weekly any more after your clock was wrong once.",
+      "fixed: runs could count twice in your year and the map diary, ksf maps nobody rated were the easiest in the tier planner, and picking who to race on the practice list could say “looking for one…” forever.",
+      "fixed: the map of the day stayed yesterday's when the page was left open, the ksf servers didn't say so when ksf stopped answering, and your week didn't show at all when your momentum pbs couldn't be read."
+    ]
+  },
+  {
     "version": "1.16.0",
     "date": "2026-12-25",
     "changes": [

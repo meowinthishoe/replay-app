@@ -75,6 +75,23 @@ test("library: only a run of mine that's just been saved is told about, once", a
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("library: a run that's saved while the folder is being looked at is seen right after", async () => {
+  const { dir, make, put, ran } = rig(), l = make();
+  await l.scan();
+  put("replays/a.mtv", { time: 50 });
+  l.changed = () => {
+    l.changed = () => {};
+    put("replays/b.mtv", { time: 49 });
+    l.soon(0);
+    for (const at = Date.now(); Date.now() - at < 5; ); // (so it's due before this look is done)
+  };
+  await l.scan();
+  for (let i = 0; i < 100 && ran.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(ran.map((r) => r.time), [50, 49]);
+  l.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("library: half a file is read again once it's whole", async () => {
   const { dir, make, put, ran } = rig(), l = make(), whole = mtv({ time: 33 });
   await l.scan();

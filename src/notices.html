@@ -9,12 +9,15 @@
     <script type="module" src="/__app/notices-page.js"></script>
   </head>
   <body>
-    <main class="wrap surf">
+    <main class="wrap wide surf">
       <section class="surf-section">
         <h2 class="heading">notifications</h2>
-        <p class="surf-all-note" id="notices-note" role="status">looking…</p>
-        <ul class="lib-list" id="notices"></ul>
-        <button type="button" class="more" id="notices-clear" hidden>[clear them]</button>
+        <div class="head-row">
+          <p class="surf-all-note" id="notices-note" role="status">looking…</p>
+          <button type="button" class="more end" id="notices-clear" hidden>[clear them]</button>
+        </div>
+        <ul class="lib-list notices" id="notices"></ul>
+        <button type="button" class="more" id="notices-more" hidden></button>
       </section>
     </main>
   </body>

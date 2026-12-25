@@ -59,6 +59,19 @@ function mark() {
   for (const a of $("side").querySelectorAll("a[data-page]")) a.toggleAttribute("aria-current", false), a.dataset.page === at && a.setAttribute("aria-current", "page");
   $("rail-pages").querySelector("[data-page=following]")?.classList.toggle("news", !unseen.hidden);
 }
+// (a very low window: not every page fits. The one that's open does)
+function keepInView() {
+  for (const part of ["list", "rail-pages"]) [...$(part).querySelectorAll("a[data-page][aria-current=page]")].find((a) => a.offsetHeight)?.scrollIntoView({ block: "nearest" });
+}
+// up and down go from page to page
+$("side").addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || !ev.target.matches("a")) return;
+  const all = [...$("side").querySelectorAll("a")].filter((a) => a.offsetHeight), i = all.indexOf(ev.target);
+  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[ev.key];
+  if (to === undefined) return;
+  ev.preventDefault();
+  all[to]?.focus();
+});
 $("rail-search").addEventListener("click", async () => {
   await surf.sidebar();
   draw(await surf.state());
@@ -83,11 +96,15 @@ function drawGame(to) {
 }
 $("games").addEventListener("click", (ev) => ev.target.dataset.game && drawGame(ev.target.dataset.game));
 
-const FEW = 2, MOST = 12; // recent replays: this many, and with "more"
+// recent replays: this many, and with "more". (in a low window the pages need the room: only how many there are)
+const roomy = matchMedia("(min-height: 800px)"), few = (n) => (roomy.matches ? 2 : n > 1 ? 0 : 1), MOST = 12;
 let allRecent = false;
+roomy.addEventListener("change", () => surf.state().then(draw));
+new ResizeObserver(keepInView).observe($("list"));
+new ResizeObserver(keepInView).observe($("rail-pages"));
 $("recent-more").addEventListener("click", () => {
   allRecent = !allRecent;
-  surf.state().then(draw);
+  surf.state().then(draw).then(() => allRecent && $("recent").querySelector("li:last-child")?.scrollIntoView({ block: "nearest" }));
 });
 $("recent-clear").addEventListener("click", () => surf.forget());
 
@@ -98,22 +115,25 @@ function draw(s) {
   $("forward").disabled = !s.forward;
   at = s.panel ? null : pageAt(s.path);
   // (only when another page is opened: whoever is looking at the other game's list isn't taken away from it)
+  let moved = false;
   if (at && at !== markedAt) {
     markedAt = at;
     const its = PAGES.find((p) => p.id === at)?.game;
     if (its) drawGame(its);
+    moved = true;
   }
   unseen.hidden = !s.unseen;
   unseen.textContent = `${s.unseen} new`;
   mark();
-  $("who").replaceChildren(...(s.me ? [...picture(s.me.avatar), s.me.alias] : ["say who you are"]));
-  $("who").title = s.me ? "whose stats “my stats” are: press to change it" : "for your own stats and pbs";
+  if (moved) keepInView();
+  $("who").replaceChildren(...(s.me ? picture(s.me.avatar) : []), el("span", { textContent: s.me?.alias || "who are you?" }));
+  $("who").title = s.me ? `${s.me.alias}: whose stats “my stats” are. press to change it` : "say who you are, for your own stats and pbs";
   $("recent").hidden = !s.recent.length;
-  const recent = s.recent.slice(0, MOST);
+  const recent = s.recent.slice(0, MOST), FEW = few(recent.length);
   $("recent-more").hidden = recent.length <= FEW;
   // (all of them are shown: nothing goes that wasn't seen)
   $("recent-clear").hidden = recent.length > FEW && !allRecent;
-  $("recent-more").textContent = allRecent ? "show fewer" : `${recent.length - FEW} more`;
+  $("recent-more").textContent = allRecent ? "fewer" : FEW ? `${recent.length - FEW} more` : `show ${recent.length}`;
   $("recent-more").setAttribute("aria-expanded", String(allRecent));
   $("recent-list").replaceChildren(...recent.slice(0, allRecent ? MOST : FEW).map((r) => {
     const a = el("a", { href: r.path, title: `${r.map}\n${r.about}` }, r.map, el("small", { textContent: r.about }));
@@ -125,6 +145,8 @@ function draw(s) {
   }));
   drawMe(s);
   drawUpdate(s.update);
+  // (a part of the settings somebody asked for, once: after that it's the one that's picked here)
+  if (s.settingsAt && s.settingsAt.at !== askedAt) (askedAt = s.settingsAt.at, pickTab(s.settingsAt.part));
   show(s.panel);
 }
 $("side").addEventListener("click", (ev) => {
@@ -200,7 +222,34 @@ $("find").addEventListener("submit", (ev) => {
 });
 surf.onFocusSearch(() => (q.focus(), q.select()));
 
-// ── settings ──
+// ── the keys, where the buttons are explained ── (src/main.js menu)
+const mac = navigator.platform.startsWith("Mac"), keys = { fold: "B", "open-file": "O", settings: ",", "rail-settings": ",", "rail-search": "K", reload: "R", q: "K", back: "[", forward: "]" };
+for (const [id, k] of Object.entries(keys)) {
+  const said = !mac && k === "[" ? "alt+left" : !mac && k === "]" ? "alt+right" : `${mac ? "cmd" : "ctrl"}+${k.toLowerCase()}`;
+  $(id).title = [$(id).title || "search", `(${said})`].join(" ");
+}
+
+// ── settings ── in parts, one at a time
+const tabs = [...$("tabs").children];
+let askedAt = null;
+function pickTab(name) {
+  const tab = tabs.find((t) => t.dataset.tab === name) || tabs[0];
+  for (const t of tabs) {
+    t.setAttribute("aria-selected", String(t === tab));
+    t.tabIndex = t === tab ? 0 : -1;
+    $(`part-${t.dataset.tab}`).hidden = t !== tab;
+  }
+  $("panel").scrollTo(0, 0);
+  return tab;
+}
+pickTab();
+$("tabs").addEventListener("click", (ev) => ev.target.dataset.tab && pickTab(ev.target.dataset.tab));
+$("tabs").addEventListener("keydown", (ev) => {
+  const i = tabs.indexOf(ev.target), n = tabs.length, to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[ev.key];
+  if (i < 0 || to === undefined) return;
+  ev.preventDefault();
+  pickTab(tabs[to].dataset.tab).focus();
+});
 const size = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
 async function drawSettings() {
   const s = await surf.settings();
@@ -367,14 +416,17 @@ async function use(me) {
   await surf.setMe(me);
 }
 let look = 0;
+$("me-q").addEventListener("input", () => $("me-say").textContent && clearAsk());
 $("me-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const mine = ++look, go = $("me-form").querySelector("button");
   go.disabled = true;
   clearAsk("looking…");
+  $("me-say").classList.add("busy");
   const r = await surf.findMe($("me-q").value).catch(() => ({ error: "couldn't look that up, try again" }));
   go.disabled = false;
   if (mine !== look) return; // (skipped meanwhile)
+  $("me-say").classList.toggle("busy", !!r.matches);
   if (r.me) return use(r.me);
   clearAsk(r.error || "which one?");
   $("me-picks").replaceChildren(...(r.matches || []).map((m) => {
@@ -411,13 +463,14 @@ $("update-look").addEventListener("click", () => ($("update").hidden ? surf.look
 // ── what changed ──
 const day = (date) => new Date(date).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).toLowerCase();
 async function drawNews(all = false) {
-  const { version, updated, list, more } = await surf.news(all);
+  const { version, updated, list: every, more } = await surf.news(all);
+  const list = all || updated ? every : every.slice(0, 3);
   $("news-title").textContent = updated ? "surf was updated" : "what changed";
   $("news-say").textContent = !updated ? "" : list.length > 1 ? `you have ${version} now. here's what's new in the last ${list.length} versions, newest first.` : `you have ${version} now. here's what's new.`;
   $("news-list").replaceChildren(...list.map((v) => el("section", {},
     el("h2", {}, v.version, el("small", { textContent: day(v.date) })),
     el("ul", {}, ...v.changes.map((c) => el("li", { textContent: c }))))));
-  $("news-all").hidden = !more;
+  $("news-all").hidden = !more && list.length === every.length;
 }
 $("news-open").addEventListener("click", () => surf.panel("news"));
 $("news-done").addEventListener("click", () => surf.panel(null));
@@ -431,7 +484,7 @@ function show(name) {
   $("ask").hidden = name !== "ask";
   $("news").hidden = name !== "news";
   for (const b of ["settings", "rail-settings"]) $(b).setAttribute("aria-expanded", String(name === "settings"));
-  if (name === "settings") drawSettings();
+  if (name === "settings") drawSettings(), tabs.find((t) => t.tabIndex === 0).focus();
   if (name === "news") drawNews(), $("news").scrollTo(0, 0);
   if (name === "ask") $("me-q").focus();
 }

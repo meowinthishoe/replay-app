@@ -53,11 +53,22 @@ export function random(lists) {
     box("tier", known.tier.map((t) => [t, t ? `tier ${t}` : "every tier"]), "tier"), lists.length > 0 && box("from a list", [["", "every map there"], ...lists.map((l) => [l.id, `from “${l.name}”`])], "list"), go), out);
 }
 
-let turn = 0;
-export async function warmup() {
-  const d = await ask("/__app/warmup", { turn }), n = d.maps.length + d.stages.length;
-  $("warmup").replaceChildren(el("p", "surf-all-note", n ? `about ${Math.max(1, Math.round(d.secs / 60))} min: maps you know well${d.stages.length ? ", then stages from your practice list, a few times each" : ". put stages on your practice list (get faster) and they come after these"}` : "nothing to warm up with yet: it needs a map you've finished three times with a replay saved, or something on your practice list"),
-    el("ol", "lib-list", ...d.maps.map((m) => el("li", "lib-row", mapLink(m.map), el("span", "lib-date", `you usually get ${clock(m.usual)}, your best is ${clock(m.best)}`))),
-      ...d.stages.map((x) => el("li", "lib-row", mapLink(x.map), el("span", "", x.label), el("span", "lib-date", `under ${clock(x.goal)}`)))),
-    n > 0 && button("more", "[another one]", () => (turn++, warmup().catch(() => {}))) || "");
+let turn = 0, shown = "";
+// again: "another one" was pressed
+export async function warmup(again = false) {
+  const say = (...kids) => el("p", "surf-all-note", ...kids), more = (text) => button("more", text, async (ev) => {
+    ev.target.disabled = true;
+    await warmup(true);
+    $("warmup").querySelector(".more")?.focus({ preventScroll: true });
+  });
+  try {
+    const d = await ask("/__app/warmup", { turn: again ? turn + 1 : turn }), n = d.maps.length + d.stages.length, now = JSON.stringify([d.maps, d.stages]), same = again && now === shown;
+    if (again) turn++;
+    shown = now;
+    $("warmup").replaceChildren(say(n ? `about ${Math.max(1, Math.round(d.secs / 60))} min: maps you know well${d.stages.length ? ", then stages from your practice list, a few times each" : ". put stages on your practice list (get faster) and they come after these"}` : "nothing to warm up with yet: it needs a map you've finished three times with a replay saved, or something on your practice list", n > 0 && more(same ? "[that's the only one for now]" : "[another one]")),
+      el("ol", "lib-list", ...d.maps.map((m) => el("li", "lib-row", mapLink(m.map), el("span", "lib-date", `you usually get ${clock(m.usual)}, your best is ${clock(m.best)}`))),
+        ...d.stages.map((x) => el("li", "lib-row", mapLink(x.map), el("span", "", x.label), el("span", "lib-date", `under ${clock(x.goal)}`)))));
+  } catch (err) {
+    $("warmup").replaceChildren(say(`couldn't make one right now :( ${err.message}`, more("[try again]")));
+  }
 }

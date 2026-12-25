@@ -3,11 +3,11 @@
 import * as ksfSite from "/surf-ksf.js";
 import { ksfTime, levelName, oldPbs, onKsf, onMomentum, rankAt, strengths } from "/__app/level.js";
 import { around, groupAt } from "/__app/both.js";
-import { $, ask, button, chip, choices, clock, day, el, fmt, link, many, mapLink, none, stored, toList } from "/__app/kit.js";
+import { $, ask, button, chip, choices, clock, day, el, fmt, link, many, mapLink, none, part, stored, toList } from "/__app/kit.js";
 import { SYS, ksfRecords } from "/__app/pbs.js";
 
-const KEY = "app-level", SHOWN = 10, LOOKED = 40, HAIR = 0.002; // LOOKED: old pbs whose time to go for is looked up
-let game = stored(KEY) === "ksf" ? "ksf" : "momentum", turn = 0, shown = SHOWN;
+const KEY = "app-level", SHOWN = innerHeight >= 860 ? 14 : 10, MORE = 25, LOOKED = 40, HAIR = 0.002; // LOOKED: old pbs whose time to go for is looked up
+let game = stored(KEY) === "ksf" ? "ksf" : "momentum", turn = 0;
 
 const got = {}, once = (k, load) => (got[k] ??= load().catch((err) => {
   delete got[k];
@@ -45,37 +45,38 @@ function say(g) {
 function drawGood({ good: g, kinds }) {
   if (!g) return $("level").replaceChildren(), ($("level-note").textContent = "not enough maps to say yet: it needs a dozen pbs or so");
   $("level-note").textContent = `usually ${g.usual}, going by ${many(g.n, "map")}${game === "momentum" ? ". beta and unranked maps don't count" : ". where you are in a group is an estimate, ksf doesn't say"}${kinds ? "" : ". the list of maps couldn't be read, so linear and staged maps are missing"}`;
-  $("level").replaceChildren(...say(g), ...g.groups.flatMap(({ title, items }) => [el("h4", "level-title", title), el("ul", "lib-list", ...items.map((x) => el("li", "lib-row", el("span", "level-name", x.name, x.about && el("small", "", x.about)), chip(x.usual, "", "the middle one of your places there"), word(x) && el("span", x.much ? (x.off < 0 ? "lib-won" : "lib-lost") : "lib-date", word(x)), el("span", "lib-date", many(x.n, "map")))))]));
+  $("level").replaceChildren(...say(g), ...g.groups.flatMap(({ title, items }) => [el("h4", "level-title", title), el("ul", `lib-list${title === "tier" ? " two level-tiers" : ""}`, ...items.map((x) => el("li", "lib-row", el("span", "level-name", x.name, x.about && el("small", "", x.about)), chip(x.usual, "", "the middle one of your places there"),
+    word(x) ? el("span", "level-how", el("span", x.much ? (x.off < 0 ? "lib-won" : "lib-lost") : "", word(x)), el("small", "", many(x.n, "map"))) : el("span", "lib-date", many(x.n, "map")))))]));
 }
 // ── old pbs ──
 function drawOld({ old, news }) {
   const list = old.filter((r) => r.aim != null && r.aim < r.secs * (1 - HAIR)), points = list.reduce((s, r) => s + r.gain, 0);
-  $("old-note").textContent = news < 10 ? "this needs at least ten pbs to go by" : !list.length ? "none: your old pbs are as good as what you get these days" : `${many(list.length, "map")} where your pb is over two months old and worse than what you usually get now, ${points > 0 ? `about ${many(points, "point")} in all, ` : ""}the most points first. the times are a guess from your ${many(news, "newest pb")}, on maps of the same tier or close to it`;
-  $("old").replaceChildren(...list.slice(0, shown).map((r) => el("li", "lib-row", onMap(r.map), chip(`t${r.tier}`, "dim"), r.gain > 0 ? chip(`≈ +${fmt(r.gain)}`, "lib-won", "points") : chip("no new points", "dim"),
-    el("span", "", `around ${around(r.aim)}`), el("span", "lib-date", [r.place, `your pb is ${clock(r.secs)}, ${r.was}, from ${day(r.date, false)}`].filter(Boolean).join(" · ")), el("span", "lib-do", toList(r.map.toLowerCase())))));
-  $("old-more").hidden = list.length <= shown;
-  $("old-more").textContent = `[show more · ${fmt(list.length - shown)} left]`;
+  $("old-note").textContent = news < 10 ? "this needs at least ten pbs to go by" : !list.length ? "none: your old pbs are as good as what you get these days" : `${many(list.length, "map")} with a pb over two months old that's worse than what you usually get now${points > 0 ? `, about ${many(points, "point")} in all` : ""}. the times are a guess from your ${many(news, "newest pb")} on about the same tier`;
+  part($("old"), $("old-more"), list, (r) => el("li", "lib-row", onMap(r.map), chip(`t${r.tier}`, "dim"), r.gain > 0 ? chip(`≈ +${fmt(r.gain)}`, "lib-won", "points") : chip("no new points", "dim"),
+    el("span", "", `around ${around(r.aim)}`), el("span", "lib-date", [r.place, `pb ${clock(r.secs)}, ${r.was}, ${day(r.date, false)}`].filter(Boolean).join(" · ")), el("span", "lib-do", toList(r.map.toLowerCase()))), SHOWN, MORE);
 }
 async function draw() {
   const mine = ++turn, on = game;
   try {
     localStorage.setItem(KEY, on);
   } catch {}
-  $("level-note").textContent = "looking at your pbs…";
+  const nobody = document.documentElement.dataset.app === "nobody";
+  $("level-note").textContent = nobody ? "say who you are first: press “my stats” on the left" : "looking at your pbs…";
   $("old-note").textContent = "";
+  $("old-part").hidden = true; // (until there's something to say in it)
+  if (nobody) return;
   try {
     const d = await once(on, FROM[on]);
     if (mine !== turn) return;
+    $("old-part").hidden = false;
     drawGood(d);
     drawOld(d);
   } catch (err) {
     if (mine === turn) $("level-note").replaceChildren(`couldn't look at your pbs :( ${err.message} `, button("more", "[try again]", draw));
   }
 }
-$("old-more").addEventListener("click", async () => ((shown += 25), drawOld(await once(game, FROM[game]))));
 choices($("level-game"), [["momentum", "momentum mod"], ["ksf", "ksf"]], game, (k) => {
   game = k;
-  shown = SHOWN;
   for (const id of ["level", "old"]) $(id).replaceChildren();
   $("old-more").hidden = true;
   draw();
