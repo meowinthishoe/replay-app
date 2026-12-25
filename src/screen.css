@@ -1,11 +1,11 @@
 /* the second screen (screen.html): read from a distance, in a window of any size or in OBS */
 :root { --text: #ece5e1; --muted: #a89a95; --pink: #e889d8; --won: #7ee08a; --lost: #ff9d94; color-scheme: dark; }
 * { box-sizing: border-box; }
-html { font-size: clamp(11px, 3.8vw, 26px); scrollbar-width: none; }
+html { font-size: calc(clamp(11px, 3.8vw, 26px) * var(--size, 1)); scrollbar-width: none; }
 body { margin: 0; padding: 1.1rem 1.2rem; background: #1b1a1b; color: var(--text); font: 500 1rem/1.4 "JetBrains Mono", monospace; }
 /* in OBS it lies over the game */
 .obs body { background: transparent; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
-.obs section { background: rgba(27, 26, 27, .78); }
+.obs section { background: color-mix(in srgb, var(--back, #1b1a1b) var(--solid, 78%), transparent); }
 section { margin: 0 0 .8rem; padding: .8rem 1rem; border-radius: .7rem; background: #262325; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 h1 { font-size: 1.15rem; overflow-wrap: anywhere; }

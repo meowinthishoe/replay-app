@@ -121,6 +121,13 @@
           <label class="check"><input type="checkbox" data-alert="maps" /><span>momentum mod gets a new map<small>with its tier. a high place is easiest while it's new</small></span></label>
           <label class="check"><input type="checkbox" data-alert="ports" /><span>a map you ported has a newer version<small>of the map or its timer zones. looked for once a day</small></span></label>
           <label class="check"><input type="checkbox" data-alert="runs" /><span>after your runs<small>your time against your pb and the record, and where you lost the most. press it for the whole recap. for runs the game saves a replay of</small></span></label>
+          <h3>when it stays quiet</h3>
+          <div class="row"><label class="check"><input type="checkbox" id="quiet" /><span>quiet hours</span></label><label>from <input type="time" id="quiet-from" /></label><label>to <input type="time" id="quiet-to" /></label></div>
+          <label class="check" id="quiet-game-row"><input type="checkbox" id="quiet-game" /><span>while momentum mod or counter-strike: source is open<small>what's about the run you've just done still shows</small></span></label>
+          <p class="note">what's kept back is on the page “notifications”, with all the others</p>
+          <h3>days in a row</h3>
+          <div class="row"><label class="check"><input type="checkbox" id="streak" /><span>remind me when i haven't surfed yet</span></label><label>at <input type="time" id="streak-at" /></label></div>
+          <p class="note">only when there are two days or more to lose</p>
           <h3>on a ksf server right now</h3>
           <div class="row" role="group" aria-labelledby="tiers-say"><span id="tiers-say">maps you haven't finished, tier</span><span id="tiers"></span></div>
           <form id="server-form" class="row" autocomplete="off"><label for="server-q">or always for</label><input id="server-q" type="text" maxlength="64" spellcheck="false" placeholder="surf_…" /><button type="submit">add</button></form>
@@ -139,6 +146,21 @@
           <label class="check"><input type="checkbox" id="overlay" /><span>also for OBS<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
           <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
           <p id="overlay-say" role="status"></p>
+          <div id="obs" hidden>
+            <h3>how it looks in OBS</h3>
+            <div class="obs-parts" role="group" aria-label="what's on it">
+              <label class="check"><input type="checkbox" data-obs="run" /><span>the map and your time</span></label>
+              <label class="check"><input type="checkbox" data-obs="next" /><span>the next times to go for</span></label>
+              <label class="check"><input type="checkbox" data-obs="session" /><span>this session</span></label>
+              <label class="check"><input type="checkbox" data-obs="tonight" /><span>tonight's list</span></label>
+              <label class="check"><input type="checkbox" data-obs="practice" /><span>what to practice</span></label>
+              <label class="check"><input type="checkbox" data-obs="points" /><span>your points on ksf</span></label>
+            </div>
+            <div class="row"><label>size <input type="range" id="obs-size" min="50" max="200" step="5" /></label><output id="obs-size-say" for="obs-size"></output></div>
+            <div class="row"><label>text <input type="color" id="obs-text" /></label><label>highlights <input type="color" id="obs-accent" /></label><label>background <input type="color" id="obs-back" /></label></div>
+            <div class="row"><label>how solid the background is <input type="range" id="obs-solid" min="0" max="100" step="2" /></label><output id="obs-solid-say" for="obs-solid"></output></div>
+            <button type="button" id="obs-reset">as it was</button>
+          </div>
         </section>
 
         <section id="discord-part">
@@ -165,6 +187,8 @@
           <p>your goals, notes, practice list, the players you follow and your notifications are only on this computer. save them in a file, for a new computer or just in case.</p>
           <div class="row"><button type="button" id="backup">save a backup</button><button type="button" id="restore">put one back</button></div>
           <p id="backup-say" role="status"></p>
+          <label class="check"><input type="checkbox" id="auto-backup" /><span>also make one by itself once a week<small>the last five are kept, on this computer</small></span></label>
+          <div class="row"><span id="auto-say"></span><button type="button" id="show-backups">open their folder</button></div>
         </section>
 
         <section id="updates" hidden>

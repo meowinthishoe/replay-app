@@ -1,6 +1,8 @@
 // The people followed: their new pbs on Momentum Mod and ksf, looked for every ten minutes while the app is open. A
 // person is one Steam account, so following them on one of the two follows them on both. The list is in the settings;
 // what was found last is only kept here (the answers themselves are kept by src/answers.js, so a start is quick).
+import { toKsf } from "../site/public/port/map-names.js";
+
 const EVERY = 10 * 60000, FIRST = 15000, STALE = 5 * 60000, HOUR = 3600000;
 export const MAX = 30;
 const AT_ONCE = 10; // people in one question about Momentum's pbs (the site's code takes no more)
@@ -193,6 +195,30 @@ export class Following {
       await Promise.all([next(), next()]);
     };
     await Promise.all([momentum(), ksf()]);
+  }
+
+  // ── on one map ── me and the players followed, the fastest first → { rows: [{ name, avatar, time, date, rank, me, … }],
+  // without: the names of who hasn't finished it, failed: how many couldn't be asked }
+  // times(ids): Momentum's times of these players on it → [{ user, time, rank, date }], or null: it isn't there
+  async board(map, game, times) {
+    const me = this.settings.get("me"), all = [...(me ? [{ id: me.id, steam: me.steam, name: me.alias, avatar: me.avatar, me: true }] : []), ...this.people].filter((p) => (game === "ksf" ? p.steam : p.id != null)), rows = [], without = [];
+    const put = (p, r) => (r?.time > 0 ? rows.push({ name: p.name, avatar: p.avatar, me: !!p.me, id: p.id ?? null, steam: p.steam && steam2(p.steam), ...r }) : without.push(p.me ? "you" : p.name));
+    let failed = 0;
+    if (game === "ksf") {
+      const left = [...all], names = [toKsf(map), map].filter(Boolean).map((m) => m.toLowerCase());
+      await Promise.all(Array.from({ length: 4 }, async () => {
+        for (let p; (p = left.shift()); ) {
+          const d = await this.ask(`/api/surf?ksf=${p.steam}`).catch(() => null), m = d?.maps?.list?.find((m) => names.includes(m.map.toLowerCase()));
+          if (d?.maps?.list || /played on ksf|hasn't played/.test(d?.error || "")) put(p, m && { time: secs(m.time), date: m.date, rank: m.label === "wr" ? 1 : Number(/^rank (\d+)$/.exec(m.label || "")?.[1]) || null, group: m.label });
+          else failed++;
+        }
+      }));
+    } else if (all.length) {
+      const found = await times(all.map((p) => p.id));
+      if (!found) return { rows: [], without: [], failed: 0, missing: true };
+      for (const p of all) put(p, found.find((r) => r.user === p.id));
+    }
+    return { rows: rows.sort((a, b) => a.time - b.time), without, failed };
   }
 
   // ── what's shown ──

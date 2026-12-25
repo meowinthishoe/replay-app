@@ -209,6 +209,13 @@ if (role === "maps") {
       const names = new Map((list || []).map((m) => [m.id, m.map.toLowerCase()]));
       return runs.map(([, id, kind, num, time, date]) => ({ map: names.get(id) || null, time, date, track: kind === 1 ? `s${num}` : kind === 2 ? `b${num}` : "main" }));
     },
+    // the times of these players on a map → [{ user, time, rank, date }], or null: it isn't on Momentum (src/following.js board)
+    async timesOf({ map, users }) {
+      const id = await mapIds()(map);
+      if (id == null) return null;
+      const d = await get(`https://api.momentum-mod.org/v1/maps/${id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&userIDs=${users.join(",")}&take=${users.length}`);
+      return (d.data || []).map((e) => ({ user: e.userID ?? e.user?.id, time: e.time, rank: e.rank, date: Date.parse(e.createdAt) || null, hash: /\/runs\/([0-9a-f]{40})$/.exec(e.downloadURL || "")?.[1] || null }));
+    },
     // the hash of a map's world record's replay, or null: it has none
     async record({ map }) {
       const d = JSON.parse((await local(`/api/surf?share=${encodeURIComponent(map)}&track=wr`)).body.toString()), hash = /\/runs\/([0-9a-f]{40})$/.exec(d.replay || "")?.[1];

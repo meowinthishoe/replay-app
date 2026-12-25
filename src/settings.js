@@ -36,6 +36,11 @@ export const DEFAULTS = {
   discord: false, // the ksf map I'm on is on my Discord profile (src/discord.js)
   discordShows: ["tier", "pb", "group", "time"], // what's said there about it (its PARTS)
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
+  obs: null, // how it looks there (src/obs.js), or null: as it comes
+  quiet: { on: false, from: "23:00", to: "08:00", game: false }, // when notifications are kept back (src/quiet.js), game: while one is open
+  streak: { on: false, at: "20:00" }, // say so when my days in a row are about to end (src/alerts.js)
+  autoBackup: true, // a backup by itself once a week (src/backup.js)
+  tags: {}, // what I think of maps: { map: { stars: 1 to 5 or 0, tags } } (src/mine.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };
 const DAY = 86400000;

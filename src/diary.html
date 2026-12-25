@@ -15,10 +15,13 @@
         <div id="diary-list">
           <p class="surf-all-note" id="diary-note" role="status">looking at your runs…</p>
           <form class="lib-filters" id="diary-form" autocomplete="off">
-            <input class="mm-vs-input" id="diary-q" type="text" maxlength="64" spellcheck="false" placeholder="a map, or a word in your notes" aria-label="search: a map, or a word in your notes" />
+            <input class="mm-vs-input" id="diary-q" type="text" maxlength="64" spellcheck="false" placeholder="a map, a tag, or a word in your notes" aria-label="search: a map, a tag, or a word in your notes" />
           </form>
+          <div class="lib-filters" id="diary-by" hidden></div>
           <ul class="lib-list" id="diary-maps"></ul>
           <button type="button" class="more" id="diary-more" hidden>[show more]</button>
+          <h3 class="surf-sub">as a spreadsheet</h3>
+          <p class="lib-actions"><button type="button" class="mm-vs-go" id="csv-runs">every run</button><button type="button" class="mm-vs-go" id="csv-pbs">your pbs on both games</button><span class="lib-say" id="csv-say" role="status">as .csv files, for excel or google sheets</span></p>
         </div>
         <div id="diary-map" hidden></div>
       </section>

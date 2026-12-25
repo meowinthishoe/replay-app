@@ -6,6 +6,7 @@ import { stagesLeft } from "/surf-depth.js";
 import { $, INK, ask, board, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { SYS, SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
+import { random, warmup } from "/__app/random-page.js";
 import { forTwo } from "/__app/two.js";
 
 const { app } = document.documentElement.dataset;
@@ -189,6 +190,8 @@ const d = await ask("/__app/tonight").catch(() => ({ runs: [] }));
 list = d.list || null;
 drawFrom();
 drawList();
+random(lists);
+warmup().catch(none);
 drawSession(d.runs, d.name).catch((err) => ($("session-note").textContent = `couldn't add it up right now :( ${err.message}`));
 addEventListener("app-replays", async () => {
   const again = await ask("/__app/tonight").catch(none);

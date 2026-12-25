@@ -135,7 +135,7 @@ test("a year: days, streaks, first finishes and what got faster, with the time f
   const y = yearOf(runs, 2026, [{ map: "surf_k", date: new Date("2026-03-04T12:00").getTime() }]);
   assert.deepEqual([y.runs, y.maps, y.played, y.streak, y.bests, y.firsts, y.ksf, y.month], [5, 2, 5, 4, 2, 1, 1, 2]);
   assert.deepEqual([y.most, y.improved], [{ map: "surf_a", runs: 3 }, { map: "surf_a", from: 60, to: 40 }]);
-  assert.deepEqual(y.days["2026-03-02"], { runs: 2, maps: ["surf_a"], bests: 1 });
+  assert.deepEqual(y.days["2026-03-02"], { runs: 2, maps: ["surf_a"], bests: 1, pbs: 1 });
   assert.deepEqual(yearsOf(runs), [2027, 2026, 2025]);
   assert.equal(yearOf([], 2026).month, null);
 });
@@ -212,6 +212,14 @@ test("the page for OBS: only on this computer's own address, only that page, rea
   assert.match((await ask("/")).body, /screen-page\.js/);
   assert.deepEqual(JSON.parse((await ask("/__app/screen")).body), { hi: 1 });
   for (const f of ["/__app/screen.css", "/__app/screen-page.js", "/fonts/jetbrains-mono.css"]) assert.equal((await ask(f)).status, 200, f);
+  // everything its scripts ask for by name, all the way down: one that's refused and nothing is drawn
+  const seen = new Set(["/__app/screen-page.js"]);
+  for (const f of seen) {
+    const { status, body } = await ask(f);
+    assert.equal(status, 200, f);
+    for (const [, path] of body.matchAll(/(?:from|import) ?"([^"]+)"/g)) seen.add(new URL(path, `http://x${f}`).pathname);
+  }
+  assert.ok(seen.size > 3);
   for (const f of ["/surf", "/__app/diary", "/__app/following", "/../package.json", "/api/surf"]) assert.equal((await ask(f)).status, 404, f);
   assert.equal((await ask("/", { host: "evil.example" })).status, 403);
   assert.equal((await ask("/__app/screen", { method: "POST" })).status, 405);

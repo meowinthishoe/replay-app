@@ -1,10 +1,14 @@
 // Everything that's only on this computer and can't be looked up again, in one file: whose app it is, goals, the players
 // followed, notes, lists of maps, maps watched, the practice list, tonight's list, the notifications and the sidebar. For a new computer, or just in case.
+import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { REPLAY } from "./moments.js";
+import { cleanLook } from "./obs.js";
+import { TIME } from "./quiet.js";
 import { cleanNav } from "./sidebar.js";
 
 const TYPE = "surf-backup", VERSION = 1;
-export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level"]; // kept by the pages themselves
+export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level", "app-week-target"]; // kept by the pages themselves
 const HASH = /^[0-9a-f]{40}$/, MAP = /^[\w.-]{1,64}$/;
 
 const is = {
@@ -26,6 +30,10 @@ const PARTS = {
   tonight: (v) => is.num(v.at) && is.list(v.items, 8, (x) => MAP.test(x.map) && ["momentum", "ksf"].includes(x.game) && is.text(x.why)),
   alerts: (v) => !Array.isArray(v) && Object.values(v).every((x) => typeof x === "boolean"),
   nav: (v) => JSON.stringify(cleanNav(v)) === JSON.stringify({ pinned: v.pinned, hidden: v.hidden }),
+  tags: (v) => !Array.isArray(v) && Object.entries(v).length <= 1000 && Object.entries(v).every(([map, t]) => MAP.test(map) && Number.isInteger(t?.stars) && t.stars >= 0 && t.stars <= 5 && Array.isArray(t.tags) && t.tags.length <= 10 && t.tags.every((x) => is.text(x, 24))),
+  quiet: (v) => [v.on, v.game].every((x) => typeof x === "boolean") && TIME.test(v.from) && TIME.test(v.to),
+  streak: (v) => typeof v.on === "boolean" && TIME.test(v.at),
+  obs: (v) => JSON.stringify(cleanLook(v)) === JSON.stringify(v),
   serverTiers: (v) => Array.isArray(v) && v.length <= 8 && v.every((t) => Number.isInteger(t) && t >= 1 && t <= 8),
   serverMaps: (v) => Array.isArray(v) && v.length <= 30 && v.every((m) => MAP.test(m)),
 };
@@ -35,6 +43,33 @@ export function backup(settings, page = {}, now = new Date()) {
   const parts = Object.fromEntries(Object.keys(PARTS).map((k) => [k, settings.get(k)]).filter(([, v]) => v != null));
   return `${JSON.stringify({ type: TYPE, version: VERSION, made: now.toISOString(), settings: parts, page: Object.fromEntries(PAGE_KEYS.filter((k) => typeof page[k] === "string").map((k) => [k, page[k]])) }, null, 2)}\n`;
 }
+// ── by itself, once a week ── the newest few, in a folder of their own
+const WEEK = 7 * 86400000, KEPT = 5, OWN = /^surf backup (\d{4}-\d\d-\d\d)\.json$/;
+export class Weekly {
+  // make(): what goes in the file, or null: not right now (the pages' part needs a page)
+  constructor({ dir, make, now = Date.now }) {
+    Object.assign(this, { dir, make, now });
+  }
+  // the ones there are, the newest first
+  async list() {
+    return (await readdir(this.dir).catch(() => [])).filter((f) => OWN.test(f)).sort().reverse();
+  }
+  // → the file that was made, or null: there's one from this week, or it has to wait
+  async check() {
+    const [last] = await this.list(), day = new Date(this.now()).toLocaleDateString("en-CA");
+    // (a clock that was wrong once: one from the future doesn't count)
+    if (last && OWN.exec(last)[1] <= day && Date.parse(day) - Date.parse(OWN.exec(last)[1]) < WEEK) return null;
+    const text = await this.make();
+    if (!text) return null;
+    const file = join(this.dir, `surf backup ${day}.json`);
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(`${file}.part`, text);
+    await rename(`${file}.part`, file);
+    for (const old of (await this.list()).filter((f) => OWN.exec(f)[1] <= day).slice(KEPT)) await rm(join(this.dir, old), { force: true });
+    return file;
+  }
+}
+
 // text: such a file → { settings, page, made, left: the parts that weren't right }
 export function readBackup(text) {
   let d;

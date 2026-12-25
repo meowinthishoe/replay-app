@@ -76,9 +76,17 @@ export function dayOf(date) {
   const d = new Date(date);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+// how many days in a row I've played up to now, and whether today is one of them (it can still be: then yesterday counts)
+// days: a Set of dayOf's
+export function streakOf(days, now = Date.now()) {
+  const d = new Date(now), at = (back) => dayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back)), today = days.has(at(0));
+  let n = 0;
+  while (days.has(at(n + (today ? 0 : 1)))) n++;
+  return { n, today };
+}
 export const yearsOf = (runs) => [...new Set(runs.map((r) => new Date(r.date).getFullYear()))].sort((a, b) => b - a);
 // runs: [{ map, time, date, track }] · ksf: my pbs there [{ map, date }], which only count for the days
-// → { days: { day: { runs, maps, bests, ksf } }, runs, maps, ksf, played, streak, bests, firsts, most, improved, month }
+// → { days: { day: { runs, maps, bests, ksf, pbs: new bests, first times and ksf's } }, runs, maps, ksf, played, streak, bests, firsts, most, improved, month }
 // bests: runs faster than every one before · firsts: maps finished for the first time · streak: the most days in a row
 // most: { map, runs } · improved: { map, from, to } the main time that dropped the most, for its length
 export function yearOf(runs, year, ksf = []) {
@@ -95,6 +103,7 @@ export function yearOf(runs, year, ksf = []) {
     d.runs++;
     months[new Date(r.date).getMonth()]++;
     if (better) bests++, d.bests++;
+    if (better || (r.map && was == null)) d.pbs = (d.pbs || 0) + 1;
     if (!r.map) continue;
     if (!d.maps.includes(r.map)) d.maps.push(r.map);
     maps.set(r.map, (maps.get(r.map) || 0) + 1);
@@ -107,6 +116,7 @@ export function yearOf(runs, year, ksf = []) {
   for (const r of there) {
     const d = (days[dayOf(r.date)] ??= { runs: 0, maps: [], bests: 0 });
     d.ksf = (d.ksf || 0) + 1;
+    d.pbs = (d.pbs || 0) + 1;
     if (!d.maps.includes(r.map)) d.maps.push(r.map);
   }
   let streak = 0, row = 0, last = null;
