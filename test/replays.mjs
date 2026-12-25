@@ -1,6 +1,7 @@
 // A replay file like the game writes them, with a run in a straight line (for tests: no player's own run is in here).
+// marker: what a tick starts with in the replays that have something else there than 0
 const DT = 0.01;
-export function flat({ secs, y = 0, speed = 500, map = "surf_flat", steam = "76561197960265733" }) {
+export function flat({ secs, y = 0, speed = 500, map = "surf_flat", steam = "76561197960265733", marker = 0 }) {
   let t = 0;
   const v = (at) => [speed + at, 0, 0], starts = secs.map((s) => (t += s) - s), total = Math.round(t * 1000) / 1000, before = 100, ticks = before + Math.round(total / DT) + 1;
   const json = Buffer.from(`${JSON.stringify({ segments: starts.map((s) => ({ effectiveStartVelocity: v(s), subsegments: [{ minorNum: 1, timeReached: s, velocityWhenReached: v(s) }] })) })}\0`);
@@ -26,7 +27,7 @@ export function flat({ secs, y = 0, speed = 500, map = "surf_flat", steam = "765
   events[11] = 1;
   const frames = Array.from({ length: ticks }, (_, i) => {
     const at = (i - before) * DT, bits = [], put = (value, n) => { for (let k = 0; k < n; k++) bits.push(Math.floor(value / 2 ** k) % 2); }, f = Buffer.alloc(4);
-    put(0, 2), put(1, 6), put(0, 6), put(5, 6);
+    put(0, 2), put(1, 6), put(marker, 6), put(5, 6);
     for (let k = 0; k < 5; k++) put(k, 6);
     for (const x of [5000 + 0.001 + speed * at - 5000, y + 0.001, 64, ...v(at)]) f.writeFloatLE(x), put(f.readUInt32LE(), 32);
     const out = Buffer.alloc(Math.ceil(bits.length / 8));

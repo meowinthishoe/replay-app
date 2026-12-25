@@ -54,6 +54,15 @@ const EDITS = {
     [/videoBitsPerSecond: (Math\.round\(.*?\* 5\)\)\)) \}/, "videoBitsPerSecond: window.appClipBits || $1 }"],
     [/^( *)recordable,\n(?= *startRecording,)/m, "$&$1race: async (list) => { await openGhosts(); pack?.race(list); },\n"],
   ],
+  // reading the movement out of a replay, some 12 times faster: it looks for a tick at every byte, and nearly all of them
+  // can't be one by the next byte alone (a tick's first id is 0, or its marker), which is now seen before anything is
+  // made for it. It stops at the first thing that's wrong, and a few bits are read in one go. What it finds is the same (test/movement.test.mjs)
+  "public/surf-mtv.js": [
+    [/^( *)u\(pos, n\) \{$/m, "$&\n$1  if (n <= 24) {\n$1    const { u8 } = this, i = pos >>> 3;\n$1    return (u8[i] | u8[i + 1] << 8 | u8[i + 2] << 16 | u8[i + 3] << 24) >>> (pos & 7) & (1 << n) - 1;\n$1  }"],
+    [/^( *)if \(a < 1\) continue;.*$/m, "$&\n$1if (marker ? (data[off + 1] & 63) !== marker : data[off + 1] & 15) continue;"],
+    [/(if \(ids\.has\(id\) \|\| .*\)) bad = true;/, "$1 {\nbad = true;\nbreak;\n}"],
+    [/(if \(i >= P\.count \|\| seen\.has\(i\)\)) bad = true;/, "$1 {\nbad = true;\nbreak;\n}"],
+  ],
   "public/surf-ghosts.js": [[/^( *)return \{\n(?= *get runs\(\))/m, "$&$1  race(list) { for (const r of list) { add(r.replay, r.label, r); choose(choices.at(-1)); } },\n"]],
   "public/surf.js": [
     // goals and "random map for me", which the site shows only its owner: in the app they're for whoever uses it
