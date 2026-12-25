@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.15.1",
+    "date": "2026-12-25",
+    "changes": [
+      "fixed: the momentum v1 points for the day, week, month or year could be thousands too low, like “≈-5,115” in a week with 14 new pbs. if you've had the app since version 1.3.0 or older, your beta maps were counted twice in the days from before you got it.",
+      "the box behind an estimated number of points says better what it goes by."
+    ]
+  },
+  {
     "version": "1.15.0",
     "date": "2026-12-25",
     "changes": [
