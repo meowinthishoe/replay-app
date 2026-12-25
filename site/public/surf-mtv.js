@@ -48,6 +48,10 @@ class Bits {
     this.f = new DataView(new ArrayBuffer(4));
   }
   u(pos, n) {
+    if (n <= 24) {
+      const { u8 } = this, i = pos >>> 3;
+      return (u8[i] | u8[i + 1] << 8 | u8[i + 2] << 16 | u8[i + 3] << 24) >>> (pos & 7) & (1 << n) - 1;
+    }
     let v = 0;
     for (let got = 0; got < n; ) {
       const byte = this.u8[pos + got >>> 3] | 0;
@@ -103,6 +107,7 @@ export function parseReplayMovement(buf, { zstd = null } = {}) {
       const a = bits.u(p, 6);
       p += 6;
       if (a < 1) continue;
+      if (marker ? (data[off + 1] & 63) !== marker : data[off + 1] & 15) continue;
       const ids = /* @__PURE__ */ new Set();
       let bad = false;
       if (marker) {
@@ -113,7 +118,10 @@ export function parseReplayMovement(buf, { zstd = null } = {}) {
         p += 6;
         const more = [0, 4, 8, 28][id >> 4];
         if (more) id = id & 15 | bits.u(p, more) * 16, p += more;
-        if (ids.has(id) || id >= 2048 || k === 0 !== (id === 0)) bad = true;
+        if (ids.has(id) || id >= 2048 || k === 0 !== (id === 0)) {
+          bad = true;
+          break;
+        }
         ids.add(id);
       }
       if (bad) continue;
@@ -126,7 +134,10 @@ export function parseReplayMovement(buf, { zstd = null } = {}) {
       for (let k = 0; k < n2; k++) {
         const i = bits.u(p, pb);
         p += pb;
-        if (i >= P.count || seen.has(i)) bad = true;
+        if (i >= P.count || seen.has(i)) {
+          bad = true;
+          break;
+        }
         seen.add(i);
         idx.push(i);
         size = size === null || !SIZE[i] ? null : size + SIZE[i];
