@@ -1,6 +1,6 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { fetchReplay } from "./shared-74QSTKVM.js";
-import { buildMaterials, buildProps, buildSky, decodeVtf, donorList, ksfEntry, ksfList, ksfMaterial, ksfMeta, ksfPixels, lzma_exports, packedVmtReader, pakDirectory, pakFiles, propList, readAmbient, resolveBaseTexture, textureFiles, vtfMaxAlpha } from "./shared-BYHFEZ7C.js";
+import { fetchReplay } from "./shared-2NKGPTB2.js";
+import { buildMaterials, buildProps, buildSky, decodeVtf, donorList, ksfEntry, ksfList, ksfMaterial, ksfMeta, ksfPixels, lzma_exports, packedVmtReader, pakDirectory, pakFiles, propList, readAmbient, resolveBaseTexture, textureFiles, vtfMaxAlpha } from "./shared-INT2BORQ.js";
 import * as zlib from "node:zlib";
 import { replayMovement } from "../public/surf-mtv.js";
 import { parseReplayMovement, perTick, replayMovement as replayMovement2 } from "../public/surf-mtv.js";

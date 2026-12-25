@@ -19,6 +19,8 @@
     <meta name="theme-color" content="#1b1a1b" />
     <link rel="icon" href="/icon" />
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <!-- the accent colour picked with [color] at the bottom (public/footer.js), before anything is drawn -->
+    <script>try{const t=localStorage.getItem("tint"),r=document.documentElement;/^\d+, \d+, \d+$/.test(t)&&(r.style.setProperty("--tint-rgb",t),r.dataset.tint="")}catch{}</script>
     <link rel="stylesheet" href="/style.css" />
     <script>
       // /surf/compare[/<who>[/<who2>]], /surf/stats[/<who>[/<map>]], /surf/recommend[/<who>], /surf/completion[/<who>],
