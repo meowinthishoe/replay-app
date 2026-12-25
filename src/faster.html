@@ -6,77 +6,32 @@
     <title>get faster · surf</title>
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
-    <style>
-      :is(.head-row #best-order, #side-which) { margin: 0; }
-      #side-which { padding-top: 10px; }
-      #best { margin-bottom: 0; }
-      #practice .mm-vs-go { padding: 4px 10px; }
-      #practice .lib-do { align-items: center; }
-      :is(#bests, #starts) .fast-best > .lib-do { top: 7px; }
-      #practice .lib-row > .lib-date { flex: 1 0 100%; order: 1; padding-left: calc(1.2em + 11px); }
-      #practice .lib-row > .lib-say { order: 1; }
-      #practice .fast-ghosts { flex: 0 0 calc(100% - 1.2em - 11px); order: 2; gap: 2px 12px; }
-      /* (two lines a map: its button is beside the first one, and the second one has all the width) */
-      :is(#bests, #starts) .fast-best > .lib-date { flex: 0 0 calc(100% + 90px); margin-right: -90px; }
-      #bests .fast-parts { flex: 0 0 calc(100% + 90px); margin-right: -90px; }
-      #bests .lib-table { margin: 6px 0; font-size: 12px; }
-      #bests .lib-table :is(th, td) { padding: 3px 8px 3px 4px; }
-      #bests .lib-table td { white-space: nowrap; }
-      #moves { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-      #moves .fast-stat { gap: 0; padding: 6px 10px; }
-      #moves .fast-stat b { font-size: 16px; }
-      /* (drawn for the width of a whole page: its words and dots would be tiny) */
-      #moves-chart .axis { font-size: 16px; }
-      #moves-chart .dot { r: 3.4px; }
-      #moves-chart .line { stroke-width: 3; }
-      #moves-table .lib-table { font-size: 12px; }
-      #moves-table .lib-table :is(th, td) { padding: 3px 12px 3px 4px; }
-      #habits { gap: 6px; margin: 6px 0; }
-      #habits li { padding: 7px 12px; }
-      #habits p { margin: 2px 0 0; font-size: 12px; }
-      #habits .fast-share { margin: 5px 0; }
-      #habits .fast-habit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; align-items: baseline; }
-    </style>
     <script type="module" src="/__app/faster-page.js"></script>
   </head>
   <body>
-    <main class="wrap wide surf">
+    <main class="wrap surf">
       <section class="surf-section">
         <h2 class="heading">get faster</h2>
-        <div class="cols">
-          <div>
-            <h3 class="surf-sub">practice list</h3>
-            <p class="surf-all-note" id="practice-note" role="status">looking at your runs…</p>
-            <ul class="lib-list" id="practice"></ul>
-            <button type="button" class="more" id="practice-more" hidden></button>
-            <div class="head-row">
-              <h3 class="surf-sub" id="best">best possible times</h3>
-              <div class="surf-sort" id="best-order" role="group" aria-label="sort by" hidden></div>
-            </div>
-            <p class="surf-all-note" id="best-note"></p>
-            <ul class="lib-list" id="bests"></ul>
-            <button type="button" class="more" id="bests-more" hidden></button>
-          </div>
-          <div>
-            <div class="surf-sort" id="side-which" role="group" aria-label="what to look at"></div>
-            <div id="side-habits" role="group" aria-label="what keeps coming back">
-              <p class="surf-all-note" id="habits-note"></p>
-              <ul class="fast-habits" id="habits"></ul>
-              <button type="button" class="more" id="habits-more" hidden></button>
-            </div>
-            <div id="side-starts" role="group" aria-label="your starts" hidden>
-              <p class="surf-all-note" id="starts-note" role="status"></p>
-              <ul class="lib-list" id="starts"></ul>
-              <button type="button" class="more" id="starts-more" hidden></button>
-            </div>
-            <div id="side-moves" role="group" aria-label="am i getting better?" hidden>
-              <p class="surf-all-note" id="moves-note"></p>
-              <div class="fast-stats" id="moves" role="group" aria-label="what to show"></div>
-              <div id="moves-chart"></div>
-              <details id="moves-table" hidden><summary>as a table</summary></details>
-            </div>
-          </div>
-        </div>
+        <h3 class="surf-sub">practice list</h3>
+        <p class="surf-all-note" id="practice-note" role="status">looking at your runs…</p>
+        <ul class="lib-list" id="practice"></ul>
+        <h3 class="surf-sub" id="best">best possible times</h3>
+        <p class="surf-all-note" id="best-note"></p>
+        <div class="surf-sort" id="best-order" role="group" aria-label="sort by" hidden></div>
+        <ul class="lib-list" id="bests"></ul>
+        <button type="button" class="more" id="bests-more" hidden>[show more]</button>
+        <h3 class="surf-sub">your starts</h3>
+        <p class="surf-all-note" id="starts-note" role="status"></p>
+        <ul class="lib-list" id="starts"></ul>
+        <button type="button" class="more" id="starts-more" hidden>[show more]</button>
+        <h3 class="surf-sub">am i getting better?</h3>
+        <p class="surf-all-note" id="moves-note"></p>
+        <div class="fast-stats" id="moves" role="group" aria-label="what to show"></div>
+        <div id="moves-chart"></div>
+        <details id="moves-table" hidden><summary>as a table</summary></details>
+        <h3 class="surf-sub">what keeps coming back</h3>
+        <p class="surf-all-note" id="habits-note"></p>
+        <ul class="fast-habits" id="habits"></ul>
       </section>
     </main>
   </body>

@@ -6,58 +6,20 @@
     <title>rivals · surf</title>
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
-    <style>
-      .riv-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
-      .riv-top .heading { margin: 0; }
-      .riv-top .mm-vs-form { flex: 0 1 560px; margin: 0; }
-      #rivals-who { gap: 4px 16px; margin: 8px 0; }
-      #rivals-who:empty { display: none; }
-      .riv-said { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; min-height: 20px; }
-      .riv-said > * { margin: 0; }
-      /* where they're ahead and where I am, next to each other */
-      #rivals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; gap: 0 24px; }
-      #rivals > .lib-actions { grid-column: 1 / -1; }
-      #rivals .surf-sub { margin: 14px 0 2px; }
-      #rivals .surf-all-note { margin: 0 0 4px; }
-      #rivals .more { margin: 6px 0 0 8px; }
-      .riv-list { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
-      .riv-list :is(th, td) { width: 78px; padding: 4px 8px; text-align: right; white-space: nowrap; }
-      .riv-list th { padding-block: 2px; font-size: 11px; font-weight: 500; color: var(--muted); }
-      .riv-list :is(th, td):first-child { width: auto; overflow: hidden; text-align: left; text-overflow: ellipsis; }
-      .riv-list :is(th, td):nth-child(2) { width: 46px; color: var(--muted); }
-      .riv-list :is(th, td):nth-child(6) { width: 72px; }
-      .riv-list tbody tr:nth-child(odd) { background: rgba(255, 255, 255, .025); }
-      .riv-list tbody tr:is(:hover, :focus-within) { background: rgba(255, 255, 255, .06); }
-      .riv-list tbody td:first-child { border-radius: 6px 0 0 6px; }
-      .riv-list tbody td:last-child { border-radius: 0 6px 6px 0; }
-      .riv-list .lib-map { overflow-wrap: normal; }
-      #rivals .riv-list .more { margin: 0; text-decoration: none; }
-      #rivals > section { min-width: 0; container-type: inline-size; }
-      @container (max-width: 470px) {
-        .riv-list { font-size: 12px; }
-        .riv-list :is(th, td) { width: 66px; padding-inline: 4px; }
-        .riv-list :is(th, td):nth-child(6) { width: 24px; }
-        .riv-list :is(th, td):nth-child(2), .riv-list th:nth-child(6) span, .riv-list .more span { display: none; }
-      }
-    </style>
     <script type="module" src="/__app/rivals-page.js"></script>
   </head>
   <body>
-    <main class="wrap surf wide">
+    <main class="wrap surf">
       <section class="surf-section">
-        <div class="riv-top">
-          <h2 class="heading">rivals</h2>
-          <form class="mm-vs-form" id="rivals-form" autocomplete="off">
-            <input class="mm-vs-input" id="rivals-q" type="text" maxlength="200" spellcheck="false" placeholder="anyone else: a name, a profile link or a steam id" aria-label="anyone else: a name, a steam or momentum mod profile link, or a steam id" />
-            <button type="submit" class="mm-vs-go">show</button>
-          </form>
-        </div>
+        <h2 class="heading">rivals</h2>
         <p class="surf-all-note">someone you're close to: the maps they're ahead of you on, the ones you could take back first at the top.</p>
         <div class="surf-sort" id="rivals-who" role="group" aria-label="who"></div>
-        <div class="riv-said">
-          <div class="surf-sort" id="rivals-game" role="group" aria-label="game" hidden></div>
-          <p class="surf-all-note" id="rivals-note" role="status"></p>
-        </div>
+        <form class="lib-filters" id="rivals-form" autocomplete="off">
+          <input class="mm-vs-input" id="rivals-q" type="text" maxlength="200" spellcheck="false" placeholder="anyone else: a name, a steam or momentum profile link, or a steam id" aria-label="anyone else: a name, a profile link or a steam id" />
+          <button type="submit" class="mm-vs-go">show</button>
+        </form>
+        <div class="surf-sort" id="rivals-game" role="group" aria-label="game" hidden></div>
+        <p class="surf-all-note" id="rivals-note" role="status"></p>
         <div id="rivals"></div>
       </section>
     </main>

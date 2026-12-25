@@ -8,7 +8,7 @@ const onMap = (game, map) => (game === "ksf" ? link("lib-map", map, `/surf/ksf-m
 const MOST = { places: 12, people: 5, maps: 5, goals: 5 }, shown = {}; // rows before "show more" · what each part shows now
 // note: what's said above the list, or [text, a link or button after it] · list: its rows
 const quiet = (id, note, ...list) => {
-  $(`${id}-note`).replaceChildren(...[note].flat());
+  $(`${id}-note`).replaceChildren(...[note].flat().flatMap((x, i) => (i ? [" ", x] : [x])));
   // (a part that's looked at again and is the same stays as it is, unfolded or not)
   const now = list.map((n) => n.outerHTML).join("");
   if (shown[id] === now) return;

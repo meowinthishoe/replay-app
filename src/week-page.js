@@ -1,14 +1,14 @@
 // My week (/surf?my-week): the last seven days next to the seven before, the groups I moved up, my best run, and a picture
 // of it to share. Worked out in src/week.js.
 import * as ksfSite from "/surf-ksf.js";
-import { $, INK, ask, board, button, chip, clock, el, fmt, link, many, mapLink, none, numbersOn, part, sharing, stored } from "/__app/kit.js";
+import { $, INK, ask, board, button, chip, clock, el, fmt, link, many, mapLink, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { onKsf, onMomentum } from "/__app/level.js";
 import { SYS, SYS_NAME, ksfRecords } from "/__app/pbs.js";
 import { dayOf, streakOf } from "/__app/session.js";
 import { KINDS, clean, nameOf, progress } from "/__app/target.js";
 import { gains, moved, span, spans } from "/__app/week.js";
 
-const NAMES = { momentum: "momentum mod", ksf: "ksf" }, SHOWN = 8;
+const NAMES = { momentum: "momentum mod", ksf: "ksf" }, SHOWN = 12;
 const plus = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
 const date = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
 const onMap = (x) => (x.game === "ksf" ? link("lib-map", x.map, `/surf/ksf-maps?q=${encodeURIComponent(x.map)}`, `${x.map} on ksf`) : mapLink(x.map));
@@ -16,7 +16,7 @@ const onMap = (x) => (x.game === "ksf" ? link("lib-map", x.map, `/surf/ksf-maps?
 // → [[number, what it is, the week before's]], the ones there's nothing of in both left out
 const facts = ({ now, was, points }) => [
   ...["momentum", "ksf"].filter((g) => points[g][0] != null && (points[g][0] || points[g][1])).map((g) => [plus(points[g][0]), g === "ksf" ? "ksf points" : `points (${SYS_NAME})`, points[g][1] == null ? null : plus(points[g][1])]),
-  ...[["runs", "run"], ["maps", "map"], ["days", "day played", "days played"], ["pbs", "new pb", "new pbs"], ["firsts", "map for the first time", "maps for the first time"], ["ksf", "pb on ksf", "pbs on ksf"]]
+  ...[["runs", "run"], ["maps", "map"], ["days", "day played", "days played"], ["pbs", "new pb", "new pbs"], ["firsts", "map finished for the first time", "maps finished for the first time"], ["ksf", "pb on ksf", "pbs on ksf"]]
     .filter(([k]) => now[k] || was[k]).map(([k, one, more = `${one}s`]) => [fmt(now[k]), now[k] === 1 ? one : more, fmt(was[k])]),
 ];
 const lines = ({ now, best, ups }) => [
@@ -96,15 +96,12 @@ async function start() {
   const left = [!d.all && "momentum mod's list of your runs couldn't be read, so it's only what the game saved here", !mine && "your points couldn't be read", !all && "your pbs on momentum mod couldn't be read, so your best run may be missing", mine?.momentum?.points?.partial && "your momentum points are still being worked out", !records && "ksf couldn't be read"].filter(Boolean);
   $("week-note").textContent = `${date(w.from)} to today, next to the week before. ksf only keeps your fastest run on each map, so a pb you've beaten since isn't in the week before${left.length ? `. ${left.join(", ")}` : ""}`;
   const target = targetBox({ runs: d.runs, ksf: theirs, points: { momentum: by, ksf: k } }), streak = streakOf(new Set([...d.runs, ...theirs].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
-  if (!facts(w).length) return void $("week").replaceChildren(el("p", "level-say", "nothing in the last two weeks: what you play shows up here"), target);
+  if (!facts(w).length) return void $("week").replaceChildren(target, el("p", "level-say", "nothing in the last two weeks: what you play shows up here"));
   await document.fonts.load('700 26px "JetBrains Mono"').catch(none);
-  const list = el("ul", "lib-list"), more = button("more", "", none);
-  part(list, more, ups, (x) => el("li", "lib-row", onMap(x), chip(`${x.from} → ${x.to}`), chip(`+${fmt(x.points)}`, "lib-won", "points"), el("span", "lib-date", NAMES[x.game])), SHOWN);
-  $("week").replaceChildren(
-    el("dl", "year-facts week-facts", ...facts(w).map(([n, what, old]) => el("div", "", el("dd", "", n), el("dt", "", what, old != null && Object.assign(el("small", "", `before: ${old}`), { title: "the week before" }))))),
-    el("div", "cols side",
-      el("section", "", el("h3", "surf-sub", "how it went"), ...[streak.n > 1 && `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`, ...lines(w)].filter(Boolean).map((t) => el("p", "year-line", t)),
-        ...(ups.length ? [el("h3", "surf-sub", "groups you moved up"), list, more] : [])),
-      el("section", "", target, el("h3", "surf-sub", "a picture of it"), ...sharing(picture(w, d.name), `surf-week-${new Date(w.to).toLocaleDateString("en-CA")}.png`, `my surf week: ${facts(w).map((x) => `${x[0]} ${x[1]}`).join(", ")}`))));
+  $("week").replaceChildren(target,
+    el("dl", "year-facts week-facts", ...facts(w).map(([n, what, old]) => el("div", "", el("dd", "", n), el("dt", "", what, old != null && el("small", "", `week before: ${old}`))))),
+    ...[streak.n > 1 && `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`, ...lines(w)].filter(Boolean).map((t) => el("p", "year-line", t)),
+    ...(ups.length ? [el("h3", "surf-sub", "groups you moved up"), el("ul", "lib-list", ...ups.slice(0, SHOWN).map((x) => el("li", "lib-row", onMap(x), chip(`${x.from} → ${x.to}`), chip(`+${fmt(x.points)}`, "lib-won", "points"), el("span", "lib-date", NAMES[x.game])))), ups.length > SHOWN && el("p", "surf-all-note", `and ${ups.length - SHOWN} more`)].filter(Boolean) : []),
+    el("h3", "surf-sub", "a picture of it"), ...sharing(picture(w, d.name), `surf-week-${new Date(w.to).toLocaleDateString("en-CA")}.png`, `my surf week: ${facts(w).map((x) => `${x[0]} ${x[1]}`).join(", ")}`));
 }
 start().catch((err) => ($("week-note").textContent = `couldn't add it up right now :( ${err.message}`));

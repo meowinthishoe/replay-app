@@ -7,8 +7,8 @@ const MOST = 6, MORE = 100;
 
 const say = (what) => ask("/__app/replays", what);
 
-// (how it was left, when this is "back" to it. shown: how many rows, 0: as many as fit in the window)
-let { q: left = "", who = "mine", sort = "date", shown = 0, y = 0 } = history.state?.lib || {};
+// (how it was left, when this is "back" to it. shown: how many rows)
+let { q: left = "", who = "mine", sort = "date", shown = 100, y = 0 } = history.state?.lib || {};
 let runs = [], ids = new Map(), best = new Map(), me = true;
 const picked = new Set();
 const query = () => $("lib-q").value.trim().toLowerCase();
@@ -47,26 +47,18 @@ function row(r) {
   li.dataset.id = r.id;
   const note = el("span", "lib-say"), tell = (t) => (note.textContent = t), about = `the fastest of ${r.mine ? "your" : "these"} runs in the folder`;
   note.setAttribute("role", "status");
-  li.append(
-    el("label", "lib-pick", box), el("span", "run-name", mapLink(r.map), r.track !== "main" && chip(trackName(r.track), "dim"), !r.mine && chip(r.player || "somebody", "dim")),
-    Object.assign(el("span", `lib-time${top ? " lib-won" : ""}`, clock(r.time)), { title: top ? about : "" }), Object.assign(el("span", "lib-date", day(r.date)), { title: day(r.date) }), el("span", "run-best", top && chip("fastest here", "", about)),
-    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more run-recap", "[recap]", () => showRecap(r.id)), link("more run-diary", "[diary]", `/surf?diary&map=${encodeURIComponent(r.map)}`, "your notes and every run on this map")), note);
+  li.append(...[
+    el("label", "lib-pick", box), mapLink(r.map), r.track !== "main" && chip(trackName(r.track), "dim"),
+    el("span", "lib-time", clock(r.time)), top && chip("fastest here", "", about), !r.mine && chip(r.player || "somebody", "dim"), el("span", "lib-date", day(r.date)), note,
+    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more run-recap", "[recap]", () => showRecap(r.id)), link("more run-diary", "[diary]", `/surf?diary&map=${encodeURIComponent(r.map)}`, "your notes and every run on this map")),
+  ].filter(Boolean));
   return li;
-}
-// as many rows as there's room for under the filters, and the rest behind "show more"
-function fit() {
-  const list = $("lib-list"), end = innerHeight + scrollY - 70, all = [...list.children].map((li) => li.getBoundingClientRect().bottom + scrollY);
-  return Math.max(10, all.filter((y) => y <= end).length);
 }
 function draw() {
   const list = visible(), q = query(), box = $("lib-list");
   // (the keyboard stays where it was: the rows are made again)
   const had = document.activeElement?.closest?.("#lib-list li"), nth = had ? [...had.querySelectorAll("input, a, button")].indexOf(document.activeElement) : -1;
-  box.replaceChildren(...list.slice(0, shown || 40).map(row));
-  if (!shown && list.length) {
-    shown = fit();
-    for (const li of [...box.children].slice(shown)) li.remove();
-  }
+  box.replaceChildren(...list.slice(0, shown).map(row));
   if (nth >= 0) box.querySelector(`[data-id="${had.dataset.id}"]`)?.querySelectorAll("input, a, button")[nth]?.focus({ preventScroll: true });
   const rest = list.length - box.children.length;
   $("lib-more").hidden = rest <= 0;
@@ -205,8 +197,8 @@ async function load() {
     load();
   }));
 }
-// (another list: from its start again, as many as fit)
-const again = () => ((shown = 0), draw());
+// (another list: from its start again)
+const again = () => ((shown = MORE), draw());
 $("lib-q").value = left;
 $("lib-q").addEventListener("input", again);
 $("lib-filters").addEventListener("submit", (ev) => ev.preventDefault());

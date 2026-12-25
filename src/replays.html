@@ -7,47 +7,13 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/replays-page.js"></script>
-    <style>
-      /* a row's parts under each other, and a recap next to the list it's from */
-      #lib-who[hidden] { display: none; }
-      #lib-list { container-type: inline-size; }
-      #lib-list .lib-row { display: grid; grid-template-columns: 15px minmax(0, 1fr) 5.5em 12.5em 7em auto; gap: 0 14px; padding: 4px 10px; }
-      #lib-list .surf-chip { flex: none; padding: 1px 7px; }
-      #lib-list .run-diary { margin-left: 0; }
-      #lib-list .lib-say { grid-column: 2 / -1; }
-      #lib-list .lib-say:empty { display: none; }
-      #lib-list .lib-time { text-align: right; }
-      #lib-list .lib-won { color: #7ee08a; }
-      #lib-list .lib-row.at { box-shadow: inset 3px 0 #d06fc0; }
-      .run-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .run-name .lib-map, #lib-list .lib-date { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      @container (max-width: 820px) {
-        #lib-list .lib-row { grid-template-columns: 15px minmax(0, 1fr) 5.5em minmax(0, 9em) auto; gap: 0 10px; }
-        #lib-list :is(.run-best, .run-diary) { display: none; }
-      }
-      @container (max-width: 560px) {
-        #lib-list .lib-row { grid-template-columns: 15px minmax(0, 1fr) 5.5em auto; }
-        #lib-list .lib-date { grid-area: 2 / 2 / auto / -1; }
-      }
-      #recap { margin: 0 0 14px; padding: 12px 14px; }
-      #recap .lib-recap-head { position: relative; padding-right: 60px; }
-      #recap .lib-recap-head .more { position: absolute; top: 2px; right: 0; margin: 0; }
-      #recap .lib-recap-head :is(.surf-sub, .surf-all-note) { margin: 0; overflow-wrap: anywhere; }
-      #recap .lib-table { width: 100%; margin: 8px 0; }
-      #recap .lib-table :is(th, td) { padding: 3px 6px; }
-      #recap .mm-vs-go { padding: 7px 11px; }
-      @media (min-width: 900px) {
-        .lib-both:has(> .lib-recap:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0 16px; align-items: start; }
-        .lib-both > #recap { position: sticky; top: 12px; grid-area: 1 / 2; max-height: calc(100vh - 24px); overflow-y: auto; }
-        .lib-race:not([hidden]) + .lib-both > #recap { top: 70px; max-height: calc(100vh - 82px); }
-      }
-    </style>
   </head>
   <body>
-    <main class="wrap surf wide">
+    <main class="wrap surf">
       <section class="surf-section">
         <h2 class="heading">your replays</h2>
-        <p class="surf-all-note" id="lib-note" role="status">looking in momentum mod's replays folder…</p>
+        <section class="lib-recap" id="recap" aria-live="polite" hidden></section>
+        <p class="surf-all-note" id="lib-note">looking in momentum mod's replays folder…</p>
         <form class="lib-filters" id="lib-filters" autocomplete="off" hidden>
           <input class="mm-vs-input" id="lib-q" type="text" maxlength="64" spellcheck="false" placeholder="map or player" aria-label="search: map or player" />
           <div class="surf-tabs" role="group" aria-label="whose runs" id="lib-who">
@@ -61,13 +27,8 @@
           </div>
         </form>
         <div class="lib-race" id="lib-race" hidden></div>
-        <div class="lib-both">
-          <section class="lib-recap" id="recap" aria-label="recap" aria-live="polite" hidden></section>
-          <div>
-            <ul class="lib-list" id="lib-list"></ul>
-            <button type="button" class="more" id="lib-more" hidden>[show more]</button>
-          </div>
-        </div>
+        <ul class="lib-list" id="lib-list"></ul>
+        <button type="button" class="more" id="lib-more" hidden>[show more]</button>
         <details id="room" hidden>
           <summary>make room</summary>
           <p class="surf-all-note" id="room-note" role="status">looking at how much they take…</p>

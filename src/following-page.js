@@ -84,7 +84,7 @@ function ksfButton(head) {
 // ── the cards ──
 function ago(ms) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
-  for (const [each, word] of [[86400 * 365, "y"], [86400 * 30, "mo"], [86400, "d"], [3600, "h"], [60, "min"]]) if (s >= each) return `${Math.floor(s / each)} ${word} ago`;
+  for (const [each, word] of [[86400 * 365, "year"], [86400 * 30, "month"], [86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= each) return `${Math.floor(s / each)} ${word}${s >= each * 2 ? "s" : ""} ago`;
   return "just now";
 }
 const short = (secs) => `${secs.toFixed(3).replace(/\.?0+$/, "")} s`;
@@ -117,43 +117,30 @@ function pb(p, r, lead) {
   let vs = null;
   if (app !== "nobody" && typeof r.vs?.diff === "number") {
     const d = r.vs.diff;
-    vs = d > 0 ? chip(`beat me by ${short(d)}`, "surf-follow-beat") : d < 0 ? chip(`${short(-d)} behind me`, "dim") : chip("tied my time", "dim");
+    vs = d > 0 ? chip(`beat my time by ${short(d)}`, "surf-follow-beat") : d < 0 ? chip(`${short(-d)} behind my time`, "dim") : chip("tied my time", "dim");
     vs.title = `${r.time} vs my ${r.vs.time}`;
   }
   const line = (...kids) => el("div", "surf-follow-line", ...kids.filter(Boolean));
   if (lead) {
     const watch = r.game === "momentum" && okay && link("app-watch", "watch ▶", `/replay/${r.map.toLowerCase()}?user=${p.id}`, "their replay, in 3d");
-    li.append(pic, el("div", "surf-follow-body", line(map, r.tier != null && chip(`t${r.tier}`, "dim"), r.beta && chip("beta", "dim"), when), line(time, place, vs, watch)));
+    li.append(pic, el("div", "surf-follow-body", line(map, r.tier != null && chip(`t${r.tier}`, "dim"), r.beta && chip("beta", "dim")), line(time, place), ...(vs ? [line(vs)] : []), line(when, watch)));
   } else {
     if (vs) li.title = vs.textContent;
     li.append(pic, el("div", "surf-follow-body", line(map, time, place, when)));
   }
   return li;
 }
-const NEW = 4, opened = new Set(); // new pbs of a game on a card at first (without any: only the newest one) · the games whose others are open, too
 function game(p, g) {
   const who = encodeURIComponent(g.game === "ksf" ? p.steam : p.id);
   const stats = g.game === "ksf" ? `/surf?ksf=player&ksf-stats=${who}` : `/surf?stats=${who}&alone`, compare = g.game === "ksf" ? `/surf?ksf=compare&ksf-compare=${who}` : `/surf?compare=${who}&alone`;
   const head = el("div", "app-follow-game", el("h4", "", NAMES[g.game]), link("surf-follow-act", "stats", stats, `${p.name}'s ${NAMES[g.game]} stats`));
   if (app !== "nobody") head.append(link("surf-follow-act", "compare", compare, `${p.name} and me on ${NAMES[g.game]}`));
-  const list = el("ul", "surf-follow-pbs"), at = `${p.key} ${g.game}`, few = g.news ? Math.min(g.news, NEW) : 1, left = g.pbs.length - few;
-  // (nothing to list: said beside the game's name)
-  if (!g.pbs.length) head.firstChild.append(el("span", "app-follow-none", ` · ${g.waiting ? "looking…" : g.failed ? "couldn't look now :(" : "no pbs yet"}`));
-  const more = button("surf-follow-act", "", () => {
-    if (!opened.delete(at)) opened.add(at);
-    draw();
+  const list = el("ul", "surf-follow-pbs");
+  if (!g.pbs.length) list.append(el("li", "surf-follow-note", g.waiting ? "looking for their pbs…" : g.failed ? "couldn't look for their pbs right now :(" : "no surf pbs yet"));
+  g.pbs.forEach((r, i) => {
+    if (g.news && i === g.news) list.append(el("li", "surf-follow-earlier", "before that"));
+    list.append(pb(p, r, i === 0));
   });
-  more.dataset.at = `more ${at}`;
-  const draw = () => {
-    const all = opened.has(at), shown = all ? g.pbs : g.pbs.slice(0, few);
-    more.textContent = all ? "less" : g.news > few ? `+${g.news - few} new` : `+${left} more`;
-    more.title = all ? "only the newest" : `${left} more of ${p.name}'s pbs on ${NAMES[g.game]}`;
-    more.setAttribute("aria-label", more.title);
-    more.setAttribute("aria-expanded", String(all));
-    list.replaceChildren(...shown.flatMap((r, i) => [g.news && i === g.news && el("li", "surf-follow-earlier", "before that"), pb(p, r, i === 0)].filter(Boolean)));
-  };
-  draw();
-  if (left > 0) head.firstChild.after(more);
   return el("section", "", head, list);
 }
 // (on their own page it's said, with a way back)
@@ -260,10 +247,10 @@ function form() {
   };
   let asked = 0;
   const follow = async (who) => {
-    const mine = ++asked, inPicks = picks.contains(document.activeElement);
+    const mine = ++asked;
+    if (picks.contains(document.activeElement)) q.focus(); // (what was pressed is gone)
     go.disabled = true;
     picks.hidden = true;
-    if (inPicks) q.focus(); // (what was pressed is gone)
     tell("looking…");
     const said = await say({ follow: who }).catch(() => ({ error: "couldn't look that up, try again" }));
     if (mine !== asked) return;

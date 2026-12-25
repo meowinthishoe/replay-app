@@ -152,15 +152,13 @@ export function numbersOn({ text, fit }, all, y, W) {
     text(fit(what, 19, each - 16, 500), 60 + i * each, y + 32, 19, INK.muted, 500);
   });
 }
-// the picture, small, with its buttons
+// the picture with its two buttons
 export function sharing(c, name, about) {
   const note = el("span", "lib-say"), blob = new Promise((r) => c.toBlob(r, "image/png"));
   note.setAttribute("role", "status");
   c.className = "ton-picture";
   c.setAttribute("role", "img");
   c.setAttribute("aria-label", about);
-  const size = button("more", "[bigger]", () => (size.textContent = c.classList.toggle("big") ? "[smaller]" : "[bigger]"));
-  size.style.margin = "0";
   return [c, el("div", "lib-actions",
     button("mm-vs-go", "copy picture", async () => {
       note.textContent = await navigator.clipboard.write([new ClipboardItem({ "image/png": await blob })]).then(() => "copied: paste it anywhere", () => "couldn't copy it, save it instead");
@@ -169,5 +167,5 @@ export function sharing(c, name, about) {
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await blob), download: name });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    }), size, note)];
+    }), note)];
 }

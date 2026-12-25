@@ -111,16 +111,22 @@ async function show(year) {
   const months = MONTHS.map((m, i) => [m, Object.entries(y.days).filter(([k]) => Number(k.slice(5, 7)) === i + 1).map(([, v]) => v)]).filter(([, v]) => v.length), sum = (v, k) => fmt(v.reduce((t, x) => t + (x[k] || 0), 0));
   const streak = streakOf(new Set([...d.runs, ...ksf].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
   // (drawn again for the points, or for the other kind of squares: what's open stays open)
-  const open = !!$("year").querySelector("details")?.open, big = !!$("year").querySelector(".ton-picture.big");
+  const open = !!$("year").querySelector("details")?.open;
   const table = el("details", "", el("summary", "", "month by month"), el("table", "lib-table", el("thead", "", el("tr", "", ...["", "days", "runs", "new bests", ksf.length && "ksf pbs"].filter((x) => x !== 0).map((t) => el("th", "", t)))),
     el("tbody", "", ...months.map(([m, v]) => el("tr", "", el("td", "", m), el("td", "", fmt(v.length)), el("td", "", sum(v, "runs")), el("td", "", sum(v, "bests")), ksf.length > 0 && el("td", "", sum(v, "ksf")))))));
   table.open = open;
-  $("year").replaceChildren(calendar(y, year),
-    el("div", "year-under", el("p", "year-line year-streak", year === new Date().getFullYear() && streak.n > 0 && `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`), legend()),
-    el("dl", "year-facts", ...facts(y, pts).map(([n, what]) => el("div", "", el("dd", "", n), el("dt", "", what)))),
-    el("div", "cols side", el("section", "", el("h3", "surf-sub", "how it went"), ...lines(y).map((t) => el("p", "year-line", t)), months.length > 0 && table),
-      el("section", "", el("h3", "surf-sub", "a picture of it"), ...sharing(picture(y, year, d.name, pts), `surf-${year}.png`, `${year}: ${facts(y, pts).map((x) => x.join(" ")).join(", ")}`))));
-  if (big) $("year").querySelector(".ton-picture + .lib-actions .more").click();
+  const pick = el("div", "surf-sort");
+  pick.setAttribute("role", "group");
+  pick.setAttribute("aria-label", "brighter with more");
+  choices(pick, [["pbs", "by pbs"], ["runs", "by runs"]], by, (k) => {
+    by = k;
+    try {
+      localStorage.setItem(SHOWN, k);
+    } catch {}
+    show(year);
+  });
+  $("year").replaceChildren(pick, calendar(y, year), legend(), year === new Date().getFullYear() && streak.n > 0 ? el("p", "year-line year-streak", `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`) : "", el("dl", "year-facts", ...facts(y, pts).map(([n, what]) => el("div", "", el("dd", "", n), el("dt", "", what)))), ...lines(y).map((t) => el("p", "year-line", t)), table,
+    el("h3", "surf-sub", "a picture of it"), ...sharing(picture(y, year, d.name, pts), `surf-${year}.png`, `${year}: ${facts(y, pts).map((x) => x.join(" ")).join(", ")}`));
 }
 async function start() {
   // (the points and ksf's times take longer, and it's fine without: the page is drawn again when they're in)
@@ -133,14 +139,6 @@ async function start() {
     if (!years.length) return void ($("year-note").textContent = "nothing yet: the days you play show up here");
     year ??= years[0];
     choices($("years"), years.map((y) => [y, String(y)]), year, (y) => show((year = y)));
-    choices($("year-by"), [["pbs", "by pbs"], ["runs", "by runs"]], by, (k) => {
-      by = k;
-      try {
-        localStorage.setItem(SHOWN, k);
-      } catch {}
-      show(year);
-    });
-    $("year-by").hidden = false;
     show(year);
   };
   draw();
