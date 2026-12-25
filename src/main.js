@@ -511,6 +511,13 @@ function ask(path) {
 }
 
 // ── what the page asks for ──
+// my stats' own page (site/public/surf.js loadMyStats) shows an old answer, and asks again 15 s later (src/page.js
+// says so): the first time it gets what's kept at once, the second time it waits for the new one. The app's pages ask for
+// the same (src/kit.js), but only once
+function myStats({ method, url, headers }) {
+  if (method !== "GET" || url !== `${SITE}/api/surf` || headers.has("x-app-page")) return {};
+  return headers.has("x-app-again") ? { patient: true } : { soon: true };
+}
 async function answer(request) {
   const url = new URL(request.url);
   // (Response.error: the page sees a failed request, like in a browser)
@@ -520,7 +527,7 @@ async function answer(request) {
     if (path === "/api/surf" || path === "/api/replay-proxy" || path.startsWith("/surf-runs/")) {
       const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
       const inner = path === "/api/replay-proxy" ? `${SITE}/api/surf?proxy=1&${url.searchParams}` : request.url;
-      return toResponse(await backend.request({ method: request.method, url: inner, headers: { "content-type": request.headers.get("content-type") || "" }, body }));
+      return toResponse(await backend.request({ method: request.method, url: inner, headers: { "content-type": request.headers.get("content-type") || "" }, body, ...myStats(request) }));
     }
     // (the site's page counter: what's opened in the app isn't a visit)
     if (path === "/api/hit") return new Response(null, { status: 204 });

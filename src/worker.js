@@ -330,7 +330,7 @@ if (role === "maps") {
       return { hash, map: run.map.toLowerCase(), player: run.player || "", time: run.time };
     },
   };
-  handle = async ({ job, url, method, headers, body, quiet, here }) => {
+  handle = async ({ job, url, method, headers, body, quiet, here, soon, patient }) => {
     if (job) return jobs[job](body || {});
     const u = new URL(url), q = u.searchParams;
     const run = /^\/surf-runs\/(?:copy\/)?([0-9a-f]{40})\.mtv$/.exec(u.pathname), rec = /^\/surf-runs\/ksf\/(\w{1,12})\/([\w.-]{1,120}\.rec)$/.exec(u.pathname);
@@ -349,7 +349,7 @@ if (role === "maps") {
       const a = await local(u.pathname + u.search, { headers: {} });
       return { ...a, headers: { ...a.headers, "cache-control": "no-store" } };
     }
-    return quiet ? background.run(true, () => all.get(q, { here })) : all.get(q);
+    return quiet ? background.run(true, () => all.get(q, { here })) : all.get(q, { soon, patient });
   };
 }
 

@@ -21,6 +21,11 @@ if (/^\d+$/.test(app)) {
   clipboard.writeText = (text) => write(linkFor(String(text), app));
 }
 
+// my stats' own page (surf.js loadMyStats) asks again 15 s after it got an old answer, past the browser's cache: src/main.js
+// gets to know which of the two it is, as the old one is on screen by then and it can wait for the new one
+const asks = window.fetch.bind(window);
+window.fetch = (what, init) => asks(what, what === "/api/surf" && init?.cache === "no-cache" ? { ...init, headers: { ...init.headers, "x-app-again": "1" } } : init);
+
 // the players followed: the site's own code reads them from the page's storage when it starts
 const { following } = document.documentElement.dataset;
 if (following) mirror(JSON.parse(following));

@@ -338,3 +338,54 @@ test("the site's part of my points is asked for once an hour, also after the pro
   assert.equal(seen.site.length, 1);
   void a, later;
 });
+
+test("my stats' own page: the saved answer at once however old, and the new one when it asks again", async () => {
+  let n = "old", release;
+  const { a, seen, later, store } = rig({
+    owner: false, site: down, standIn: down, wait: (ms) => (ms > 60000 ? new Promise(() => {}) : new Promise((r) => setTimeout(r, 5))),
+    local: () => (n === "old" ? good({ ksf: {}, momentum: { n, pending: 0 } }) : new Promise((r) => (release = () => r(good({ ksf: {}, momentum: { n, pending: 0 } }))))),
+  });
+  store.run([["SET", "app:filled:7", "1"]]);
+  await a.get(q(""), { soon: true });
+  later(86400);
+  n = "new";
+  // (opened twice while the new one is worked out: at once both times, and it's asked for once)
+  for (let i = 0; i < 2; i++) {
+    const got = await a.get(q(""), { soon: true });
+    assert.equal(body(got).momentum.n, "old");
+    assert.equal(got.headers.age, "86400"); // (the page asks again because of it)
+    assert.ok(got.headers["x-surf-saved"]);
+  }
+  const asked = () => seen.local.filter((p) => p === "/api/surf?").length;
+  assert.equal(asked(), 2);
+  // (it takes longer than others would wait)
+  const again = a.get(q(""), { patient: true });
+  await new Promise((r) => setTimeout(r, 30));
+  release();
+  assert.equal(body(await again).momentum.n, "new");
+  assert.equal(asked(), 2);
+});
+
+test("my stats' own page: the new answer can't be had, and it asks again: the old one, not an error", async () => {
+  let ok = true;
+  const { a, later, store } = rig({ owner: false, site: down, standIn: down, local: () => (ok ? good({ ksf: {}, momentum: { n: "old", pending: 0 } }) : down()) });
+  store.run([["SET", "app:filled:7", "1"]]);
+  await a.get(q(""));
+  later(86400);
+  ok = false;
+  assert.equal(body(await a.get(q(""), { soon: true })).momentum.n, "old");
+  assert.equal(body(await a.get(q(""), { patient: true })).momentum.n, "old");
+});
+
+test("an old answer isn't given at once to a page that asks only once, nor after “reload”", async () => {
+  for (const reload of [false, true]) {
+    let n = "old";
+    const { a, later, store } = rig({ owner: false, site: down, standIn: down, local: () => good({ ksf: {}, momentum: { n, pending: 0 } }) });
+    store.run([["SET", "app:filled:7", "1"]]);
+    await a.get(q(""));
+    later(86400);
+    n = "new";
+    if (reload) a.renewAll();
+    assert.equal(body(await a.get(q(""), { soon: reload })).momentum.n, "new");
+  }
+});
