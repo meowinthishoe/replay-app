@@ -1,16 +1,23 @@
 // The replays in Momentum Mod's folder (/surf?my-replays): watch one, race a few of the same map against each other, and
 // see where a run lost its time (&recap=<id>, which the notification after a run opens too). Read by src/library.js.
 import { race } from "/__app/viewer.js";
-import { $, ask, button, chip, choices, clock, day, el, link, signed, trackName, watch } from "/__app/kit.js";
+import { $, ask, button, chip, choices, clock, day, el, link, many, mapLink, signed, trackName, watch } from "/__app/kit.js";
 
-const MOST = 6, SHOWN = 100;
+const MOST = 6, MORE = 100;
 
 const say = (what) => ask("/__app/replays", what);
 
-let runs = [], who = "mine", sort = "date", shown = SHOWN;
+// (how it was left, when this is "back" to it. shown: how many rows, 0: as many as fit in the window)
+let { q: left = "", who = "mine", sort = "date", shown = 0, y = 0 } = history.state?.lib || {};
+let runs = [], ids = new Map(), best = new Map(), me = true;
 const picked = new Set();
 const query = () => $("lib-q").value.trim().toLowerCase();
-const byId = (id) => runs.find((r) => r.id === id);
+const byId = (id) => ids.get(id);
+let keeping = 0;
+const keep = () => {
+  clearTimeout(keeping);
+  keeping = setTimeout(() => history.replaceState({ ...history.state, lib: { q: $("lib-q").value, who, sort, shown, y: scrollY } }, ""), 300);
+};
 
 // ── the list ──
 function visible() {
@@ -20,8 +27,14 @@ function visible() {
   if (sort === "time") list.sort((a, b) => a.time - b.time);
   return list;
 }
-function row(r, best) {
-  const li = el("li", `lib-row${picked.has(r.id) ? " on" : ""}`), first = byId([...picked][0]);
+// the fastest run on everything there is more than one of
+const part = (r) => `${r.map} ${r.track} ${r.style || 0}`;
+function fastest() {
+  best = new Map();
+  for (const list of Map.groupBy(runs.filter((r) => who === "all" || r.mine), part).values()) if (list.length > 1) best.set(part(list[0]), list.reduce((a, b) => (b.time < a.time ? b : a)).id);
+}
+function row(r) {
+  const li = el("li", `lib-row${picked.has(r.id) ? " on" : ""}${r.id === open ? " at" : ""}`), first = byId([...picked][0]), top = best.get(part(r)) === r.id;
   const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: picked.has(r.id) });
   box.setAttribute("aria-label", `race this ${r.map} run, ${clock(r.time)}`);
   // (only runs of the same thing can race)
@@ -30,67 +43,77 @@ function row(r, best) {
   box.addEventListener("change", () => {
     box.checked ? picked.add(r.id) : picked.delete(r.id);
     draw();
-    $("lib-list").querySelector(`[data-id="${r.id}"] input`)?.focus();
   });
   li.dataset.id = r.id;
-  const note = el("span", "lib-say"), tell = (t) => (note.textContent = t);
-  const map = Object.assign(el("a", "lib-map", r.map), { href: `/surf/map/${encodeURIComponent(r.map)}`, title: `${r.map}: its page` });
-  li.append(...[
-    el("label", "lib-pick", box), map, r.track !== "main" && chip(trackName(r.track), "dim"), el("span", "lib-time", clock(r.time)),
-    best.get(`${r.map} ${r.track}`) === r.id && Object.assign(chip("fastest here"), { title: `the fastest of ${r.mine ? "your" : "these"} runs in the folder` }), !r.mine && chip(r.player || "somebody", "dim"), el("span", "lib-date", day(r.date)), note,
-    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more", "[recap]", () => showRecap(r.id)), link("more", "[diary]", `/surf?diary&map=${encodeURIComponent(r.map)}`, "your notes and every run on this map")),
-  ].filter(Boolean));
+  const note = el("span", "lib-say"), tell = (t) => (note.textContent = t), about = `the fastest of ${r.mine ? "your" : "these"} runs in the folder`;
+  note.setAttribute("role", "status");
+  li.append(
+    el("label", "lib-pick", box), el("span", "run-name", mapLink(r.map), r.track !== "main" && chip(trackName(r.track), "dim"), !r.mine && chip(r.player || "somebody", "dim")),
+    Object.assign(el("span", `lib-time${top ? " lib-won" : ""}`, clock(r.time)), { title: top ? about : "" }), Object.assign(el("span", "lib-date", day(r.date)), { title: day(r.date) }), el("span", "run-best", top && chip("fastest here", "", about)),
+    el("span", "lib-do", button("more", "[watch ▶]", () => watch([r.id], tell)), r.mine && !r.style && button("more run-recap", "[recap]", () => showRecap(r.id)), link("more run-diary", "[diary]", `/surf?diary&map=${encodeURIComponent(r.map)}`, "your notes and every run on this map")), note);
   return li;
 }
+// as many rows as there's room for under the filters, and the rest behind "show more"
+function fit() {
+  const list = $("lib-list"), end = innerHeight + scrollY - 70, all = [...list.children].map((li) => li.getBoundingClientRect().bottom + scrollY);
+  return Math.max(10, all.filter((y) => y <= end).length);
+}
 function draw() {
-  const list = visible(), best = new Map(), times = new Map(), many = new Map();
-  for (const r of runs) if (who === "all" || r.mine) {
-    const k = `${r.map} ${r.track}`;
-    many.set(k, (many.get(k) || 0) + 1);
-    if (!(times.get(k) <= r.time)) times.set(k, r.time), best.set(k, r.id);
+  const list = visible(), q = query(), box = $("lib-list");
+  // (the keyboard stays where it was: the rows are made again)
+  const had = document.activeElement?.closest?.("#lib-list li"), nth = had ? [...had.querySelectorAll("input, a, button")].indexOf(document.activeElement) : -1;
+  box.replaceChildren(...list.slice(0, shown || 40).map(row));
+  if (!shown && list.length) {
+    shown = fit();
+    for (const li of [...box.children].slice(shown)) li.remove();
   }
-  // (one run alone isn't the fastest of anything)
-  for (const k of best.keys()) if (many.get(k) < 2) best.delete(k);
-  $("lib-list").replaceChildren(...list.slice(0, shown).map((r) => row(r, best)));
-  $("lib-more").hidden = list.length <= shown;
-  for (const b of $("lib-who").children) b.setAttribute("aria-selected", String(b.dataset.who === who));
-  for (const b of $("lib-sort").children) b.setAttribute("aria-selected", String(b.dataset.sort === sort));
-  $("lib-note").textContent = `${list.length.toLocaleString("en-US")} run${list.length === 1 ? "" : "s"}${query() ? ` for “${query()}”` : ""}. tick a few on the same map to race them against each other`;
+  if (nth >= 0) box.querySelector(`[data-id="${had.dataset.id}"]`)?.querySelectorAll("input, a, button")[nth]?.focus({ preventScroll: true });
+  const rest = list.length - box.children.length;
+  $("lib-more").hidden = rest <= 0;
+  $("lib-more").textContent = `[show ${Math.min(MORE, rest)} more]`;
+  for (const [id, key, on] of [["lib-who", "who", who], ["lib-sort", "sort", sort]]) for (const b of $(id).children) for (const a of ["aria-selected", "aria-pressed"]) b.setAttribute(a, String(b.dataset[key] === on));
+  $("lib-note").textContent = !list.length ? (q ? `no runs for “${q}”` : "none of the runs in the folder are yours") : `${many(list.length, "run")}${q ? ` for “${q}”` : ""}. tick a few on the same map to race them against each other${me ? "" : ". say who you are in the settings (ctrl+,) to see which ones are yours"}`;
   const bar = $("lib-race");
   bar.hidden = !picked.size;
   if (picked.size) {
-    const ids = [...picked].filter(byId).sort((a, b) => byId(b).time - byId(a).time), note = el("span", "lib-say"), r = byId(ids[0]);
-    const go = button("mm-vs-go", ids.length > 1 ? `race ${ids.length} runs` : "pick one more", () => watch(ids, (t) => (note.textContent = t)));
-    go.disabled = ids.length < 2;
+    const its = [...picked].filter(byId).sort((a, b) => byId(b).time - byId(a).time), note = el("span", "lib-say"), r = byId(its[0]);
+    const go = button("mm-vs-go", its.length > 1 ? `race ${its.length} runs` : "pick one more", () => watch(its, (t) => (note.textContent = t)));
+    go.disabled = its.length < 2;
     go.title = "opens the slowest one in 3d, with the others as ghosts";
-    bar.replaceChildren(el("span", "", `${r.map}${r.track === "main" ? "" : ` ${trackName(r.track)}`}: ${ids.map((id) => clock(byId(id).time)).join(" · ")}`), go, button("more", "[clear]", () => (picked.clear(), draw())), note);
+    note.setAttribute("role", "status");
+    bar.replaceChildren(el("span", "", `${r.map}${r.track === "main" ? "" : ` ${trackName(r.track)}`}: ${its.map((id) => clock(byId(id).time)).join(" · ")}`), go, button("more", "[clear]", () => (picked.clear(), draw())), note);
   }
+  keep();
 }
 
 // ── after a run ──
+let open = null; // the run it's about
+function mark(id) {
+  open = id;
+  for (const li of $("lib-list").children) li.classList.toggle("at", li.dataset.id === id);
+  history.replaceState(history.state, "", `/surf?my-replays${id ? `&recap=${id}` : ""}`);
+}
 async function showRecap(id) {
-  const box = $("recap");
+  const box = $("recap"), close = button("more", "[close]", () => {
+    box.hidden = true;
+    mark(null);
+    $("lib-list").querySelector(`[data-id="${id}"] .run-recap`)?.focus({ preventScroll: true });
+  });
+  mark(id);
   box.hidden = false;
-  box.replaceChildren(el("p", "surf-all-note", "comparing it with your pb and the record…"));
-  const url = new URL(location.href);
-  url.searchParams.set("recap", id);
-  history.replaceState(history.state, "", url);
+  box.replaceChildren(el("div", "lib-recap-head", el("p", "surf-all-note", "comparing it with your pb and the record…"), close));
   box.scrollIntoView({ block: "nearest" });
   let d;
   try {
     d = await say({ recap: id });
   } catch (err) {
-    return box.replaceChildren(el("p", "surf-all-note", `couldn't make its recap :( ${err.message}`));
+    if (open !== id) return;
+    return box.replaceChildren(el("div", "lib-recap-head", el("p", "surf-all-note", `couldn't make its recap :( ${err.message}`), close), button("more", "[try again]", () => showRecap(id)));
   }
   const { run, rows, worst, pb, wr } = d, note = el("span", "lib-say"), tell = (t) => (note.textContent = t);
-  const close = button("more", "[close]", () => {
-    box.hidden = true;
-    url.searchParams.delete("recap");
-    history.replaceState(history.state, "", url);
-  });
   const vs = (v, text) => v != null && chip(`${signed(v)} ${text}`, v <= 0 ? "lib-won" : "lib-lost");
   // (the pb and the record go along as ghosts)
-  const open = async (more = "") => {
+  const show = async (more = "") => {
     tell("opening…");
     try {
       const { runs: files } = await say({ open: [run.id, ...(pb?.id ? [pb.id] : [])] });
@@ -117,13 +140,15 @@ async function showRecap(id) {
   const cell = (v) => el("td", v == null ? "" : v <= 0 ? "lib-won" : "lib-lost", v == null ? "–" : signed(v));
   table.append(el("tbody", "", ...rows.map((r, i) => el("tr", worst?.i === i ? "worst" : "", el("td", "", r.label), el("td", "", r.secs == null ? "–" : clock(r.secs)), pb && cell(r.pb), wr && cell(r.wr)))));
   const sum = run.track === "main" && (await ask("/__app/faster", { map: run.map }).catch(() => null))?.best;
+  // (closed, or another one's was asked for)
+  if (open !== id) return;
   box.replaceChildren(...[
     el("div", "lib-recap-head", el("h3", "surf-sub", `${run.map}${run.track === "main" ? "" : ` ${trackName(run.track)}`}`), el("span", "lib-time", clock(run.time)), d.isWr && chip("the wr!", "lib-won"), !d.isWr && d.isPb && pb && chip("new pb", "lib-won"), vs(d.vsPb, d.isPb ? "vs old pb" : "vs pb"), vs(d.vsWr, "vs wr"), el("span", "lib-date", day(run.date)), close),
     bad ? el("p", "lib-worst", `most time lost ${/^to /.test(bad.label) ? `on the way ${bad.label}` : `in ${bad.label}`}: ${signed(worst.lost)} against ${worst.vs === "pb" ? "your pb" : "the wr"}`) : "",
     table,
-    sum?.runs > 1 && sum.total != null && sum.gap > 0 ? el("p", "surf-all-note", `your best on each part, over ${sum.runs} saved runs, adds up to ${clock(sum.total)}. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(run.map)}`)) : "",
+    sum?.runs > 1 && sum.total != null && sum.gap > 0 ? el("p", "surf-all-note", `your best on each part, over ${many(sum.runs, "saved run")}, adds up to ${clock(sum.total)}. `, link("", "see where", `/surf?faster&map=${encodeURIComponent(run.map)}`)) : "",
     !wr && !d.isWr ? el("p", "surf-all-note", `the record couldn't be read right now${pb ? "" : ", and there's no pb of yours to compare it with yet"}`) : "",
-    el("div", "lib-actions", bad && button("mm-vs-go", `loop ${bad.label.replace(/^to /, "the way to ")}`, () => open(`&a=${round(bad.from)}&b=${round(bad.to)}`)), bad && run.track === "main" && practice, button("mm-vs-go", "watch it", () => open()), note),
+    el("div", "lib-actions", bad && button("mm-vs-go", `loop ${bad.label.replace(/^to /, "the way to ")}`, () => show(`&a=${round(bad.from)}&b=${round(bad.to)}`)), bad && run.track === "main" && practice, button("mm-vs-go", "watch it", () => show()), note),
   ].filter(Boolean));
 }
 
@@ -159,27 +184,43 @@ async function load() {
   try {
     d = await say();
   } catch (err) {
-    return void ($("lib-note").textContent = `couldn't look in the folder :( ${err.message}`);
+    return void $("lib-note").replaceChildren(`couldn't look in the folder :( ${err.message} `, button("more", "[try again]", load));
   }
-  runs = d.runs;
+  ({ runs, me } = d);
+  ids = new Map(runs.map((r) => [r.id, r]));
   for (const id of picked) if (!byId(id)) picked.delete(id);
   const mine = runs.some((r) => r.mine);
-  if (runs.length && !load.done) {
-    if (!mine) who = "all";
-    load.done = true;
-  }
+  if (!mine && (!me || !load.done)) who = "all";
+  load.done ||= runs.length > 0;
+  fastest();
   $("lib-filters").hidden = !runs.length;
+  $("lib-who").hidden = !me;
   $("room").hidden = !mine;
   if (runs.length) return draw();
+  picked.clear();
+  $("lib-race").hidden = $("lib-more").hidden = true;
   $("lib-list").replaceChildren();
-  $("lib-note").replaceChildren(d.folder ? `no surf replays in ${d.folder} yet. the ones the game saves show up here by themselves. ` : "momentum mod wasn't found on this computer. ", button("more", "[choose the replays folder]", async () => (await say({ folder: true }), load())));
+  $("lib-note").replaceChildren(d.folder ? `no surf replays in ${d.folder} yet. the ones the game saves show up here by themselves. ` : "momentum mod wasn't found on this computer. ", button("more", "[choose the replays folder]", async () => {
+    await say({ folder: true }).catch(() => {});
+    load();
+  }));
 }
-$("lib-q").addEventListener("input", () => ((shown = SHOWN), draw()));
+// (another list: from its start again, as many as fit)
+const again = () => ((shown = 0), draw());
+$("lib-q").value = left;
+$("lib-q").addEventListener("input", again);
 $("lib-filters").addEventListener("submit", (ev) => ev.preventDefault());
-$("lib-who").addEventListener("click", (ev) => ev.target.dataset.who && ((who = ev.target.dataset.who), draw()));
-$("lib-sort").addEventListener("click", (ev) => ev.target.dataset.sort && ((sort = ev.target.dataset.sort), draw()));
-$("lib-more").addEventListener("click", () => ((shown += SHOWN), draw()));
+$("lib-who").addEventListener("click", (ev) => ev.target.dataset.who && ((who = ev.target.dataset.who), fastest(), again()));
+$("lib-sort").addEventListener("click", (ev) => ev.target.dataset.sort && ((sort = ev.target.dataset.sort), again()));
+$("lib-more").addEventListener("click", () => {
+  const from = shown;
+  shown += MORE;
+  draw();
+  if ($("lib-more").hidden) $("lib-list").children[from]?.querySelector("a")?.focus({ preventScroll: true });
+});
 addEventListener("app-replays", load);
-await load();
 const asked = new URLSearchParams(location.search).get("recap");
+await load();
+if (y) scrollTo({ top: y, behavior: "instant" });
+addEventListener("scroll", keep, { passive: true });
 if (/^[0-9a-f]{16}$/.test(asked || "")) showRecap(asked);

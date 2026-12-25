@@ -34,19 +34,42 @@ function calendar(y, year) {
   for (const [r, name] of [[0, "mon"], [2, "wed"], [4, "fri"]]) root.append(make("text", { x: 0, y: 18 + r * CELL + 10 }, name));
   const tip = el("div", "run-tip"), box = el("div", "run-plot year-plot", root, tip);
   tip.hidden = true;
-  for (const c of cells) {
+  const now = dayOf(Date.now());
+  let at = -1;
+  // (the day the pointer is on, or picked with the arrow keys: up and down a day, left and right a week)
+  const show = (i) => {
+    root.querySelector(".at")?.classList.remove("at");
+    at = i;
+    const c = cells[i], d = c && y.days[c.key];
+    tip.hidden = !c;
+    if (!c) return;
+    c.cell.classList.add("at");
+    tip.replaceChildren(el("b", "", said(d)), el("span", "", long(c.date)), d?.maps.length ? el("span", "", `${d.maps.slice(0, 3).join(", ")}${d.maps.length > 3 ? ` and ${d.maps.length - 3} more` : ""}`) : "");
+    const k = root.getBoundingClientRect().width / W, x = (30 + c.col * CELL) * k;
+    tip.style.left = `${Math.max(0, Math.min(box.clientWidth - tip.offsetWidth, x - tip.offsetWidth / 2))}px`;
+    tip.style.top = `${(18 + (c.row + 1) * CELL) * k + 6}px`;
+  };
+  cells.forEach((c, i) => {
     if (c.date.getUTCDate() === 1) root.append(make("text", { x: 30 + (c.col + (c.row ? 1 : 0)) * CELL, y: 10 }, MONTHS[c.date.getUTCMonth()]));
     const d = y.days[c.key], cell = make("rect", { x: 30 + c.col * CELL, y: 18 + c.row * CELL, width: CELL - 2, height: CELL - 2, rx: 3, fill: shadeOf(d) });
-    cell.addEventListener("pointerenter", () => {
-      tip.hidden = false;
-      tip.replaceChildren(el("b", "", said(d)), el("span", "", long(c.date)), d?.maps.length ? el("span", "", `${d.maps.slice(0, 3).join(", ")}${d.maps.length > 3 ? ` and ${d.maps.length - 3} more` : ""}`) : "");
-      const k = root.getBoundingClientRect().width / W, x = (30 + c.col * CELL) * k;
-      tip.style.left = `${Math.max(0, Math.min(box.clientWidth - tip.offsetWidth, x - tip.offsetWidth / 2))}px`;
-      tip.style.top = `${(18 + (c.row + 1) * CELL) * k + 6}px`;
-    });
+    if (c.key > now) cell.classList.add("later");
+    c.cell = cell;
+    cell.addEventListener("pointerenter", () => show(i));
     root.append(cell);
-  }
-  root.addEventListener("pointerleave", () => (tip.hidden = true));
+  });
+  root.addEventListener("pointerleave", () => show(-1));
+  box.tabIndex = 0;
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", `every day of ${year}. arrow keys go through them`);
+  tip.setAttribute("role", "status");
+  const today = cells.findIndex((c) => c.key === now), first = today < 0 ? cells.length - 1 : today;
+  box.addEventListener("keydown", (ev) => {
+    const by = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7, Home: -Infinity, End: Infinity, Escape: 0 }[ev.key];
+    if (by == null) return;
+    ev.preventDefault();
+    show(!by ? -1 : Number.isFinite(by) && at < 0 ? first : Math.max(0, Math.min(cells.length - 1, at + by)));
+  });
+  box.addEventListener("blur", () => show(-1));
   return box;
 }
 const legend = () => el("p", "year-legend", by === "pbs" ? "fewer pbs " : "less ", ...SHADES.map((c) => Object.assign(el("i"), { style: `background: ${c}` })), " more");
@@ -86,20 +109,18 @@ async function show(year) {
   const y = yearOf(d.runs, year, ksf), pts = year === new Date().getFullYear() ? points : null;
   $("year-note").textContent = `${y.played ? "" : `nothing in ${year} yet. `}${d.all ? "every run you finished on momentum mod" : "the runs the game saved here (momentum mod's own list couldn't be read right now)"}${ksf.length ? ", and the ksf pbs you still have: ksf only keeps your fastest run on each map" : ""}`;
   const months = MONTHS.map((m, i) => [m, Object.entries(y.days).filter(([k]) => Number(k.slice(5, 7)) === i + 1).map(([, v]) => v)]).filter(([, v]) => v.length), sum = (v, k) => fmt(v.reduce((t, x) => t + (x[k] || 0), 0));
-  const pick = el("div", "surf-sort"), streak = streakOf(new Set([...d.runs, ...ksf].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
-  pick.setAttribute("role", "group");
-  pick.setAttribute("aria-label", "brighter with more");
-  choices(pick, [["pbs", "by pbs"], ["runs", "by runs"]], by, (k) => {
-    by = k;
-    try {
-      localStorage.setItem(SHOWN, k);
-    } catch {}
-    show(year);
-  });
-  $("year").replaceChildren(pick, calendar(y, year), legend(), year === new Date().getFullYear() && streak.n > 0 ? el("p", "year-line year-streak", `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`) : "", el("dl", "year-facts", ...facts(y, pts).map(([n, what]) => el("div", "", el("dd", "", n), el("dt", "", what)))), ...lines(y).map((t) => el("p", "year-line", t)),
-    el("details", "", el("summary", "", "month by month"), el("table", "lib-table", el("thead", "", el("tr", "", ...["", "days", "runs", "new bests", ksf.length && "ksf pbs"].filter((x) => x !== 0).map((t) => el("th", "", t)))),
-      el("tbody", "", ...months.map(([m, v]) => el("tr", "", el("td", "", m), el("td", "", fmt(v.length)), el("td", "", sum(v, "runs")), el("td", "", sum(v, "bests")), ksf.length > 0 && el("td", "", sum(v, "ksf"))))))),
-    el("h3", "surf-sub", "a picture of it"), ...sharing(picture(y, year, d.name, pts), `surf-${year}.png`, `${year}: ${facts(y, pts).map((x) => x.join(" ")).join(", ")}`));
+  const streak = streakOf(new Set([...d.runs, ...ksf].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
+  // (drawn again for the points, or for the other kind of squares: what's open stays open)
+  const open = !!$("year").querySelector("details")?.open, big = !!$("year").querySelector(".ton-picture.big");
+  const table = el("details", "", el("summary", "", "month by month"), el("table", "lib-table", el("thead", "", el("tr", "", ...["", "days", "runs", "new bests", ksf.length && "ksf pbs"].filter((x) => x !== 0).map((t) => el("th", "", t)))),
+    el("tbody", "", ...months.map(([m, v]) => el("tr", "", el("td", "", m), el("td", "", fmt(v.length)), el("td", "", sum(v, "runs")), el("td", "", sum(v, "bests")), ksf.length > 0 && el("td", "", sum(v, "ksf")))))));
+  table.open = open;
+  $("year").replaceChildren(calendar(y, year),
+    el("div", "year-under", el("p", "year-line year-streak", year === new Date().getFullYear() && streak.n > 0 && `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`), legend()),
+    el("dl", "year-facts", ...facts(y, pts).map(([n, what]) => el("div", "", el("dd", "", n), el("dt", "", what)))),
+    el("div", "cols side", el("section", "", el("h3", "surf-sub", "how it went"), ...lines(y).map((t) => el("p", "year-line", t)), months.length > 0 && table),
+      el("section", "", el("h3", "surf-sub", "a picture of it"), ...sharing(picture(y, year, d.name, pts), `surf-${year}.png`, `${year}: ${facts(y, pts).map((x) => x.join(" ")).join(", ")}`))));
+  if (big) $("year").querySelector(".ton-picture + .lib-actions .more").click();
 }
 async function start() {
   // (the points and ksf's times take longer, and it's fine without: the page is drawn again when they're in)
@@ -112,13 +133,21 @@ async function start() {
     if (!years.length) return void ($("year-note").textContent = "nothing yet: the days you play show up here");
     year ??= years[0];
     choices($("years"), years.map((y) => [y, String(y)]), year, (y) => show((year = y)));
+    choices($("year-by"), [["pbs", "by pbs"], ["runs", "by runs"]], by, (k) => {
+      by = k;
+      try {
+        localStorage.setItem(SHOWN, k);
+      } catch {}
+      show(year);
+    });
+    $("year-by").hidden = false;
     show(year);
   };
   draw();
-  const [records, mine] = await more, pts = mine?.momentum?.points, by = SYS === "ksf" ? pts : pts?.by?.[SYS];
+  const [records, mine] = await more, pts = mine?.momentum?.points, its = SYS === "ksf" ? pts : pts?.by?.[SYS];
   ksf = (records?.maps || []).filter((m) => m.time && m.date).map((m) => ({ map: m.map, date: m.date }));
   // (not while my ranks are still being worked out: it would be some of them)
-  points = pts?.partial ? null : by?.gained?.year?.points || null;
+  points = pts?.partial ? null : its?.gained?.year?.points || null;
   if (ksf.length || points) draw();
 }
 start().catch((err) => ($("year-note").textContent = `couldn't add it up right now :( ${err.message}`));

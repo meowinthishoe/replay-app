@@ -1,8 +1,30 @@
 /* on top of the site's own styles, inside the app: the sidebar does what these links did */
 .home-nav, .site-links, .back-link { display: none !important; }
 html { scrollbar-color: #4a4547 transparent; }
-main.wrap { padding-top: 28px; }
+/* (.surf: the site leaves room for its own links up there, which aren't here) */
+:is(main.wrap, main.wrap.surf) { padding-top: 22px; }
 main.container { padding-top: 24px; }
+
+/* the app's own pages: as wide as the window lets them be (.wide), with parts next to each other (.cols; .cols.side: the
+   second one is the smaller) and long lists in two columns (.lib-list.two). One under the other again where it's narrow */
+main.wrap.wide { max-width: 1180px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 32px; align-items: start; }
+.cols > * { min-width: 0; }
+.cols[hidden], .cols > [hidden] { display: none; }
+@media (min-width: 900px) { .cols.side { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); } }
+.surf-section:only-child .surf-sub { margin: 16px 0 6px; }
+.surf-section:only-child .cols .surf-sub:first-child { margin-top: 10px; }
+.head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.head-row > :is(.surf-sort, .surf-all-note, .more) { margin: 0; }
+.head-row > .end { margin-left: auto; }
+.head-row + .lib-list { margin-top: 8px; }
+/* (the site shows the keyboard's place on these with a colour only, or not at all) */
+:is(.lib-map, .more, .mm-vs-go, .fast-stat, .run-plot, .diary-star, .app-to-list, .app-watch, .surf-section summary, .surf-section input[type="checkbox"]):focus-visible { outline: 2px solid rgba(232, 137, 216, .6); outline-offset: 2px; border-radius: 4px; }
+.mm-vs-go:focus-visible { border-radius: 8px; }
+.surf-section summary { padding: 2px 4px; }
+.surf-section summary:focus-visible { outline-offset: -2px; }
+:is(.fast-stat, .run-plot):focus-visible { border-radius: 10px; }
+.surf-sort .more { white-space: nowrap; }
 
 /* /surf in two: momentum mod's half, and ksf's (its tools have a page each). src/links.js partOf says which */
 html:not(.mp-open, .surf-alone) :is(main.surf > .title, #surf-subtitle, #surf-summary) { display: none; }
@@ -14,15 +36,27 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 /* the players followed (following-page.js), in place of the site's own box, which only has momentum mod */
 #surf-follow { display: none; }
 .app-follow { container-type: inline-size; }
-.app-follow .surf-follow-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
-.app-follow .surf-follow-who { gap: 12px; }
+.app-follow .surf-follow-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); align-items: start; margin-top: 8px; }
 .app-follow .surf-follow-name { text-decoration: none; }
 .app-follow .surf-follow-name:not(:has(img)) { padding-left: 9px; }
-.app-follow-game { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+.app-follow-game { display: flex; align-items: center; gap: 6px; }
 .app-follow-game h4 { flex: 1; margin: 0; font-size: 11px; font-weight: 600; color: var(--muted); }
 .app-follow-game .surf-follow-act { padding: 2px 8px; font-size: 10px; }
 .app-watch { font-size: 11px; color: var(--muted); text-decoration: underline dotted var(--faint); text-underline-offset: 2px; }
 .app-watch:hover, .app-watch:focus-visible { color: var(--text); }
+.app-follow .surf-follow-who { gap: 6px; padding: 8px 10px; }
+.app-follow .app-follow-game { margin-bottom: 4px; }
+/* a pb is one or two lines beside a small picture */
+.app-follow .surf-follow-pb { grid-template-columns: 40px minmax(0, 1fr); }
+.app-follow .surf-follow-pb .surf-thumb { height: 23px; }
+.app-follow .surf-follow-pb.lead { grid-template-columns: 70px minmax(0, 1fr); gap: 8px; }
+.app-follow .surf-follow-pb.lead .surf-thumb { height: auto; }
+.app-follow .surf-follow-pb.lead .surf-follow-body { gap: 2px; }
+.app-follow .surf-follow-pb.lead .surf-follow-line { gap: 2px 7px; }
+.app-follow .surf-follow-pb.lead .surf-follow-map { font-size: 12px; }
+.app-follow .surf-follow-pb.lead .surf-follow-time { font-size: 14px; }
+.app-follow .surf-follow-pb.lead :is(.surf-follow-when, .app-watch) { margin-left: auto; }
+.app-follow-none { font-weight: 500; }
 .app-follow-btn[aria-pressed="true"] { color: var(--text); }
 .app-follow-picks { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; }
 .app-follow-picks[hidden] { display: none; }
@@ -45,9 +79,16 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .lib-filters .surf-tabs { margin: 0; }
 .lib-filters .mm-vs-input { flex: 1 1 180px; }
 .lib-list, .ton-list { list-style: none; margin: 0; padding: 0; }
-.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px; }
+.lib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; padding: 5px 10px; border-radius: 8px; font-size: 13px; }
 .lib-row:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+.lib-row:hover { background: rgba(255, 255, 255, .055); }
 .lib-row.on { background: rgba(232, 137, 216, .13); }
+.lib-row.on:hover { background: rgba(232, 137, 216, .18); }
+@media (min-width: 900px) {
+  .lib-list.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .lib-list.two > .lib-row:not(.on, :hover) { background: none; }
+  .lib-list.two > .lib-row:is(:nth-child(4n + 1), :nth-child(4n + 2)):not(.on, :hover) { background: rgba(255, 255, 255, .025); }
+}
 .lib-pick { display: flex; padding: 4px; margin: -4px; }
 .lib-row input, .ton-list input { accent-color: #e889d8; width: 15px; height: 15px; margin: 0; }
 .lib-map { color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
@@ -79,7 +120,9 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .ton-what small { display: block; font-size: 12px; color: var(--muted); }
 .ton-list .done { opacity: .55; }
 .ton-list .done .lib-map { text-decoration: line-through; }
-.ton-picture { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 10px; border-radius: 10px; }
+.ton-picture { display: block; width: 100%; max-width: 400px; height: auto; margin-top: 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 8px; }
+.ton-picture.big { max-width: 1200px; }
+.cols:has(.ton-picture.big) { grid-template-columns: minmax(0, 1fr); }
 .app-clip[hidden] { display: none; }
 
 /* get faster, the map diary, my year, ksf's servers and rivals (their *-page.js), and the charts in them (chart.js) */
@@ -125,17 +168,20 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .diary-bit { flex: 1 1 200px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .year-days { display: block; width: 100%; height: auto; }
 .year-days text { font-size: 9px; }
-.year-days rect:hover { stroke: var(--text); }
+.year-days rect:is(:hover, .at) { stroke: var(--text); }
+.year-days .later { opacity: .45; }
+.year-under { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: -4px; }
+.year-under p { margin: 0; }
 .year-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin: 0; font-size: 11px; color: var(--muted); white-space: pre; }
 .year-legend i { width: 11px; height: 11px; border-radius: 3px; }
-.year-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 14px 0; }
-.year-facts div { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
-.year-facts dd { margin: 0; font-size: 22px; font-weight: 700; }
+.year-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+.year-facts div { padding: 7px 12px 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.year-facts dd { margin: 0; font-size: 20px; font-weight: 700; }
 .year-facts dt { font-size: 12px; color: var(--muted); }
 .year-line { margin: 4px 0; font-size: 13px; }
 .srv-list { margin-top: 10px; }
 .srv-list .lib-row, .fast-best { position: relative; padding-right: 100px; }
-.srv-list .lib-do, .fast-best > .lib-do { position: absolute; right: 10px; top: 7px; }
+.srv-list .lib-do, .fast-best > .lib-do { position: absolute; right: 10px; top: 5px; }
 .srv-list .lib-row { min-height: 48px; }
 .srv-name { flex: 0 1 300px; }
 .srv-name small { display: block; font-size: 12px; color: var(--muted); }
@@ -207,8 +253,8 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-ported { margin: 28px 0 0; }
 .app-ported > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .app-ported p { margin: 0; }
-.app-ported ul { list-style: none; margin: 12px 0 0; padding: 0; }
-.app-ported li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgb(128 128 128 / .25); }
+.app-ported ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 24px; margin: 12px 0 0; padding: 0; }
+.app-ported li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid rgb(128 128 128 / .25); }
 .app-ported li span { min-width: 0; overflow-wrap: anywhere; }
 .app-ported small { display: block; margin-top: 2px; font-size: 14px; opacity: .75; }
 .app-ported li .primary { flex: none; }
@@ -227,23 +273,26 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .bars .bar { margin: 0; align-self: center; }
 .tier .lib-list { margin-top: 10px; }
 :is(.tier-bar, .bar, .week-bar) i { display: block; height: 100%; border-radius: 4px; background: #d06fc0; }
-.bars { list-style: none; margin: 10px 0; padding: 0; font-size: 13px; }
-.bars li { display: grid; grid-template-columns: minmax(0, 220px) 1fr 7.5em 4.5em; align-items: center; gap: 12px; padding: 5px 10px; }
+.bars { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 130px) minmax(40px, 1fr) 6.5em 4em; align-items: center; gap: 12px; padding: 4px 10px; }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bars li:nth-child(odd) { background: rgba(255, 255, 255, .025); border-radius: 8px; }
 .bars b { text-align: right; font-variant-numeric: tabular-nums; }
 .bars small { color: var(--muted); }
 .bars .bars-none { display: block; color: var(--muted); }
-#played-maps li { grid-template-columns: minmax(0, 260px) 1fr 7.5em; }
+#played-maps li { grid-template-columns: minmax(0, 200px) minmax(40px, 1fr) 6.5em; }
 #played-maps small { display: none; }
-.notice-what { flex: 1 1 300px; min-width: 0; }
-.notice-what small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.notice-what { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: baseline; gap: 1px 14px; min-width: 0; }
+.notice-what small { font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 .friends { max-width: 760px; }
 .friends-place { min-width: 1.6em; color: var(--muted); }
 .lib-filters .ton-select { flex: 0 1 auto; width: auto; }
 .ton-select option { background: #2a2628; color: var(--text); }
 .ton-random { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 1.6em; margin: 8px 0; }
 .year-streak { color: #e889d8; }
-.week-target { margin: 12px 0 18px; }
+.week-target { margin: 0 0 14px; }
+.week-target .lib-actions { margin: 4px 0 0; }
+.week-target .more { margin: 0; }
 .week-target .lib-filters { font-size: 13px; }
 .week-target .lib-filters .mm-vs-input { flex: 0 1 auto; width: auto; }
 .week-target .lib-filters input.mm-vs-input { width: 110px; }

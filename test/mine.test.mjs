@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { backup, readBackup } from "../src/backup.js";
 import { best, bests, split } from "../src/best.js";
-import { History } from "../src/history.js";
+import { History, named } from "../src/history.js";
 import { Mine } from "../src/mine.js";
 import { Overlay } from "../src/overlay.js";
 import { pageFile } from "../src/pages.js";
@@ -170,6 +170,13 @@ test("my runs on momentum: all pages once, then only what's new, and what's kept
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("my runs on momentum: with their maps' names, and not at all without the list of maps", () => {
+  const runs = [[1, 7, 0, 1, 50, 9], [2, 8, 1, 2, 5, 8], [3, 7, 2, 1, 6, 7]];
+  assert.deepEqual(named(runs, [{ id: 7, map: "surf_A" }]), [{ map: "surf_a", time: 50, date: 9, track: "main" }, { map: null, time: 5, date: 8, track: "s2" }, { map: "surf_a", time: 6, date: 7, track: "b1" }]);
+  // (they'd have no map, and be there twice next to the ones in the folder)
+  for (const none of [null, undefined, []]) assert.throws(() => named(runs, none), /list of maps/);
+});
+
 test("the diary: notes are kept, runs momentum knows too are there once", async () => {
   const a = run([10, 20], { date: 1e12 }), s = settings({ me: { id: 1, alias: "me" } }), theirs = [{ map: "surf_a", track: "main", time: 30, date: 1e12 + 2000 }, { map: "surf_a", track: "main", time: 33, date: 9e11 }, { map: "surf_z", track: "b1", time: 5, date: 8e11 }];
   const m = new Mine({ settings: s, library: library(a), practice: null, study: null, recapOf: null, history: async () => theirs, now: () => 2e12 });
@@ -278,4 +285,13 @@ test("the app's own pages all have their files", async () => {
       for (const [, from] of String(file.body).matchAll(/from "(\/[^"]+)"/g)) assert.ok(await pageFile(from), `${src}: ${from}`);
     }
   }
+});
+
+test("the page for obs: turned off while it's still being turned on, nothing hangs and it's off", async () => {
+  const o = new Overlay({ port: 0, page: null, data: null }), late = new Promise((r) => setTimeout(r, 2000, "hangs").unref());
+  const both = Promise.all([o.set(true), o.set(false)]).then(() => "done");
+  const wait = setTimeout(() => {}, 3000); // (keeps the test going)
+  assert.equal(await Promise.race([both, late]), "done");
+  clearTimeout(wait);
+  assert.deepEqual([o.server, o.error], [null, null]);
 });

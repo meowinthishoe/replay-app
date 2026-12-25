@@ -6,20 +6,40 @@
     <title>your level · surf</title>
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
+    <style>
+      .head-row #level-game { margin: 0; }
+      #level .level-say { margin: 4px 0; font-size: 13px; }
+      #level .level-title { margin: 12px 0 4px; }
+      #level .level-name { flex: 1 1 200px; }
+      #level :is(.level-name, .level-how) small { display: block; font-size: 11px; color: var(--muted); }
+      .level-how { width: 15.5em; font-size: 12px; color: var(--muted); }
+      #level .level-tiers .level-name { flex: 0 1 4em; }
+      .level-tiers .lib-date { margin-left: auto; }
+      /* (a row in two lines: what I'd get, and what it is now) */
+      #old > li > .lib-date { flex: 1 0 100%; order: 1; }
+    </style>
     <script type="module" src="/__app/level-page.js"></script>
   </head>
   <body>
-    <main class="wrap surf">
+    <main class="wrap wide surf">
       <section class="surf-section">
-        <h2 class="heading">your level</h2>
-        <div class="surf-sort" id="level-game" role="group" aria-label="game"></div>
-        <h3 class="surf-sub">what you're good at</h3>
-        <p class="surf-all-note" id="level-note" role="status"></p>
-        <div id="level"></div>
-        <h3 class="surf-sub">old pbs you'd beat now</h3>
-        <p class="surf-all-note" id="old-note" role="status"></p>
-        <ul class="lib-list" id="old"></ul>
-        <button type="button" class="more" id="old-more" hidden></button>
+        <div class="head-row">
+          <h2 class="heading">your level</h2>
+          <div class="surf-sort" id="level-game" role="group" aria-label="game"></div>
+        </div>
+        <div class="cols">
+          <div>
+            <h3 class="surf-sub">what you're good at</h3>
+            <p class="surf-all-note" id="level-note" role="status"></p>
+            <div id="level"></div>
+          </div>
+          <div id="old-part">
+            <h3 class="surf-sub">old pbs you'd beat now</h3>
+            <p class="surf-all-note" id="old-note" role="status"></p>
+            <ul class="lib-list" id="old"></ul>
+            <button type="button" class="more" id="old-more" hidden></button>
+          </div>
+        </div>
       </section>
     </main>
   </body>

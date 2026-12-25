@@ -277,6 +277,9 @@ test("making room: only old, slow runs of mine that nothing needs", () => {
   assert.equal(look({ days: 365 }).go.length, 0);
   // (the newest five stay however old they are)
   assert.equal(sweep([pb, stage, looped, noted, slow], { days: 30, now: NOW }).go.length, 0);
+  // (five runs, also when each is in both of the game's folders)
+  const both = [0, 1, 2, 3, 4, 5].flatMap((i) => [0, 1].map(() => run([20 + i, 30], { date: old - i * DAY })));
+  assert.deepEqual(sweep(both, { days: 30, now: NOW }).go.map((r) => r.id), both.slice(10).map((r) => r.id));
 });
 
 test("somebody to chase: the next group's run, or the nearest one that's faster on that part", async () => {

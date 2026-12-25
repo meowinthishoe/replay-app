@@ -13,7 +13,12 @@ export function sweep(runs, { days, practice = [], moments = [], now = Date.now(
   const mine = runs.filter((r) => r.mine), keep = new Set(), sum = (list) => list.reduce((n, r) => n + (r.size || 0), 0);
   for (const list of Map.groupBy(mine, (r) => `${r.map} ${r.track} ${r.style || 0}`).values()) {
     keep.add([...list].sort((a, b) => a.time - b.time)[0].id);
-    for (const r of [...list].sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, NEWEST)) keep.add(r.id);
+    // (a run can be in two files, one in each of the game's folders: that's one of them)
+    const newest = [];
+    for (const r of [...list].sort((a, b) => (b.date || 0) - (a.date || 0))) {
+      if (!newest.some((x) => same(x, r)) && newest.push(r) > NEWEST) break;
+      keep.add(r.id);
+    }
   }
   for (const list of Map.groupBy(mine.filter((r) => !r.style), (r) => r.map).values()) for (const row of best(list)?.rows || []) if (row.id) keep.add(row.id);
   for (const x of practice) keep.add(x.run);

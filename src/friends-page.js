@@ -1,5 +1,5 @@
 // Me and the players I follow on one map, the fastest first: on a map's page (records-page.js).
-import { ask, chip, choices, clock, day, el, fmt, link, many, signed, stored } from "/__app/kit.js";
+import { ask, button, chip, choices, clock, day, el, fmt, link, many, signed, stored } from "/__app/kit.js";
 
 const KEY = "app-friends-game";
 export function friends(map) {
@@ -14,7 +14,8 @@ export function friends(map) {
     note.textContent = "looking at everybody's times…";
     const d = await ask("/__app/friends", { map, game }).catch((err) => ({ error: err.message }));
     if (mine !== turn) return;
-    if (d.error || d.missing) return void (note.textContent = d.missing ? "this map isn't on momentum mod" : "couldn't look at the times right now, try again in a bit");
+    if (d.missing) return void (note.textContent = "this map isn't on momentum mod");
+    if (d.error) return note.replaceChildren("couldn't look at the times right now. ", button("more", "[try again]", () => show(game)));
     const me = d.rows.find((r) => r.me), top = d.rows[0];
     list.replaceChildren(...d.rows.map((r, i) => el("li", `lib-row${r.me ? " on" : ""}`, el("b", "friends-place", String(i + 1)), link("lib-map", r.me ? "you" : r.name, game === "ksf" ? `/surf?ksf-stats=${encodeURIComponent(r.steam)}` : `/surf?stats=${r.id}&alone`, `${r.name}'s stats`), el("span", "lib-time", clock(r.time)),
       r.rank ? chip(r.rank === 1 ? "wr" : `#${fmt(r.rank)}`) : r.group && chip(r.group), el("span", "lib-date", [me && !r.me ? `${signed(r.time - me.time)} on you` : !me && i ? signed(r.time - top.time) : "", r.date && day(r.date, false)].filter(Boolean).join(" · ")),

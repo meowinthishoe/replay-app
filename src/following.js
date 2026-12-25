@@ -201,7 +201,7 @@ export class Following {
   // without: the names of who hasn't finished it, failed: how many couldn't be asked }
   // times(ids): Momentum's times of these players on it → [{ user, time, rank, date }], or null: it isn't there
   async board(map, game, times) {
-    const me = this.settings.get("me"), all = [...(me ? [{ id: me.id, steam: me.steam, name: me.alias, avatar: me.avatar, me: true }] : []), ...this.people].filter((p) => (game === "ksf" ? p.steam : p.id != null)), rows = [], without = [];
+    const me = this.settings.get("me"), all = [...(me ? [{ id: me.id, steam: me.steam, name: me.alias, avatar: me.avatar, me: true }] : []), ...this.people.filter((p) => !me || !same(p, me))].filter((p) => (game === "ksf" ? p.steam : p.id != null)), rows = [], without = [];
     const put = (p, r) => (r?.time > 0 ? rows.push({ name: p.name, avatar: p.avatar, me: !!p.me, id: p.id ?? null, steam: p.steam && steam2(p.steam), ...r }) : without.push(p.me ? "you" : p.name));
     let failed = 0;
     if (game === "ksf") {

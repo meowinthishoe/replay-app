@@ -8,6 +8,19 @@ import { whatIf } from "/__app/whatif-page.js";
 import { groupEnd, groupEnds } from "/surf-ksf.js";
 
 const SHOWN = 6, DAY = 86400000;
+// (the page is the site's own html: what only it needs is put in from here)
+const STYLE = `
+html.mp-open main.wrap { max-width: 1180px; }
+.app-side { display: grid; gap: 0 32px; align-items: start; }
+.app-side > div { min-width: 0; }
+.app-side > div > h2 { margin-top: 16px; }
+@media (min-width: 900px) { .app-side { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.app-side :is(.app-records, .friends) { max-width: none; }
+.app-side .lib-row { padding: 4px 8px; }
+.app-side .lib-row .surf-chip { padding: 1px 7px; }
+.app-side .run-plot { margin: 6px 0; }
+.app-side .surf-sort { margin-bottom: 6px; }
+`;
 const stood = (ms) => (ms < 3600000 ? `${Math.max(1, Math.round(ms / 60000))} min` : ms < 2 * DAY ? `${Math.round(ms / 3600000)} h` : many(Math.round(ms / DAY), "day"));
 
 function draw(box, d) {
@@ -25,7 +38,7 @@ function draw(box, d) {
     const show = every ? all : all.slice(0, SHOWN);
     more.hidden = show.length === all.length;
     more.textContent = `[${all.length - show.length} older ones]`;
-    list.replaceChildren(...show.map((r, i) => el("li", "lib-row", el("span", "lib-time", clock(r.time)), link("lib-map", r.name, `/surf?stats=${r.user}&alone`, `${r.name}'s stats`), i === 0 && chip("the wr"),
+    list.replaceChildren(...show.map((r, i) => el("li", "lib-row", el("span", "lib-time", clock(r.time)), link("lib-map", r.name || "somebody", `/surf?stats=${r.user}&alone`, `${r.name || "somebody"}'s stats`), i === 0 && chip("the wr"),
       el("span", "lib-date", `${day(r.date, false)} · ${i === 0 ? `for ${stood(Date.now() - r.date)} now` : `stood ${stood(all[i - 1].date - r.date)}`}${all[i + 1] ? ` · ${signed(r.time - all[i + 1].time)}` : ""}`))));
   };
   rows(false);
@@ -57,9 +70,10 @@ function watchIt(map) {
   let on = false;
   const b = button("more app-watch-it", "", async () => {
     b.disabled = true;
-    const d = await ask("/__app/lists", { watch: map, on: !on }).catch((err) => ((b.title = err.message), null));
+    const d = await ask("/__app/lists", { watch: map, on: !on }).catch((err) => ({ failed: err.message }));
     b.disabled = false;
-    if (d) draw(!on);
+    if (d.failed) b.textContent = `[couldn't do that: ${d.failed}]`;
+    else draw(d.watch.includes(map) || !on);
     b.focus();
   });
   const draw = (is) => {
@@ -87,7 +101,17 @@ function look() {
     seen.observe(at);
   };
   const box = el("div", "app-records"), { following } = document.documentElement.dataset, board = following && following !== "[]" ? friends(map.toLowerCase()) : null;
-  top.before(...(board?.all || []), ...whatIf(map.toLowerCase()), el("h2", "surf-sub", "record history"), box);
+  // (side by side: the group times with who I follow and "what if", and the top 10 with the records before it)
+  const times = [...body.querySelectorAll(":scope > h2.surf-sub")].find((h) => h.textContent === "group times"), part = (h) => {
+    const its = [h];
+    for (let n = h?.nextElementSibling; n && n.tagName !== "H2"; n = n.nextElementSibling) its.push(n);
+    return h ? its : [];
+  };
+  const mine = el("div", "", ...(board?.all || []), ...whatIf(map.toLowerCase())), old = el("div", "", el("h2", "surf-sub", "record history"), box), first = el("div", "app-side"), second = el("div", "app-side");
+  const groups = part(times), board10 = part(top);
+  top.before(first, second);
+  first.append(...(times ? [el("div", "", ...groups), mine] : [mine]));
+  second.append(el("div", "", ...board10), old);
   const other = Object.assign(el("p", "surf-all-note"), { hidden: true });
   body.prepend(el("p", "app-listed", toList(map.toLowerCase()), watchIt(map.toLowerCase())));
   body.querySelector(":scope > .mp-ksf")?.after(other);
@@ -98,6 +122,7 @@ function look() {
 export function records() {
   const page = document.getElementById("surf-map-page");
   if (!page) return false;
+  document.head.append(el("style", "", STYLE));
   new MutationObserver(look).observe(page, { childList: true, subtree: true });
   look();
   return true;

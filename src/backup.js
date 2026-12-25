@@ -56,9 +56,9 @@ export class Weekly {
   }
   // → the file that was made, or null: there's one from this week, or it has to wait
   async check() {
-    const [last] = await this.list(), day = new Date(this.now()).toLocaleDateString("en-CA");
+    const day = new Date(this.now()).toLocaleDateString("en-CA"), last = (await this.list()).find((f) => OWN.exec(f)[1] <= day);
     // (a clock that was wrong once: one from the future doesn't count)
-    if (last && OWN.exec(last)[1] <= day && Date.parse(day) - Date.parse(OWN.exec(last)[1]) < WEEK) return null;
+    if (last && Date.parse(day) - Date.parse(OWN.exec(last)[1]) < WEEK) return null;
     const text = await this.make();
     if (!text) return null;
     const file = join(this.dir, `surf backup ${day}.json`);

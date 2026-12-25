@@ -3,7 +3,7 @@
 import { isTonight, long, pickFrom, secsOf, sessions } from "/__app/session.js";
 import { groupEnd, groupEnds, recommend as ksfRecommend } from "/surf-ksf.js";
 import { stagesLeft } from "/surf-depth.js";
-import { $, INK, ask, board, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
+import { $, INK, ask, board, button, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { SYS, SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
 import { random, warmup } from "/__app/random-page.js";
@@ -11,6 +11,20 @@ import { forTwo } from "/__app/two.js";
 
 const { app } = document.documentElement.dataset;
 const NAMES = { momentum: "momentum mod", ksf: "ksf" };
+
+// a row of choices that got long: the first few, and "[+5 more]" for the others (not when one of those is on)
+const FEW = 5;
+function fold(box) {
+  const rest = [...box.children].slice(FEW);
+  if (rest.length < 2 || rest.some((b) => b.getAttribute("aria-pressed") === "true")) return;
+  for (const b of rest) b.hidden = true;
+  const more = button("more", `[+${rest.length} more]`, () => {
+    more.remove();
+    for (const b of rest) b.hidden = false;
+    rest[0].focus();
+  });
+  box.append(el("span", "", more)); // (not one of the choices itself)
+}
 
 // ── the list ──
 const FROM_KEY = "app-tonight-from";
@@ -126,6 +140,7 @@ function drawFrom() {
     } catch {}
     if (list?.items?.length || $("list-new").disabled) make();
   });
+  fold($("list-from"));
 }
 $("list-new").addEventListener("click", make);
 ask("/__app/following").then(({ people }) => {
@@ -137,14 +152,16 @@ ask("/__app/following").then(({ people }) => {
     turn = 0;
     make();
   });
+  fold($("list-with"));
 }, none);
 
 // ── what was played ──
+const MAPS = 6; // named under the picture before "more"
 const label = (p) => (p.rank === 1 ? "wr" : p.rank && p.rank <= 10 ? `#${p.rank}` : p.group || (p.rank ? `#${fmt(p.rank)}` : ""));
 const numbers = (s) => [
   [fmt(s.maps.length), s.maps.length === 1 ? "map" : "maps"], [fmt(s.pbs.length), s.pbs.length === 1 ? "new pb" : "new pbs"],
   ...["momentum", "ksf"].filter((g) => s.points[g] != null).map((g) => [`${s.points[g] >= 0 ? "+" : "−"}${fmt(Math.abs(s.points[g]))}`, g === "ksf" ? "ksf points" : `points (${SYS_NAME})`]),
-  [long(s.to - s.from), "played"],
+  [long(s.to - s.from).replace(/ (h|min)/g, (_, x) => x[0]), "played"], // ("7h 31m": longer is cut off in the picture)
 ];
 const when = (s) => new Date(s.from).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toLowerCase();
 function picture(s, name, game) {
@@ -163,7 +180,7 @@ function picture(s, name, game) {
   text("ibemeowing.xyz/surf", 60, H - 30, 20, INK.faint, 500);
   return c;
 }
-let game = null, drawing = 0; // the game whose session was asked for, or null: momentum's, and ksf's when there's none there
+let game = null, drawing = 0, drawn = ""; // the game whose session was asked for, or null: momentum's, and ksf's when there's none there
 async function drawSession(runs, name) {
   const both = sessions(runs, await pbs());
   $("session-from").hidden = !(both.momentum && both.ksf);
@@ -180,19 +197,25 @@ async function showSession(both, name) {
   const now = isTonight(s);
   $("was").textContent = now ? "what you played" : "the last time you played";
   $("session-note").textContent = `${when(s)}, on ${NAMES[on]}. ${s.runs ? "from the replays the game saved and your new pbs" : "from your new pbs"}, so time before the first run or on maps you didn't finish isn't in it`;
+  // (looked at again and nothing is new: the picture stays, as big as it was made)
+  const is = JSON.stringify([on, name, s]);
+  if (is === drawn) return;
   await document.fonts.load('700 26px "JetBrains Mono"').catch(none);
   if (mine !== drawing) return;
+  const names = (all) => all.map((m) => m.map + (m.runs > 1 ? ` (${m.runs} runs)` : "")).join(", "), rest = s.maps.length - MAPS, line = el("p", "surf-all-note", `maps: ${names(rest > 1 ? s.maps.slice(0, MAPS) : s.maps)}`);
+  if (rest > 1) line.append(button("more", `[+${rest} more]`, () => (line.textContent = `maps: ${names(s.maps)}`)));
   $("session").replaceChildren(...sharing(picture(s, name, on), `surf-${on === "ksf" ? "ksf-" : ""}${new Date(s.from).toLocaleDateString("en-CA")}.png`, numbers(s).map((x) => x.join(" ")).join(", ")),
-    el("p", "surf-all-note", `maps: ${s.maps.slice(0, 20).map((m) => m.map + (m.runs > 1 ? ` (${m.runs} runs)` : "")).join(", ")}${s.maps.length > 20 ? ` and ${s.maps.length - 20} more` : ""}`));
+    line);
+  drawn = is;
 }
 
-const d = await ask("/__app/tonight").catch(() => ({ runs: [] }));
+const d = await ask("/__app/tonight").catch((err) => ({ runs: [], failed: err }));
 list = d.list || null;
 drawFrom();
 drawList();
 random(lists);
-warmup().catch(none);
-drawSession(d.runs, d.name).catch((err) => ($("session-note").textContent = `couldn't add it up right now :( ${err.message}`));
+warmup();
+(d.failed ? Promise.reject(d.failed) : drawSession(d.runs, d.name)).catch((err) => ($("session-note").textContent = `couldn't add it up right now :( ${err.message}`));
 addEventListener("app-replays", async () => {
   const again = await ask("/__app/tonight").catch(none);
   if (again) drawSession(again.runs, again.name).catch(none);

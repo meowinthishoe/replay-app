@@ -21,7 +21,7 @@ export class Notices {
   }
   // open: the page it leads to · quiet: it was kept back
   add({ title, body = "", open = null, quiet = false }) {
-    this.list = [{ at: this.now(), title: text(title, 200), body: text(body, 500), open: /^\/surf(?:[/?]|$)/.test(open || "") ? open : null, quiet: !!quiet }, ...this.list].slice(0, MOST);
+    this.list = [{ at: this.now(), title: text(title, 200), body: text(body, 500), open: /^\/(?:surf|port)(?:[/?]|$)/.test(open || "") ? open : null, quiet: !!quiet }, ...this.list].slice(0, MOST);
     this.#save();
   }
   get unseen() {

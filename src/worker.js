@@ -74,7 +74,7 @@ if (role === "maps") {
   const { default: surf } = await import("../site/api/surf.js");
   const { parseReplay } = await import("../site/public/surf-mtv.js");
   const { answers } = await import("./answers.js");
-  const { History } = await import("./history.js");
+  const { History, named } = await import("./history.js");
   const { KSF_MAPS, newMaps, readRecords, recordsOn } = await import("./records.js");
   const { aim, alike, betterOn, pairs, placeFor, pointsAt, roomIn, roughPlace } = await import("./both.js");
   const { Worth } = await import("./worth.js");
@@ -206,8 +206,7 @@ if (role === "maps") {
     // every run of mine on Momentum: [{ map, time, date, track }], newest first (map: null when it isn't on its list)
     async history() {
       const [runs, list] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null)]);
-      const names = new Map((list || []).map((m) => [m.id, m.map.toLowerCase()]));
-      return runs.map(([, id, kind, num, time, date]) => ({ map: names.get(id) || null, time, date, track: kind === 1 ? `s${num}` : kind === 2 ? `b${num}` : "main" }));
+      return named(runs, list);
     },
     // the times of these players on a map → [{ user, time, rank, date }], or null: it isn't on Momentum (src/following.js board)
     async timesOf({ map, users }) {

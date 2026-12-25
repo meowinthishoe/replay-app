@@ -8,6 +8,7 @@ import { friendsOn, joinable } from "./servers.js";
 import { dayOf, streakOf } from "./session.js";
 
 const MINUTE = 60000, SERVERS_EVERY = 5 * MINUTE, MINE_EVERY = 30 * MINUTE;
+const LATE = "23:54"; // the reminder about days in a row is looked at every five minutes: later than this, the day could be over before the next look
 const AGAIN = 3 * 3600000; // the same map on the same server
 const GONE = 45 * MINUTE; // somebody who was on ksf less than this ago hasn't just got on
 const RECORDS = 120, HAIR = 0.0015; // maps watched that are looked at in one go, on each game · (ksf's records come rounded)
@@ -262,7 +263,7 @@ export class Alerts {
   // ── my days in a row are about to end ── at the time picked, once a day (told: the last day it was)
   async streak() {
     const { on, at } = this.settings.get("streak") || {}, now = new Date(this.now()), day = dayOf(this.now());
-    if (!on || !this.playedDays || `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` < at || this.#told("streak").day === day) return;
+    if (!on || !this.playedDays || `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` < (at < LATE ? at : LATE) || this.#told("streak").day === day) return;
     const days = await this.playedDays();
     if (!days) return;
     this.#tell("streak", { day });

@@ -9,18 +9,23 @@
     <script type="module" src="/__app/played-page.js"></script>
   </head>
   <body>
-    <main class="wrap surf">
+    <main class="wrap wide surf">
       <section class="surf-section">
         <h2 class="heading">time played</h2>
         <p class="surf-all-note" id="played-note" role="status">adding it up…</p>
         <div id="played" hidden>
           <dl class="year-facts" id="played-facts"></dl>
-          <div class="surf-sort" id="played-by" role="group" aria-label="by"></div>
-          <ul class="bars" id="played-over"></ul>
-          <h3 class="surf-sub">by map</h3>
-          <div class="surf-sort" id="played-when" role="group" aria-label="from when"></div>
-          <ul class="bars" id="played-maps"></ul>
-          <button type="button" class="more" id="played-more" hidden>[show more]</button>
+          <div class="cols">
+            <section>
+              <div class="head-row"><h3 class="surf-sub">over time</h3><div class="surf-sort" id="played-by" role="group" aria-label="by"></div></div>
+              <ul class="bars" id="played-over"></ul>
+            </section>
+            <section>
+              <div class="head-row"><h3 class="surf-sub">by map</h3><div class="surf-sort" id="played-when" role="group" aria-label="from when"></div></div>
+              <ul class="bars" id="played-maps"></ul>
+              <button type="button" class="more" id="played-more" hidden></button>
+            </section>
+          </div>
         </div>
       </section>
     </main>

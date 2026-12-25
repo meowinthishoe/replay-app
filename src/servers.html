@@ -7,13 +7,26 @@
     <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/__app/servers-page.js"></script>
+    <style>
+      #servers .lib-row { min-height: 0; padding-right: 90px; }
+      #servers .lib-do { top: 50%; transform: translateY(-50%); }
+      #servers .mm-vs-go { padding: 6px 14px; }
+      /* (the maps and what's said about them each start at the same place) */
+      @media (min-width: 740px) {
+        #servers .srv-name { flex: 0 0 min(33%, 340px); }
+        #servers .lib-map { flex: 0 0 min(22%, 210px); }
+        #servers .srv-stages { min-width: 6.5em; }
+      }
+    </style>
   </head>
   <body>
-    <main class="wrap surf">
+    <main class="wrap surf wide">
       <section class="surf-section">
-        <h2 class="heading">ksf servers</h2>
-        <p class="surf-all-note" id="servers-note" role="status">asking ksf…</p>
-        <div class="surf-sort" id="servers-show" role="group" aria-label="which servers"></div>
+        <div class="head-row">
+          <h2 class="heading">ksf servers</h2>
+          <p class="surf-all-note" id="servers-note" role="status">asking ksf…</p>
+          <div class="surf-sort end" id="servers-show" role="group" aria-label="which servers"></div>
+        </div>
         <ul class="lib-list srv-list" id="servers"></ul>
       </section>
     </main>

@@ -4,6 +4,14 @@ const URL_ = "https://api.momentum-mod.org/v1/runs", PAGE = 100, PAGES = 300;
 const EVERY = 5 * 60000; // looked for new ones at most this often
 const SURF = 1;
 
+// get()'s runs with their maps' names → [{ map, time, date, track }] (map: null when it isn't on Momentum's list any more)
+// maps: that list. Without it no run would have a map, and the ones the game saved here would all count twice
+export function named(runs, maps) {
+  if (!maps?.length) throw new Error("momentum mod's list of maps couldn't be read");
+  const names = new Map(maps.map((m) => [m.id, m.map.toLowerCase()]));
+  return runs.map(([, id, kind, num, time, date]) => ({ map: names.get(id) || null, time, date, track: kind === 1 ? `s${num}` : kind === 2 ? `b${num}` : "main" }));
+}
+
 export class History {
   // me: my Momentum ID · store: src/store.js · fetch: src/gate.js's
   constructor({ me, store, fetch, now = Date.now }) {

@@ -29,8 +29,7 @@
         <ul id="found" role="listbox" aria-label="maps and pages" hidden></ul>
       </form>
 
-      <div class="scroll">
-        <button type="button" class="who" id="who"></button>
+      <div class="scroll" id="list">
         <!-- (the pages: src/sidebar.js) -->
         <nav aria-label="pages" id="nav">
           <div id="pinned"></div>
@@ -43,15 +42,18 @@
           <div id="ksf" hidden></div>
         </nav>
         <section aria-labelledby="recent-title" id="recent" hidden>
-          <h2 id="recent-title">recent replays</h2>
+          <div class="recent-top">
+            <h2 id="recent-title">recent replays</h2>
+            <button type="button" id="recent-more" aria-controls="recent-list"></button><button type="button" id="recent-clear" title="take every replay off this list">clear</button>
+          </div>
           <ul id="recent-list"></ul>
-          <button type="button" id="recent-more" aria-controls="recent-list"></button><button type="button" id="recent-clear" title="take every replay off this list">clear</button>
         </section>
       </div>
 
       <button type="button" class="update" id="update" title="the new version is downloaded: this closes the app, puts it in and opens it again" hidden></button>
       <div class="foot">
-        <button type="button" id="open-file">open replay file</button>
+        <button type="button" class="who" id="who"></button>
+        <button type="button" id="open-file" class="icon" aria-label="open replay file" title="open replay file"><svg viewBox="0 0 16 16"><path d="M2 12.5v-9h4l1.5 2H14v7zM8 7.5v3.2M6.4 9.1h3.2" /></svg></button>
         <button type="button" id="second" class="icon" aria-label="second screen" title="second screen: a small window with your last run, for next to the game"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5" /><path d="M5.5 14h5" /></svg></button>
         <button type="button" id="settings" class="icon" aria-label="settings" title="settings"><svg viewBox="0 0 16 16"><path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" /><circle cx="9" cy="4.5" r="1.8" /><circle cx="7" cy="11.5" r="1.8" /></svg></button>
       </div>
@@ -75,127 +77,167 @@
     </main>
 
     <main class="settings" id="panel" aria-labelledby="settings-title" hidden>
-      <div class="inner">
+      <div class="inner wide">
         <header><h1 id="settings-title">settings</h1><button type="button" id="done">done</button></header>
+        <div class="tabs" id="tabs" role="tablist" aria-labelledby="settings-title">
+          <button type="button" role="tab" id="tab-general" data-tab="general" aria-controls="part-general">general</button>
+          <button type="button" role="tab" id="tab-sidebar" data-tab="sidebar" aria-controls="part-sidebar">sidebar</button>
+          <button type="button" role="tab" id="tab-notifications" data-tab="notifications" aria-controls="part-notifications">notifications</button>
+          <button type="button" role="tab" id="tab-screen" data-tab="screen" aria-controls="part-screen">second screen</button>
+          <button type="button" role="tab" id="tab-discord" data-tab="discord" aria-controls="part-discord">discord</button>
+        </div>
 
-        <section>
-          <h2>whose stats</h2>
-          <p>“my stats” and every “my pb” in the app are this player's.</p>
-          <p class="me" id="me"></p>
-          <div class="row"><button type="button" id="me-change"></button><button type="button" id="me-forget">use it without anyone</button></div>
-        </section>
-
-        <section id="sidebar-pages">
-          <h2>the sidebar</h2>
-          <p>untick the pages you never use, and pin the ones you use most to the top. right-clicking a page on the left does it too. a page that's hidden still opens from the search box.</p>
-          <div class="pages" id="pages"></div>
-          <button type="button" id="pages-all">show every page again</button>
-          <h3>opening the app</h3>
-          <label class="check"><input type="checkbox" id="start-since" /><span>start with “since last time”<small>when you've been away for more than four hours. off: it always starts with your stats</small></span></label>
-        </section>
-
-        <section>
-          <h2>saved on this computer</h2>
-          <p>replays and maps you've opened stay here, so they open right away next time, even offline. <span id="used"></span></p>
-          <div class="row">
-            <label>keep up to <select id="keep"><option value="1">1 GB</option><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option><option value="25">25 GB</option><option value="50">50 GB</option></select></label>
-            <button type="button" id="clear">clear them</button>
-          </div>
-        </section>
-
-        <section>
-          <h2>momentum mod</h2>
-          <p id="game"></p>
-          <button type="button" id="game-pick">choose the replays folder</button>
-        </section>
-
-        <section id="alerts">
-          <h2>notifications</h2>
-          <p>your computer tells you when something happens, also while the window is closed. it's all looked up from here, straight from momentum mod and ksf.</p>
-          <label class="check"><input type="checkbox" id="tray" /><span>keep running when the window is closed<small>as the pink icon next to the clock. off: closing the window closes the app, and nothing is told then</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="people" /><span>new pbs of players you follow<small>and whether they beat your time</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="friends" /><span>a player you follow gets on a ksf server<small>with a button to join. a minute or two after they do</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="places" /><span>you lose a record or a top 10 place</span></label>
-          <label class="check"><input type="checkbox" data-alert="records" /><span>a new record on a map you watch<small>pick maps under your map lists, or on a map's page</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="goals" /><span>a goal is done</span></label>
-          <label class="check"><input type="checkbox" data-alert="maps" /><span>momentum mod gets a new map<small>with its tier. a high place is easiest while it's new</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="ports" /><span>a map you ported has a newer version<small>of the map or its timer zones. looked for once a day</small></span></label>
-          <label class="check"><input type="checkbox" data-alert="runs" /><span>after your runs<small>your time against your pb and the record, and where you lost the most. press it for the whole recap. for runs the game saves a replay of</small></span></label>
-          <h3>when it stays quiet</h3>
-          <div class="row"><label class="check"><input type="checkbox" id="quiet" /><span>quiet hours</span></label><label>from <input type="time" id="quiet-from" /></label><label>to <input type="time" id="quiet-to" /></label></div>
-          <label class="check" id="quiet-game-row"><input type="checkbox" id="quiet-game" /><span>while momentum mod or counter-strike: source is open<small>what's about the run you've just done still shows</small></span></label>
-          <p class="note">what's kept back is on the page “notifications”, with all the others</p>
-          <h3>days in a row</h3>
-          <div class="row"><label class="check"><input type="checkbox" id="streak" /><span>remind me when i haven't surfed yet</span></label><label>at <input type="time" id="streak-at" /></label></div>
-          <p class="note">only when there are two days or more to lose</p>
-          <h3>on a ksf server right now</h3>
-          <div class="row" role="group" aria-labelledby="tiers-say"><span id="tiers-say">maps you haven't finished, tier</span><span id="tiers"></span></div>
-          <form id="server-form" class="row" autocomplete="off"><label for="server-q">or always for</label><input id="server-q" type="text" maxlength="64" spellcheck="false" placeholder="surf_…" /><button type="submit">add</button></form>
-          <ul class="tags" id="server-maps"></ul>
-          <p class="note">your own map lists work too: tick “tell me when a ksf server plays one of these” on the list</p>
-          <button type="button" id="alert-try">show one to try it</button>
-        </section>
-
-        <section>
-          <h2>second screen</h2>
-          <p>your last run against your pb and the record, updated by itself after every run. on a ksf server: your times on its map, and your new pbs a few minutes after you set them. the screen icon at the bottom left opens it as a small window: right-click it to keep it over other windows.</p>
-          <div class="row"><label>show <select id="screen-game"><option value="auto">the game i'm playing</option><option value="momentum">momentum mod</option><option value="ksf">ksf</option></select></label></div>
-          <div class="row" id="keys-row"><span>show or hide it with</span><button type="button" id="keys-set" aria-describedby="keys-say"></button><button type="button" id="keys-off" hidden>no keys</button></div>
-          <p id="keys-say" role="status"></p>
-          <p class="note">the keys work inside a game too, and it shows over it. the game has to run in a window or borderless window: nothing can be over one that has the whole screen to itself</p>
-          <label class="check"><input type="checkbox" id="overlay" /><span>also for OBS<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
-          <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
-          <p id="overlay-say" role="status"></p>
-          <div id="obs" hidden>
-            <h3>how it looks in OBS</h3>
-            <div class="obs-parts" role="group" aria-label="what's on it">
-              <label class="check"><input type="checkbox" data-obs="run" /><span>the map and your time</span></label>
-              <label class="check"><input type="checkbox" data-obs="next" /><span>the next times to go for</span></label>
-              <label class="check"><input type="checkbox" data-obs="session" /><span>this session</span></label>
-              <label class="check"><input type="checkbox" data-obs="tonight" /><span>tonight's list</span></label>
-              <label class="check"><input type="checkbox" data-obs="practice" /><span>what to practice</span></label>
-              <label class="check"><input type="checkbox" data-obs="points" /><span>your points on ksf</span></label>
+        <div role="tabpanel" id="part-general" aria-labelledby="tab-general" hidden>
+          <div class="cols">
+            <div>
+              <section>
+                <h2>whose stats</h2>
+                <p>“my stats” and every “my pb” in the app are this player's.</p>
+                <p class="me" id="me"></p>
+                <div class="row"><button type="button" id="me-change"></button><button type="button" id="me-forget">use it without anyone</button></div>
+              </section>
+              <section>
+                <h2>momentum mod</h2>
+                <p id="game"></p>
+                <button type="button" id="game-pick">choose the replays folder</button>
+              </section>
+              <section>
+                <h2>opening and closing</h2>
+                <label class="check"><input type="checkbox" id="start-since" /><span>start with “since last time”<small>when you've been away for more than four hours. off: it always starts with your stats</small></span></label>
+                <label class="check"><input type="checkbox" id="tray" /><span>keep running when the window is closed<small>as the pink icon next to the clock. off: closing the window closes the app, and nothing is told then</small></span></label>
+              </section>
             </div>
-            <div class="row"><label>size <input type="range" id="obs-size" min="50" max="200" step="5" /></label><output id="obs-size-say" for="obs-size"></output></div>
-            <div class="row"><label>text <input type="color" id="obs-text" /></label><label>highlights <input type="color" id="obs-accent" /></label><label>background <input type="color" id="obs-back" /></label></div>
-            <div class="row"><label>how solid the background is <input type="range" id="obs-solid" min="0" max="100" step="2" /></label><output id="obs-solid-say" for="obs-solid"></output></div>
-            <button type="button" id="obs-reset">as it was</button>
+            <div>
+              <section>
+                <h2>saved on this computer</h2>
+                <p>replays and maps you've opened stay here, so they open right away next time, even offline. <span id="used"></span></p>
+                <div class="row">
+                  <label>keep up to <select id="keep"><option value="1">1 GB</option><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option><option value="25">25 GB</option><option value="50">50 GB</option></select></label>
+                  <button type="button" id="clear">clear them</button>
+                </div>
+              </section>
+              <section>
+                <h2>backup</h2>
+                <p>your goals, notes, practice list, the players you follow and your notifications are only on this computer. save them in a file, for a new computer or just in case.</p>
+                <div class="row"><button type="button" id="backup">save a backup</button><button type="button" id="restore">put one back</button></div>
+                <p id="backup-say" role="status"></p>
+                <label class="check"><input type="checkbox" id="auto-backup" /><span>also make one by itself once a week<small>the last five are kept, on this computer</small></span></label>
+                <div class="row"><span id="auto-say"></span><button type="button" id="show-backups">open their folder</button></div>
+              </section>
+              <section id="updates" hidden>
+                <h2>updates</h2>
+                <p id="update-say" role="status"></p>
+                <button type="button" id="update-look"></button>
+              </section>
+            </div>
           </div>
-        </section>
+        </div>
 
-        <section id="discord-part">
-          <h2>discord</h2>
-          <label class="check"><input type="checkbox" id="discord" /><span>show the ksf map you're on on your profile<small>with a picture of it. it goes straight to the discord app on this computer. momentum mod does this by itself</small></span></label>
-          <div id="discord-parts" hidden>
-            <label class="check"><input type="checkbox" data-part="tier" /><span>the map's tier</span></label>
-            <label class="check"><input type="checkbox" data-part="kind" /><span>linear, or how many stages</span></label>
-            <label class="check"><input type="checkbox" data-part="pb" /><span>your pb time</span></label>
-            <label class="check"><input type="checkbox" data-part="group" /><span>your group<small>or your rank, in the top 10</small></span></label>
-            <label class="check"><input type="checkbox" data-part="wr" /><span>how far you are off the record</span></label>
-            <label class="check"><input type="checkbox" data-part="rank" /><span>your rank on ksf</span></label>
-            <label class="check"><input type="checkbox" data-part="players" /><span>how many people are on the server<small>about a minute behind</small></span></label>
-            <label class="check"><input type="checkbox" data-part="server" /><span>the server's name</span></label>
-            <label class="check"><input type="checkbox" data-part="lobby" /><span>how long you've been on the server, in words<small>like “12 min in the lobby”</small></span></label>
-            <label class="check"><input type="checkbox" data-part="time" /><span>how long you've been on the server, as a timer</span></label>
-            <label class="check"><input type="checkbox" data-part="link" /><span>a button to the map on ksf.surf<small>for whoever looks at your profile</small></span></label>
+        <div role="tabpanel" id="part-sidebar" aria-labelledby="tab-sidebar" hidden>
+          <section id="sidebar-pages">
+            <h2>the sidebar</h2>
+            <p>untick the pages you never use, and pin the ones you use most to the top. right-clicking a page on the left does it too. a page that's hidden still opens from the search box.</p>
+            <div class="pages" id="pages"></div>
+            <button type="button" id="pages-all">show every page again</button>
+          </section>
+        </div>
+
+        <div role="tabpanel" id="part-notifications" aria-labelledby="tab-notifications" hidden>
+          <div class="cols">
+            <div>
+              <section id="alerts">
+                <h2>notifications</h2>
+                <p>your computer tells you when something happens, also while the window is closed (that's under general). it's all looked up from here, straight from momentum mod and ksf.</p>
+                <label class="check"><input type="checkbox" data-alert="people" /><span>new pbs of players you follow<small>and whether they beat your time</small></span></label>
+                <label class="check"><input type="checkbox" data-alert="friends" /><span>a player you follow gets on a ksf server<small>with a button to join. a minute or two after they do</small></span></label>
+                <label class="check"><input type="checkbox" data-alert="places" /><span>you lose a record or a top 10 place</span></label>
+                <label class="check"><input type="checkbox" data-alert="records" /><span>a new record on a map you watch<small>pick maps under your map lists, or on a map's page</small></span></label>
+                <label class="check"><input type="checkbox" data-alert="goals" /><span>a goal is done</span></label>
+                <label class="check"><input type="checkbox" data-alert="maps" /><span>momentum mod gets a new map<small>with its tier. a high place is easiest while it's new</small></span></label>
+                <label class="check"><input type="checkbox" data-alert="ports" /><span>a map you ported has a newer version<small>of the map or its timer zones. looked for once a day</small></span></label>
+                <label class="check"><input type="checkbox" data-alert="runs" /><span>after your runs<small>your time against your pb and the record, and where you lost the most. press it for the whole recap. for runs the game saves a replay of</small></span></label>
+                <button type="button" id="alert-try">show one to try it</button>
+              </section>
+            </div>
+            <div>
+              <section>
+                <h2>when it stays quiet</h2>
+                <div class="row"><label class="check"><input type="checkbox" id="quiet" /><span>quiet hours</span></label><label>from <input type="time" id="quiet-from" /></label><label>to <input type="time" id="quiet-to" /></label></div>
+                <label class="check" id="quiet-game-row"><input type="checkbox" id="quiet-game" /><span>while momentum mod or counter-strike: source is open<small>what's about the run you've just done still shows</small></span></label>
+                <p class="note">what's kept back is on the page “notifications”, with all the others</p>
+                <h3>days in a row</h3>
+                <div class="row"><label class="check"><input type="checkbox" id="streak" /><span>remind me when i haven't surfed yet</span></label><label>at <input type="time" id="streak-at" /></label></div>
+                <p class="note">only when there are two days or more to lose</p>
+              </section>
+              <section>
+                <h2>on a ksf server right now</h2>
+                <div class="row" role="group" aria-labelledby="tiers-say"><span id="tiers-say">maps you haven't finished, tier</span><span id="tiers"></span></div>
+                <form id="server-form" class="row" autocomplete="off"><label for="server-q">or always for</label><input id="server-q" type="text" maxlength="64" spellcheck="false" placeholder="surf_…" /><button type="submit">add</button></form>
+                <ul class="tags" id="server-maps"></ul>
+                <p class="note">your own map lists work too: tick “tell me when a ksf server plays one of these” on the list</p>
+              </section>
+            </div>
           </div>
-          <p id="discord-say" role="status"></p>
-        </section>
+        </div>
 
-        <section>
-          <h2>backup</h2>
-          <p>your goals, notes, practice list, the players you follow and your notifications are only on this computer. save them in a file, for a new computer or just in case.</p>
-          <div class="row"><button type="button" id="backup">save a backup</button><button type="button" id="restore">put one back</button></div>
-          <p id="backup-say" role="status"></p>
-          <label class="check"><input type="checkbox" id="auto-backup" /><span>also make one by itself once a week<small>the last five are kept, on this computer</small></span></label>
-          <div class="row"><span id="auto-say"></span><button type="button" id="show-backups">open their folder</button></div>
-        </section>
+        <div role="tabpanel" id="part-screen" aria-labelledby="tab-screen" hidden>
+          <div class="cols">
+            <div>
+              <section>
+                <h2>second screen</h2>
+                <p>your last run against your pb and the record, updated by itself after every run. on a ksf server: your times on its map, and your new pbs a few minutes after you set them. the screen icon at the bottom left opens it as a small window: right-click it to keep it over other windows.</p>
+                <div class="row"><label>show <select id="screen-game"><option value="auto">the game i'm playing</option><option value="momentum">momentum mod</option><option value="ksf">ksf</option></select></label></div>
+                <div class="row" id="keys-row"><span>show or hide it with</span><button type="button" id="keys-set" aria-describedby="keys-say"></button><button type="button" id="keys-off" hidden>no keys</button></div>
+                <p id="keys-say" role="status"></p>
+                <p class="note">the keys work inside a game too, and it shows over it. the game has to run in a window or borderless window: nothing can be over one that has the whole screen to itself</p>
+              </section>
+            </div>
+            <div>
+              <section>
+                <h2>for OBS</h2>
+                <label class="check"><input type="checkbox" id="overlay" /><span>show it in OBS too<small>as a page on this computer, for a browser source. only programs on this computer can open it</small></span></label>
+                <p class="row" id="overlay-at" hidden><code id="overlay-url"></code><button type="button" id="overlay-copy">copy</button></p>
+                <p id="overlay-say" role="status"></p>
+                <div id="obs" hidden>
+                  <h3>how it looks there</h3>
+                  <div class="obs-parts" role="group" aria-label="what's on it">
+                    <label class="check"><input type="checkbox" data-obs="run" /><span>the map and your time</span></label>
+                    <label class="check"><input type="checkbox" data-obs="next" /><span>the next times to go for</span></label>
+                    <label class="check"><input type="checkbox" data-obs="session" /><span>this session</span></label>
+                    <label class="check"><input type="checkbox" data-obs="tonight" /><span>tonight's list</span></label>
+                    <label class="check"><input type="checkbox" data-obs="practice" /><span>what to practice</span></label>
+                    <label class="check"><input type="checkbox" data-obs="points" /><span>your points on ksf</span></label>
+                  </div>
+                  <div class="row"><label>size <input type="range" id="obs-size" min="50" max="200" step="5" /></label><output id="obs-size-say" for="obs-size"></output></div>
+                  <div class="row"><label>text <input type="color" id="obs-text" /></label><label>highlights <input type="color" id="obs-accent" /></label><label>background <input type="color" id="obs-back" /></label></div>
+                  <div class="row"><label>how solid the background is <input type="range" id="obs-solid" min="0" max="100" step="2" /></label><output id="obs-solid-say" for="obs-solid"></output></div>
+                  <button type="button" id="obs-reset">as it was</button>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
 
-        <section id="updates" hidden>
-          <h2>updates</h2>
-          <p id="update-say" role="status"></p>
-          <button type="button" id="update-look"></button>
-        </section>
+        <div role="tabpanel" id="part-discord" aria-labelledby="tab-discord" hidden>
+          <section id="discord-part">
+            <h2>discord</h2>
+            <label class="check"><input type="checkbox" id="discord" /><span>show the ksf map you're on on your profile<small>with a picture of it. it goes straight to the discord app on this computer. momentum mod does this by itself</small></span></label>
+            <div id="discord-parts" hidden>
+              <label class="check"><input type="checkbox" data-part="tier" /><span>the map's tier</span></label>
+              <label class="check"><input type="checkbox" data-part="kind" /><span>linear, or how many stages</span></label>
+              <label class="check"><input type="checkbox" data-part="pb" /><span>your pb time</span></label>
+              <label class="check"><input type="checkbox" data-part="group" /><span>your group<small>or your rank, in the top 10</small></span></label>
+              <label class="check"><input type="checkbox" data-part="wr" /><span>how far you are off the record</span></label>
+              <label class="check"><input type="checkbox" data-part="rank" /><span>your rank on ksf</span></label>
+              <label class="check"><input type="checkbox" data-part="players" /><span>how many people are on the server<small>about a minute behind</small></span></label>
+              <label class="check"><input type="checkbox" data-part="server" /><span>the server's name</span></label>
+              <label class="check"><input type="checkbox" data-part="lobby" /><span>how long you've been on the server, in words<small>like “12 min in the lobby”</small></span></label>
+              <label class="check"><input type="checkbox" data-part="time" /><span>how long you've been on the server, as a timer</span></label>
+              <label class="check"><input type="checkbox" data-part="link" /><span>a button to the map on ksf.surf<small>for whoever looks at your profile</small></span></label>
+            </div>
+            <p id="discord-say" role="status"></p>
+          </section>
+        </div>
 
         <p class="about"><span id="about"></span> <button type="button" id="news-open">what changed</button></p>
       </div>
