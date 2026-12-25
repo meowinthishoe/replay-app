@@ -43,6 +43,9 @@ const STAND_INS = {
   "lib/dbd.js": ["getDbd", "checkDbdPresence"],
   "lib/fortnite.js": ["getFortnite"],
   "lib/movies.js": ["getMovies"],
+  // (the year in review, which isn't in ASKED: nothing calls these, but their imports have to be found)
+  "lib/year-review.js": ["getYearReview"],
+  "lib/blob-copies.js": ["withCopies"],
 };
 // what the app does its own way in the pages: [what the site has, what the app gets instead], each found or the sync stops
 const EDITS = {
@@ -92,7 +95,9 @@ function answersOnly(text) {
     .replace(/^  const \w+ = \(?q\.(?:has|get)\(.*\|\|.*;\n/gm, "")
     .replace(/^  if \((.*)\) \{\n[\s\S]*?^  \}\n/gm, (all, test) => (asked(test) ? (kept++, all) : ""));
   if (kept < 15) throw new Error(`only ${kept} questions left in api/surf.js: look at answersOnly`);
-  return text.slice(0, start) + body + text.slice(end + 3).replace(/^export default .*$/m, "export default handler;");
+  // (on Vercel the site asks Momentum in a way of its own. The app's questions go through its queue, src/net.js)
+  const before = text.slice(0, start).replace(/^if \(process\.env\.VERCEL\) useForMomentum\(momentumFetch\);\n/m, "");
+  return before + body + text.slice(end + 3).replace(/^export default .*$/m, "export default handler;");
 }
 
 // the server code, put together from ENTRIES: what they don't lead to isn't in it
