@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.17.2",
+    "date": "2026-12-25",
+    "changes": [
+      "points gained names the maps whose leaderboard momentum reset, with a link to each. it only gave the total of the points that don't count.",
+      "fixed: a long map name could be cut off in points gained.",
+      "fixed: one failed request to momentum could show a wrong number of finished maps. it's tried once more now."
+    ]
+  },
+  {
     "version": "1.17.1",
     "date": "2026-12-25",
     "changes": [
