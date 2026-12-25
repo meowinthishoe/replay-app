@@ -319,7 +319,7 @@ try {
       if (/NaN|undefined|null|couldn't/.test(said)) throw new Error(said.slice(0, 500));
       await shoot(name);
     };
-    await look("day", `document.querySelectorAll("#day li").length > 0`);
+    await look("day", `document.querySelectorAll("#day li").length > 0 && !/looking/.test(document.getElementById("day").textContent)`);
     await look("tiers", `document.querySelectorAll(".tier").length > 5`);
     await page(`[...document.querySelectorAll(".tier:not([open]) summary")].at(-1).click()`);
     await until("a tier's maps", () => page(`document.querySelectorAll(".tier[open]").length > 1`));
