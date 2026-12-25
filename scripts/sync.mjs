@@ -73,6 +73,9 @@ const EDITS = {
     // (each player's goals are their own, so somebody else's aren't there after "someone else" in the settings)
     [/(const key = who \? String\(who\.id\) : )"me";/, '$1/^\\d+$/.test(document.documentElement.dataset.app) ? document.documentElement.dataset.app : "me";'],
     [/kept in this browser only`/, "kept on this computer only`"],
+    // (every map that's known has its rank, and the beta maps are still being looked through: there's no "rest" then)
+    [/(\$\{(\w+\.bestFrom)\} of \$\{(\w+\.bestOf)\} surf maps ranked, )the rest are being filled in/g, '$1${$2 < $3 ? "the rest are being filled in" : "still checking the last ones"}'],
+    [/(\$\{fmt\((\w+\.ranked)\)\} of \$\{fmt\((\w+\.of)\)\} maps ranked so far, )the rest are being filled in/g, '$1${$2 < $3 ? "the rest are being filled in" : "still checking the last ones"}'],
     // following: src/following.js keeps the list, for ksf too, and shows it in its own place
     [/const FOLLOW_MAX = 10;/, "const FOLLOW_MAX = 30;"],
     [/`you follow \$\{name\} in this browser: [^`]*`/, "`you follow ${name}: their new pbs show up under “following”. press again to unfollow`"],

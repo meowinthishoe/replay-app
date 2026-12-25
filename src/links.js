@@ -9,6 +9,8 @@ export const playerPath = (who) => `/surf?stats=${seg(who)}&alone`;
 export const isSite = (host) => /^(?:www\.)?ibemeowing\.xyz$/i.test(host);
 // the pages of the site the app has
 export const isAppPath = (path) => /^\/(?:(?:surf|replays?|replayanalyzer)(?:\/|$)|port\/?(?:\?|$))/i.test(path);
+// a replay (or the analyzer) is open there: its files are in use
+export const isReplay = (path) => /^\/(?:replay\/[^/]|replayanalyzer(?:\/|$))/i.test(path);
 // Surfport (ksf maps for Momentum Mod) has an address of its own on the web: port.ibemeowing.xyz[/maps/surf_x or ?map=x]
 export const isPort = (host) => /^port(?:er)?\.ibemeowing\.xyz$/i.test(host);
 export function portPath(url) {
@@ -45,12 +47,12 @@ export function partOf(path) {
 // the players followed, on a page of the app's own (src/following.html)
 export const isFollowing = (path) => !!surfQuery(path)?.has("following");
 // the pages of its own (src/pages.js OWN)
-export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "second-screen"];
+export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "before-1.0", "second-screen"];
 export const ownPage = (path) => OWN_PAGES.find((k) => surfQuery(path)?.has(k)) || null;
 // the pages that are about me: my stats, the search in my maps, and ksf's "you vs me"
 export const needsMe = (path) => {
   const q = surfQuery(path), part = partOf(path);
-  if (isFollowing(path) || ["my-replays", "diary", "map-lists", "ksf-servers", "map-of-the-day", "notifications", "second-screen"].includes(ownPage(path))) return false;
+  if (isFollowing(path) || ["my-replays", "diary", "map-lists", "ksf-servers", "map-of-the-day", "notifications", "before-1.0", "second-screen"].includes(ownPage(path))) return false;
   if (!q || part !== "momentum") return part === "mine" || part === "compare";
   return ![...q.keys()].some((k) => TOOLS.includes(k) || k === "map" || k === "map-page");
 };

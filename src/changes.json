@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.18.0",
+    "date": "2026-12-25",
+    "changes": [
+      "before 1.0: momentum mod's leaderboards get wiped before 1.0, so you can now keep your stats from before that. your points, pbs, places and every run's time go in a file on your computer, with a page to look at them.",
+      "press it again later to add what's new to that backup, or to make a new one next to it. updating never takes anything out, also when it's gone from momentum mod.",
+      "download my replays, on your replays: the replay of your pb on every map, stage and bonus, straight from momentum mod into the game's replays folder, also the ones from before you had the game here. you can play them in the game, and they show up in your replays, get faster, the map diary and everywhere else that reads your runs. momentum mod doesn't keep the replays of slower runs.",
+      "settings, saved on this computer: replays and maps you open can now be deleted when you close the replay, instead of kept.",
+      "fixed: your stats could say \"157 of 157 surf maps ranked, the rest are being filled in\", when there was no rest."
+    ]
+  },
+  {
     "version": "1.17.3",
     "date": "2026-12-25",
     "changes": [

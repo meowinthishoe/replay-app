@@ -2,7 +2,7 @@
 // following somebody, a 3D replay, a replay file from the computer, the ones in the game's folder, tonight, the app's own
 // pages, the second screen, a backup, the search box, porting a map, staying in the tray. `npm run smoke`, or for a built app: node test/smoke.mjs <its executable>
 // Needs a connection. Pictures of what it saw go to test-output/.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -218,6 +218,29 @@ try {
     await page(`document.querySelector("#recap .mm-vs-go").click()`);
     await until("the loop, with its clip button", () => page(`document.querySelector(".app-clip")?.hidden === false`), 120000);
   });
+  await step("my replays from momentum mod, and my stats from before 1.0", async () => {
+    const post = (path, what) => page(`fetch("/__app/${path}", { method: "POST", body: ${JSON.stringify(JSON.stringify(what))} }).then((r) => r.json())`);
+    await nav("replays");
+    await until("the button", () => page(`!!document.querySelector("#grab .mm-vs-go:not([disabled])")`));
+    await page(`(document.querySelector("#grab-part").open = true, document.querySelector("#grab .mm-vs-go").click())`);
+    await until("a few replays", async () => (await post("grab", {})).have > 10, 120000);
+    await post("grab", { stop: true });
+    await until("it stopped", async () => !(await post("grab", {})).busy);
+    const { have } = await post("grab", {});
+    if (!(readdirSync(join(game, "momtv")).filter((f) => /^[0-9a-f]{40}\.mtv$/.test(f)).length > 5)) throw new Error("they aren't in the game's folder");
+    await until("them in the list", async () => (await post("replays", {})).runs.filter((r) => r.mine).length >= have);
+    await until("their rows", () => page(`document.querySelectorAll("#lib-list li").length > 10`));
+    await shoot("downloaded");
+    await nav("before");
+    await until("the button", () => page(`!!document.querySelector("#before-do .mm-vs-go:not([disabled])")`));
+    await page(`document.querySelector("#before-do .mm-vs-go").click()`);
+    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 2`), 240000).catch(async (err) => {
+      throw new Error(`${err.message}. the page says: ${await page(`document.querySelector("#before-say").textContent`)}`);
+    }); // (my ranks are being worked out too, in the same minute of Momentum's)
+    await shoot("before");
+    const { list } = await post("before", {});
+    if (list.length !== 1 || !(list[0].runs > 100)) throw new Error(`the backup is ${JSON.stringify(list)}`);
+  });
   await step("tonight", async () => {
     await nav("tonight");
     await until("the page", () => page(`!!document.getElementById("list-new") && !/adding/.test(document.getElementById("session-note").textContent)`));
@@ -423,6 +446,24 @@ try {
     await shell.waitForFunction(() => document.querySelectorAll("#news-list section li").length > 0);
     await shell.screenshot({ path: join(OUT, "news.png") });
     await shell.click("#news-done");
+  });
+  await step("replays and maps deleted, now and once a replay is closed", async () => {
+    const kept = () => readdirSync(join(data, "surf", "files"), { recursive: true }).filter((f) => /^(?:maps|replays)\b.*\.\w+$/.test(f)).length;
+    if (!kept()) throw new Error("nothing was kept to delete");
+    await nav("maps"); // (not with a replay open: then they stay until it's closed)
+    await until("the maps", () => page(`location.pathname === "/surf/maps"`));
+    await shell.click("#settings");
+    await shell.selectOption("#keep-files", "no");
+    await until("the kept ones deleted", async () => !kept());
+    await shell.locator("#keep-files").scrollIntoViewIfNeeded();
+    await shell.screenshot({ path: join(OUT, "keep-files.png") });
+    await shell.fill("#q", "surreal wr");
+    await shell.press("#q", "Enter");
+    await until("the 3D view", () => page(`location.pathname === "/replay/surf_surreal_wr" && !!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
+    await new Promise((r) => setTimeout(r, 4000));
+    if (!kept()) throw new Error("they were deleted with the replay still open");
+    await nav("maps");
+    await until("them deleted", async () => !kept(), 90000);
   });
   await step("closed, it stays by the clock, and opens again", async () => {
     const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);

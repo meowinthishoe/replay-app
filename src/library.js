@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, watch } from "node:fs";
 import { open, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { parseReplay } from "../site/public/surf-mtv.js";
 
 const START = 65536, MOST = 4 * 1024 * 1024; // bytes: the header and checkpoints fit in the first nearly always
@@ -43,9 +43,11 @@ export async function readRun(path) {
 
 export class Library {
   // file: where what was read is kept · folder(): the game's replays folder, or null · me(): my Steam ID, or null
+  // own: the app's folder with the ones downloaded from Momentum (src/grab.js), read along with the game's
+  // downloaded(path): it's one of those, in the game's folder
   // changed(): the list is different · ran(run): I just finished a run, and the game saved it
-  constructor({ file, folder, me, changed = () => {}, ran = () => {}, now = Date.now }) {
-    Object.assign(this, { file, folder, me, changed, ran, now });
+  constructor({ file, folder, me, own = null, downloaded = () => false, changed = () => {}, ran = () => {}, now = Date.now }) {
+    Object.assign(this, { file, folder, me, own, downloaded, changed, ran, now });
     this.known = new Map(); // path → { size, at, run }
     this.said = new Set(); // runs told about (the game can write the same one twice)
     this.first = true; // what's there at the start isn't new
@@ -57,11 +59,9 @@ export class Library {
   }
   // (newer versions of the game keep them in "momtv", older ones in "replays": both are looked at)
   async folders() {
-    const at = await this.folder();
-    if (!at) return [];
-    const all = /^(?:replays|momtv)$/i.test(basename(at)) ? [at, ...["replays", "momtv"].map((n) => join(dirname(at), n))] : [at];
-    const there = [];
-    for (const path of new Set(all)) if ((await stat(path).catch(() => null))?.isDirectory()) there.push(path);
+    const at = await this.folder(), there = [];
+    const all = !at ? [] : /^(?:replays|momtv)$/i.test(basename(at)) ? [at, ...["replays", "momtv"].map((n) => join(dirname(at), n))] : [at];
+    for (const path of new Set([...all, ...(this.own ? [this.own] : [])])) if ((await stat(path).catch(() => null))?.isDirectory()) there.push(path);
     return there;
   }
   async #files(dir, deep = DEEP, out = []) {
@@ -122,7 +122,7 @@ export class Library {
         this.known.set(path, { size: s.size, at: s.mtimeMs, run });
         this.list = null;
         different = true;
-        if (run && !had?.run && !this.first) news.push(this.#view(path, run));
+        if (run && !had?.run && !this.first && !this.#isOwn(path)) news.push(this.#view(path, run));
       }
     };
     await Promise.all(Array.from({ length: 8 }, next));
@@ -146,15 +146,26 @@ export class Library {
       console.error("couldn't keep the list of replays:", err.message);
     }
   }
+  // (downloaded, not saved by the game: never one I've just done)
+  #isOwn(path) {
+    return (!!this.own && path.startsWith(this.own + sep)) || this.downloaded(path);
+  }
+  // has the game saved a file of this run itself?
+  saved(run) {
+    return this.runs.some((r) => !r.own && r.map === run.map && r.steam === run.steam && r.style === run.style && same(r, run));
+  }
   #view(path, run) {
-    return { id: idOf(path), path, size: this.known.get(path)?.size || 0, file: basename(path), mine: run.steam === this.me(), ...run };
+    return { id: idOf(path), path, own: this.#isOwn(path), size: this.known.get(path)?.size || 0, file: basename(path), mine: run.steam === this.me(), ...run };
   }
   // (asked for many times over by one page, which took a second with ten thousand runs: made once)
   #all() {
     const me = this.me();
     if (this.list?.me !== me) {
       const runs = [...this.known].filter(([, k]) => k.run?.mode === SURF).map(([path, k]) => this.#view(path, k.run)).sort((a, b) => (b.date || 0) - (a.date || 0));
-      this.list = { me, runs, byId: new Map(runs.map((r) => [r.id, r])) };
+      // (one the game has a file of too is in the list once, as the game's. It's still found by its id)
+      const theirs = Map.groupBy(runs.filter((r) => !r.own), (r) => `${r.map} ${r.track}`);
+      const twice = (r) => r.own && theirs.get(`${r.map} ${r.track}`)?.some((x) => x.steam === r.steam && x.style === r.style && same(x, r));
+      this.list = { me, runs: runs.filter((r) => !twice(r)), byId: new Map(runs.map((r) => [r.id, r])) };
     }
     return this.list;
   }

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Files } from "../src/files.js";
+import { isReplay } from "../src/links.js";
 import { Settings } from "../src/settings.js";
 import { appPage, pageFile } from "../src/pages.js";
 import { libraries, momentumReplays, replaysIn } from "../src/steam.js";
@@ -144,4 +145,14 @@ test("settings: a damaged file is no reason to lose my notes", () => {
   } finally {
     console.error = quiet;
   }
+});
+
+test("files: replays and maps can go once they're closed, not the ones opened since, and not the pictures", async () => {
+  const f = new Files(temp()), closed = Date.now() - 1000;
+  for (const n of ["maps/a/x.bin", "maps/b/x.bin", "replays/c.mtv", "ksf/d.rec", "pictures/a-256.jpg", "replays/e.mtv.1234.part"]) utimesSync(await f.save(n, Buffer.alloc(10)), 1000, 1000);
+  await f.find("maps/b/x.bin"); // (opened again)
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await f.forget(closed), 3);
+  assert.deepEqual((await f.list()).map((x) => x.name).sort(), ["maps/b/x.bin", "pictures/a-256.jpg", "replays/e.mtv.1234.part"]);
+  assert.deepEqual(["/replay/surf_a", "/replay/surf_a_wr", "/replayanalyzer", "/replay", "/surf", "/surf/maps"].map(isReplay), [true, true, true, false, false, false]);
 });

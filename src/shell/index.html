@@ -110,9 +110,10 @@
             <div>
               <section>
                 <h2>saved on this computer</h2>
-                <p>replays and maps you've opened stay here, so they open right away next time, even offline. <span id="used"></span></p>
+                <p><span id="files-say"></span> <span id="used"></span></p>
+                <div class="row"><label>when i close a replay <select id="keep-files"><option value="yes">keep it and its map</option><option value="no">delete it and its map</option></select></label></div>
                 <div class="row">
-                  <label>keep up to <select id="keep"><option value="1">1 GB</option><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option><option value="25">25 GB</option><option value="50">50 GB</option></select></label>
+                  <label id="keep-row">keep up to <select id="keep"><option value="1">1 GB</option><option value="2">2 GB</option><option value="5">5 GB</option><option value="10">10 GB</option><option value="25">25 GB</option><option value="50">50 GB</option></select></label>
                   <button type="button" id="clear">clear them</button>
                 </div>
               </section>
@@ -123,6 +124,8 @@
                 <p id="backup-say" role="status"></p>
                 <label class="check"><input type="checkbox" id="auto-backup" /><span>also make one by itself once a week<small>the last five are kept, on this computer</small></span></label>
                 <div class="row"><span id="auto-say"></span><button type="button" id="show-backups">open their folder</button></div>
+                <p>momentum mod's leaderboards get wiped before 1.0. your stats from before that can be kept too.</p>
+                <button type="button" id="before">your stats before 1.0</button>
               </section>
               <section id="updates" hidden>
                 <h2>updates</h2>
