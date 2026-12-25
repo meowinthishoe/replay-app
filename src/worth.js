@@ -28,6 +28,11 @@ export class Worth {
     const d = await this.#once(`${API}/${id}/leaderboard?${TRACK}&take=${PAGE}&skip=${n * PAGE}`);
     return { total: d.totalCount || 0, times: (d.data || []).map((e) => e.time) };
   }
+  // how many have finished it, and the record: { total, wr }
+  async board(id) {
+    const { total, times } = await this.#page(id, 0);
+    return { total, wr: times[0] ?? null };
+  }
   // the time at a place, or null: there are fewer runs than that
   async timeAt(id, rank) {
     return (await this.#page(id, Math.floor((rank - 1) / PAGE))).times[(rank - 1) % PAGE] ?? null;

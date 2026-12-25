@@ -2201,10 +2201,10 @@ worth ${fmt(pts)}: ${p.title}`;
   const groupTimesOf = /* @__PURE__ */ new Map();
   function loadGroupTimes(map) {
     if (!groupTimesOf.has(map)) {
-      const p = Promise.all([fetch(`/api/surf?groups=${encodeURIComponent(map)}`).then((x) => x.json()), import("/surf-ksf.js")]).then(([d, { groupEnds }]) => {
+      const p = Promise.all([fetch(`/api/surf?groups=${encodeURIComponent(map)}`).then((x) => x.json()), import("/surf-ksf.js")]).then(([d, { groupEnds, groupSix }]) => {
         if (!d?.momentum && !d?.ksf) throw new Error(d?.error || "no times");
         if (d.incomplete) groupTimesOf.delete(map);
-        return { ...d, groupEnds };
+        return { ...d, groupEnds, groupSix };
       });
       p.catch(() => groupTimesOf.delete(map));
       groupTimesOf.set(map, p);
@@ -2222,6 +2222,8 @@ worth ${fmt(pts)}: ${p.title}`;
       const at = secsAt(mine.ksf), label = mine.ksf?.label || "", { wr, r10 } = d.ksf;
       const cells = /* @__PURE__ */ new Map([["wr", { time: wr }], ["top 10", { time: r10 }]]);
       (d.groupEnds(d.ksf, at, label) || []).forEach((time, i) => cells.set(`g${i + 1}`, { time, about: true }));
+      const six = d.groupSix?.(d.ksf, at, label, d.momentum);
+      if (six) cells.set("g6", { ...six, about: true, loose: true });
       sides.push({ name: "ksf", at, cells, in: label === "rank 1" ? "wr" : /^rank /.test(label) ? "top 10" : label });
     }
     const table = el("table", "gt");
@@ -2234,7 +2236,7 @@ worth ${fmt(pts)}: ${p.title}`;
       const n = Math.max(1, Math.round(t * 10));
       return n >= 600 ? `${Math.floor(n / 600)}:${(n % 600 / 10).toFixed(1).padStart(4, "0")}` : (n / 10).toFixed(1);
     };
-    const show = (c) => c.about ? `≈${rough(c.time)}` : clock(c.time);
+    const show = (c) => c.least ? `≥ ${rough(c.time - 0.05)}` : c.about ? `≈${rough(c.time)}` : clock(c.time);
     for (const label of ["wr", "top 10", "g1", "g2", "g3", "g4", "g5", "g6"]) {
       if (!sides.some((s) => s.cells.has(label) || s.name === "ksf" && label === "g6" && sides.length === 1)) continue;
       const tr = el("tr");
@@ -2251,7 +2253,7 @@ worth ${fmt(pts)}: ${p.title}`;
             td.classList.add("gt-mine");
             td.append(el("span", "gt-gap", mineIs(s)));
           }
-          td.title = s.name === "ksf" ? "ksf doesn't say where this group ends, and it can't be estimated well" : c ? "couldn't load this time right now" : "this leaderboard is too small for this group";
+          td.title = s.name === "ksf" ? "ksf doesn't say where this group ends, and too few have finished this map on momentum mod to guess it from" : c ? "couldn't load this time right now" : "this leaderboard is too small for this group";
         } else {
           td.append(el("span", "gt-time", show(c)));
           const gap = s.at - c.time;
@@ -2259,7 +2261,7 @@ worth ${fmt(pts)}: ${p.title}`;
           if (here) td.classList.add("gt-mine");
           if (here) td.append(el("span", "gt-gap", mineIs(s)));
           else if (gap > -5e-4) td.append(el("span", "gt-gap", c.about ? `≈ −${rough(gap)}${gap < 59.95 ? " s" : ""}` : `−${secs(Math.max(1e-3, gap))}`));
-          td.title = (c.rank ? `rank ${fmt(c.rank)} of ${fmt(d.momentum.total)}: ` : "") + (label === "wr" ? "the world record" : label === "top 10" ? "the slowest time in the top 10" : `the slowest time in ${label}`) + (c.about ? " (estimated: ksf doesn't say where its groups end)" : "") + (!here && gap > -5e-4 ? ` · ${w.my} ${clock(s.at)} has to get this much faster` : "");
+          td.title = (c.rank ? `rank ${fmt(c.rank)} of ${fmt(d.momentum.total)}: ` : "") + (label === "wr" ? "the world record" : label === "top 10" ? "the slowest time in the top 10" : `the slowest time in ${label}`) + (c.least ? ": at least this, as this time is in it. ksf doesn't say where its groups end" : c.about ? ` (${c.loose ? "a rough guess" : "estimated"}: ksf doesn't say where its groups end)` : "") + (!here && gap > -5e-4 ? ` · ${w.my} ${clock(s.at)} has to get this much faster` : "");
         }
         tr.append(td);
       }
@@ -2280,7 +2282,7 @@ worth ${fmt(pts)}: ${p.title}`;
       table.append(tr);
     }
     const out = el("div", "gt-box");
-    const notes = [d.ksf ? "the slowest time in each group right now. ≈: estimated, ksf only says its record and top 10" : "the slowest time in each group right now"];
+    const notes = [d.ksf ? "the slowest time in each group right now. ≈: estimated, ksf only says its record and top 10 (g6 is a rough guess from momentum mod)" : "the slowest time in each group right now"];
     if (!d.incomplete && !d.ksf) notes.push("not on ksf");
     if (!d.incomplete && !d.momentum) notes.push("not on momentum mod");
     out.append(table, el("p", "gt-note", notes.join(" · ")));

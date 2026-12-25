@@ -23,6 +23,14 @@ export function groupEnds(r, secs = null, label = "") {
     return last = Math.max(last, at);
   });
 }
+export function groupSix(r, secs = null, label = "", momentum = null) {
+  const five = groupEnds(r, secs, label)?.[4];
+  if (five == null) return null;
+  const there = (l) => momentum?.rows?.find((x) => x.label === l)?.time, wr = there("wr"), six = there("g6"), mine = secs > r.r10 ? label : "";
+  if (!(momentum?.total >= 150 && wr > 0 && six > wr && Math.abs(wr / r.wr - 1) <= 0.15)) return mine === "g6" ? { time: secs, least: true } : null;
+  const at = six * r.wr / wr;
+  return { time: Math.max(five, mine === "g6" ? Math.max(at, secs) : mine === "no group" ? Math.min(at, secs) : at), least: false };
+}
 export function nextUp(r) {
   const secs = secsOf(r.time);
   if (!secs || !(r.wr > 0) || !r.label) return null;

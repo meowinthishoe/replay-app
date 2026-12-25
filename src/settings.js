@@ -41,6 +41,8 @@ export const DEFAULTS = {
   quiet: { on: false, from: "23:00", to: "08:00", game: false }, // when notifications are kept back (src/quiet.js), game: while one is open
   streak: { on: false, at: "20:00" }, // say so when my days in a row are about to end (src/alerts.js)
   autoBackup: true, // a backup by itself once a week (src/backup.js)
+  reports: false, // problems are sent to the site's owner by themselves (src/reports.js), or only with the button
+  reported: null, // which were today: { day, what }
   tags: {}, // what I think of maps: { map: { stars: 1 to 5 or 0, tags } } (src/mine.js)
   recent: [], // replays watched: [{ path, map, about, at }], newest first
 };

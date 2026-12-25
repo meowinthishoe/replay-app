@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-25",
+    "changes": [
+      "your likely time, on a map's page: about what you'd get there, and which place that is, from how you usually place on maps of that tier. when only a few have finished the map it's a rough range from what they needed, and when you have a time on every stage, what a run like those would be.",
+      "problems: when something goes wrong there's a “send a report” button next to it. in the settings, under general, you can have problems sent by themselves (that's off until you turn it on), or write a report yourself. a report has the error, the page and the versions in it, not who you are.",
+      "points plan: it no longer stops with \"your ranks are still being worked out\". you get a plan from the ranks that are in, and it gets better by itself until they all are.",
+      "points plan and recommend: beta maps go by how many have finished them right now. a new map could say you'd be #1 because nobody had finished it when it was last looked at.",
+      "group times: g6 on ksf has a time too, a rough guess from where g6 ends on momentum mod."
+    ]
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-25",
     "changes": [

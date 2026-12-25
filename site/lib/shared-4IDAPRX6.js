@@ -3025,7 +3025,8 @@ async function getRecommend(env = {}, raw, { step = false } = {}) {
   const [improve, betas] = await Promise.all([improvements(store, pbs, limit, m.pending > 0 ? 12 : IMPROVE_LOOKED), betaSurfMaps(env, limit).catch(() => [])]);
   const doneIDs = new Set(pbs.keys());
   const mmNew = mmUnfinished(maps, doneIDs, done, skill);
-  mmNew.beta = mmBeta(betaRecMaps(betas), doneIDs, done, skill);
+  const betaMaps = betaRecMaps(betas);
+  mmNew.beta = mmBeta(await countedNow(betaMaps, mmBeta(betaMaps, doneIDs, done, skill), limit), doneIDs, done, skill);
   return { user: publicUser(them), self, skill, improve: improve.slice(0, 12), next: pickUnfinished(maps, new Set(pbs.keys()), done, skill), mmNew, pending: m.pending || 0, ranked: m.bestFrom ?? null, of: m.bestOf ?? null };
 }
 var mmAt = (map, rank, total) => placePoints(map, rank, groupOf(rank, total), "mm", total);
@@ -3048,6 +3049,17 @@ function betaRecMaps(betas) {
 function mmBeta(betaMaps, doneIDs, done, skill) {
   const up = (skill.level ?? 1) + (skill.strong ? 2 : 1);
   return betaMaps.filter((m) => !doneIDs.has(m.id) && m.tier <= up).map((m) => ({ ...unfinishedCard(m, done), status: "beta" })).sort((a, b) => b.pointsBy.mm - a.pointsBy.mm || a.tier - b.tier || (b.finishers ?? 0) - (a.finishers ?? 0)).slice(0, MM_NEW_KEPT);
+}
+var BETA_COUNTED = 12;
+var betaCounts = /* @__PURE__ */ new Map();
+async function countedNow(maps, picked, limit) {
+  const now = Date.now();
+  await Promise.all(picked.slice(0, BETA_COUNTED).map(async ({ mapID }) => {
+    if (betaCounts.get(mapID)?.until > now) return;
+    const d = await limit(() => get(`${MOMENTUM_API}/maps/${mapID}/leaderboard?gamemode=${SURF}&trackType=0&trackNum=1&style=0&take=1`)).catch(() => null);
+    if (Number.isInteger(d?.totalCount)) betaCounts.set(mapID, { n: d.totalCount, until: now + 10 * 60 * 1e3 });
+  }));
+  return maps.map((m) => betaCounts.has(m.id) ? { ...m, finishers: betaCounts.get(m.id).n } : m);
 }
 var CLIMB_WINDOW = 100;
 var aboveRuns = /* @__PURE__ */ new Map();
