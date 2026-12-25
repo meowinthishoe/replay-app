@@ -34,8 +34,9 @@ export const stored = (k) => {
     return null;
   }
 };
+// (the header: these pages ask once, so they'd rather wait for a new answer than get an old one, src/main.js myStats)
 export const ask = async (path, what) => {
-  const d = await (await fetch(path, what ? { method: "POST", body: JSON.stringify(what) } : {})).json();
+  const d = await (await fetch(path, { headers: { "x-app-page": "1" }, ...(what && { method: "POST", body: JSON.stringify(what) }) })).json();
   if (d?.error) throw new Error(d.error);
   return d;
 };

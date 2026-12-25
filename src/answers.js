@@ -35,6 +35,7 @@ export function answerKey(q) {
   return `/api/surf?${new URLSearchParams(p)}`;
 }
 const SLOW_MS = 4000; // then the last answer is shown, if there is one
+const PATIENT_MS = 90000; // the same when the last answer is on screen already
 const FIRST_MS = 45000; // and without one the site is asked too (comparing two players can take half of that the first time)
 const PLAYER_MS = 12000; // the same for one player's stats, which take a few seconds unless Momentum's minute is used up (and after "reload")
 const SITE_MS = 3600000; // it saves my points once an hour
@@ -288,7 +289,9 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
 
   return {
     // → { status, headers, body }
-    async get(q, { here = false } = {}) {
+    // for my stats' own page, which shows what's kept and asks again by itself a bit later. soon: the first time it asks ·
+    // patient: when it asks again, with the old one on screen already
+    async get(q, { here = false, soon = false, patient = false } = {}) {
       const key = answerKey(q);
       // (the next batch of ranks: never an old answer)
       if (q.get("step") === "1") return reply(await renew(key, q, here));
@@ -300,11 +303,16 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
           renew(key, q, here).catch(() => {});
           return savedReply(row, age);
         }
+        // (too old for that: a new one takes longer than SLOW_MS nearly always, and then it's this one that's shown after all)
+        if (soon && row.stale > 0) {
+          renew(key, q, here).catch(() => {});
+          return savedReply(row, age, { "x-surf-saved": String(row.at) });
+        }
       }
       // (slow: the old one now, and the new one the next time. After "reload", which is for the newest,
       // that waits longer for it, but not for minutes)
       const job = renew(key, q, here), old = row && !q.has("now");
-      const a = await (old ? Promise.race([job, wait(row.at >= renewed ? SLOW_MS : PLAYER_MS)]) : job);
+      const a = await (old ? Promise.race([job, wait(patient ? PATIENT_MS : row.at >= renewed ? SLOW_MS : PLAYER_MS)]) : job);
       if (!a) job.catch(() => {});
       if (a?.ok || !row) return reply(a);
       return savedReply(row, age, { "x-surf-saved": String(row.at) });
