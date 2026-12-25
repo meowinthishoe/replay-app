@@ -926,11 +926,13 @@ on("forget", (path) => {
 on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
-  keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
+  keepGB: settings.get("keepGB"), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
 }));
+on("used", () => files.size());
+on("discord-says", () => discordSays);
 on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });

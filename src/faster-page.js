@@ -80,12 +80,12 @@ function valued(b) {
 }
 async function price() {
   if (pricing != null) return;
-  const next = () => d.bests.filter((b) => b.gap > 0).slice(0, PRICED).filter((b) => !worth.has(worthKey(b)));
+  const missed = new Set(), next = () => d.bests.filter((b) => b.gap > 0).slice(0, PRICED).filter((b) => !worth.has(worthKey(b)) && !missed.has(b.map)); // missed: no answer, asked again the next time
   for (let todo = next(); todo.length; todo = next()) {
     pricing = todo.length;
     drawBests();
-    const some = todo.slice(0, AT_ONCE), got = await say({ worth: some.map((b) => b.map) }).catch(() => ({}));
-    for (const b of some) worth.set(worthKey(b), got[b.map] ?? null);
+    const some = todo.slice(0, AT_ONCE), got = await say({ worth: some.map((b) => b.map) }).catch(() => null);
+    for (const b of some) got ? worth.set(worthKey(b), got[b.map] ?? null) : missed.add(b.map);
   }
   if (pricing == null) return;
   pricing = null;
@@ -176,12 +176,12 @@ const records = new Map(), STARTS = 60, AT_A_TIME = 10; // map → the record's 
 let startsShown = 8, asking = 0;
 async function lookAtStarts() {
   if (asking) return;
-  const next = () => d.starts.slice(0, STARTS).filter((s) => !records.has(s.map));
+  const missed = new Set(), next = () => d.starts.slice(0, STARTS).filter((s) => !records.has(s.map) && !missed.has(s.map));
   for (let todo = next(); todo.length; todo = next()) {
     asking = todo.length;
     drawStarts();
-    const some = todo.slice(0, AT_A_TIME), got = await say({ starts: some.map((s) => s.map) }).catch(() => ({}));
-    for (const s of some) records.set(s.map, got[s.map] ?? null);
+    const some = todo.slice(0, AT_A_TIME), got = await say({ starts: some.map((s) => s.map) }).catch(() => null);
+    for (const s of some) got ? records.set(s.map, got[s.map] ?? null) : missed.add(s.map);
   }
   asking = 0;
   drawStarts();
@@ -238,11 +238,7 @@ function drawMoves() {
     line: of.map((_, i) => (i < Math.min(AROUND, of.length) - 1 && i < 2 ? null : mean(of.slice(Math.max(0, i - AROUND + 1), i + 1).map((r) => r[kind])))),
     text: (v) => `${+v.toFixed(1)}${MOVES[kind].unit}`, label: `${MOVES[kind].name}, ${many(of.length, "run")} from oldest to newest`,
   })] : []));
-  const months = new Map();
-  for (const r of moves) {
-    const k = new Date(r.date).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toLowerCase();
-    months.set(k, [...(months.get(k) || []), r]);
-  }
+  const months = Map.groupBy(moves, (r) => new Date(r.date).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toLowerCase());
   $("moves-table").replaceChildren(el("summary", "", "month by month"), el("table", "lib-table", el("thead", "", el("tr", "", ...["", "runs", ...Object.values(MOVES).map((m) => m.name)].map((t) => el("th", "", t)))),
     el("tbody", "", ...[...months].reverse().map(([m, rs]) => el("tr", "", el("td", "", m), el("td", "", fmt(rs.length)), ...Object.keys(MOVES).map((k) => {
       const v = rs.map((r) => r[k]).filter((x) => x != null);

@@ -44,7 +44,6 @@ export function best(runs) {
 
 // every map with two or more full runs of mine, the ones with the most in them first
 export function bests(runs) {
-  const maps = new Map();
-  for (const r of runs) if (r.mine && !r.style) maps.set(r.map, [...(maps.get(r.map) || []), r]);
+  const maps = Map.groupBy(runs.filter((r) => r.mine && !r.style), (r) => r.map);
   return [...maps.values()].map(best).filter((b) => b?.runs > 1 && b.total != null).sort((a, b) => b.gap / b.pb.time - a.gap / a.pb.time);
 }

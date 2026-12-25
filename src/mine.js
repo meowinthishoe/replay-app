@@ -25,13 +25,18 @@ export class Mine {
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
     const here = this.#runs.map(thin).filter((r) => !only || r.map === only), theirs = this.settings.get("me") ? await this.history().catch(() => null) : null;
-    const at = new Map();
-    for (const r of here) at.set(`${r.map} ${r.track}`, [...(at.get(`${r.map} ${r.track}`) || []), r]);
+    const at = Map.groupBy(here, (r) => `${r.map} ${r.track}`);
     const more = (theirs || []).filter((r) => (!only || r.map === only) && !at.get(`${r.map} ${r.track}`)?.some((x) => same(x, r)));
     return { runs: [...here, ...more].sort((a, b) => b.date - a.date), all: !!theirs };
   }
   get #runs() {
     return this.library.runs.filter((r) => r.mine && !r.style);
+  }
+  // (the page asks every few seconds while runs are looked at: worked out again when the list of runs is another one)
+  #everyMap() {
+    const { runs } = this.library;
+    if (this.worked?.runs !== runs) this.worked = { runs, bests: bests(runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), starts: startSpeeds(runs) };
+    return { bests: this.worked.bests, starts: this.worked.starts };
   }
   best(map) {
     return best(this.#runs.filter((r) => r.map === map));
@@ -53,7 +58,7 @@ export class Mine {
     if (map) return { best: MAP.test(map) ? this.best(map) : null };
     if (add) return said;
     this.study.go().catch((err) => console.error("couldn't look at the runs:", err.message));
-    return { practice: this.practice.view(), bests: bests(this.library.runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), starts: startSpeeds(this.library.runs), study: this.study.view(), runs: this.#runs.length };
+    return { practice: this.practice.view(), ...this.#everyMap(), study: this.study.view(), runs: this.#runs.length };
   }
   async #add({ recap, map, i }) {
     let id = String(recap || ""), key = null;

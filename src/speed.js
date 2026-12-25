@@ -8,8 +8,7 @@ const middle = (list) => [...list].sort((a, b) => a - b)[(list.length - 1) >> 1]
 
 // my runs → [{ map, runs, usual, best, pb: { id, time, speed } }], the maps played last first
 export function startSpeeds(runs) {
-  const maps = new Map();
-  for (const r of runs) if (r.mine && !r.style && r.track === "main" && startOf(r)) maps.set(r.map, [...(maps.get(r.map) || []), r]);
+  const maps = Map.groupBy(runs.filter((r) => r.mine && !r.style && r.track === "main" && startOf(r)), (r) => r.map);
   return [...maps].map(([map, all]) => {
     const pb = all.reduce((a, r) => (r.time < a.time ? r : a)), newest = [...all].sort((a, b) => (b.date || 0) - (a.date || 0));
     return { map, runs: all.length, last: newest[0].date || 0, usual: middle(newest.slice(0, LATELY).map(startOf)), best: Math.max(...all.map(startOf)), pb: { id: pb.id, time: pb.time, speed: startOf(pb) } };

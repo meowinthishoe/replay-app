@@ -223,6 +223,23 @@ test("the page for OBS: only on this computer's own address, only that page, rea
   await assert.rejects(ask("/"));
 });
 
+test("the page for OBS: when what's on it can't be had it's told so, instead of waiting forever", async () => {
+  const o = new Overlay({ port: 0, page: async () => null, data: async () => { throw new Error("no"); } });
+  await o.set(true);
+  assert.equal((await fetch(`${o.url}__app/screen`, { signal: AbortSignal.timeout(5000) })).status, 500);
+  await o.set(false);
+});
+
+test("get faster: worked out once for a list of runs, and again when it's another one", async () => {
+  const library = { runs: [run([10, 20]), run([12, 15])] };
+  const m = new Mine({ library, practice: { view: () => [] }, study: { go: async () => {}, view: () => ({}) }, settings: settings(), recapOf: async () => null, history: async () => [] });
+  const one = await m.faster();
+  assert.deepEqual([one.bests.length, one.bests[0].total, one.runs], [1, 25, 2]);
+  assert.equal((await m.faster()).bests, one.bests);
+  library.runs = [...library.runs, run([9, 16])];
+  assert.deepEqual([(await m.faster()).bests[0].total, (await m.faster()).runs], [24, 3]);
+});
+
 test("a backup: everything comes back, and what isn't right in the file is left out", () => {
   const p = { id: "surf_a 2/1", map: "surf_a", key: "2/1", label: "stage 2", goal: 20, run: "0".repeat(16), a: 1, b: 2, at: 5, wr: null, done: null };
   const d = {

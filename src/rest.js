@@ -10,7 +10,7 @@ window.appRest = () => {
   // (the analyzer and Surfport can have files in them that aren't in their address)
   if (!/^\/(?:surf|replay)(?:\/|$)/.test(location.pathname)) return null;
   // (something half written)
-  if ([...document.querySelectorAll("form.goal-form")].some((x) => x.checkVisibility()) || [...document.querySelectorAll("textarea")].some((x) => x.value !== x.defaultValue)) return null;
+  if ([...document.querySelectorAll("form.goal-form")].some((x) => x.checkVisibility()) || [...document.querySelectorAll(".app-moment-new input")].some((x) => x.value.trim() && x.checkVisibility()) || [...document.querySelectorAll("textarea")].some((x) => x.value !== x.defaultValue)) return null;
   const d = replay?.controls.isConnected ? replay : null;
   if (d) {
     // (a video being made, or ghosts picked by hand: the replays page's race comes back by itself)

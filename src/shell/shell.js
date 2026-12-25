@@ -205,7 +205,7 @@ const size = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(byt
 async function drawSettings() {
   const s = await surf.settings();
   $("keep").value = String(s.keepGB);
-  $("used").textContent = `now: ${size(s.used)}.`;
+  surf.used().then((bytes) => ($("used").textContent = `now: ${size(bytes)}.`)); // (every file is looked at: nothing waits for it)
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
   $("screen-game").value = s.screenGame;
@@ -277,7 +277,7 @@ function drawDiscord({ on, shows, says }) {
   $("discord-say").textContent = on ? says : "";
 }
 // (it finds out while the settings are open: looked at again)
-setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = (await surf.settings()).discord.says), 5000);
+setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = await surf.discordSays()), 5000);
 $("discord").addEventListener("change", async (ev) => (await surf.set({ discord: ev.target.checked }), drawSettings()));
 for (const box of discordParts) box.addEventListener("change", async () => (await surf.set({ discordShows: discordParts.filter((b) => b.checked).map((b) => b.dataset.part) }), drawSettings()));
 for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
@@ -305,9 +305,11 @@ function drawAlerts(s) {
     x.addEventListener("click", async () => (await surf.set({ serverMaps: s.serverMaps.filter((m) => m !== map) }), drawSettings()));
     return el("li", {}, x);
   }));
+  const full = s.serverMaps.length >= 30; // (src/main.js keeps this many)
+  Object.assign($("server-q"), { disabled: full, placeholder: full ? "30 maps is the most" : "surf_…" });
   $("server-form").onsubmit = async (ev) => {
     ev.preventDefault();
-    const typed = $("server-q").value.trim().toLowerCase();
+    const typed = $("server-q").value.trim().toLowerCase().replace(/\s+/g, "_");
     if (!typed) return;
     $("server-q").value = "";
     await surf.set({ serverMaps: [...new Set([...s.serverMaps, /^surf_/.test(typed) ? typed : `surf_${typed}`])] });

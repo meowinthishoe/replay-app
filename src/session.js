@@ -8,10 +8,12 @@ export function session(runs, pbs, now = Date.now()) {
   const all = [...runs.map((r) => ({ r, at: r.date, from: r.date - r.time * 1000 })), ...pbs.map((p) => ({ p, at: p.date, from: p.date - secsOf(p.time) * 1000 }))]
     .filter((x) => x.at > 0 && x.at <= now + 60000).sort((a, b) => b.at - a.at);
   if (!all.length) return null;
-  const mine = [all[0]];
-  for (const x of all.slice(1)) {
-    if (Math.min(...mine.map((m) => m.from)) - x.at > GAP) break;
+  const mine = [];
+  let from = Infinity;
+  for (const x of all) {
+    if (mine.length && from - x.at > GAP) break;
     mine.push(x);
+    from = Math.min(from, x.from);
   }
   const maps = new Map(), of = (name) => maps.get(name) || maps.set(name, { map: name, runs: 0, pbs: 0 }).get(name);
   for (const { r, p } of mine) r ? of(r.map).runs++ : of(p.map.toLowerCase()).pbs++;
@@ -21,7 +23,7 @@ export function session(runs, pbs, now = Date.now()) {
     return gains.length ? gains.reduce((a, b) => a + b, 0) : null;
   };
   return {
-    from: Math.min(...mine.map((x) => x.from)), to: mine[0].at, runs: mine.filter((x) => x.r).length, pbs: set,
+    from, to: mine[0].at, runs: mine.filter((x) => x.r).length, pbs: set,
     maps: [...maps.values()].sort((a, b) => b.pbs - a.pbs || b.runs - a.runs), points: { momentum: points("momentum"), ksf: points("ksf") },
   };
 }
