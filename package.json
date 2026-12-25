@@ -11,6 +11,7 @@
   "scripts": {
     "start": "electron .",
     "sync": "node scripts/sync.mjs",
+    "beta-maps": "node scripts/beta-maps.mjs",
     "test": "node --test test/*.test.mjs",
     "smoke": "node test/smoke.mjs",
     "dist": "electron-builder --win --publish never",

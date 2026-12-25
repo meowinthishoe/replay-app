@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { net } from "electron";
+import { seedBeta } from "./beta.js";
 import { Files } from "./files.js";
 import { API, background, call as asking, gate } from "./gate.js";
 import { HASH, SITE, STORE_URL, call, install, replayFiles, sha1 } from "./net.js";
@@ -52,6 +53,7 @@ if (role === "maps") {
   // (one each: what the site's code keeps about "me" is only ever one player's)
   const store = new Store(join(dir, me.owner ? "surf.db" : `surf-${me.id ?? "nobody"}.db`));
   install({ fetch: out, store, replays });
+  seedBeta(store);
   // the settings the site's code reads: the database above, whose stats are "mine", and none of the site's limits on
   // processor time (those are for its free server)
   Object.assign(process.env, {
