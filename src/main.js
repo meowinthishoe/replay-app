@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
-import { PAGE_KEYS, backup, readBackup } from "./backup.js";
+import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
 import { Files } from "./files.js";
 import { Following, keyOf } from "./following.js";
@@ -23,6 +23,8 @@ import { Look } from "./look.js";
 import { Mine } from "./mine.js";
 import { Moments } from "./moments.js";
 import { SITE } from "./net.js";
+import { Notices } from "./notices.js";
+import { cleanLook } from "./obs.js";
 import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
 import { Pictures } from "./pictures.js";
@@ -30,12 +32,14 @@ import { playing } from "./playing.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Ported, names, version } from "./ported.js";
 import { Practice } from "./practice.js";
+import { TIME, gameOpen, isQuiet } from "./quiet.js";
 import { Settings, withRecent } from "./settings.js";
 import { Since } from "./since.js";
 import { cleanNav, fullName, pageNamed, pageOfId, suggestPages } from "./sidebar.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
 import { CONNECT, friendsOn, serversIn } from "./servers.js";
+import { dayOf } from "./session.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Study } from "./study.js";
 import { Updates, updaterFor } from "./updates.js";
@@ -62,7 +66,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null;
 let second = null; // the second screen's window
 let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
@@ -100,7 +104,7 @@ app.on("window-all-closed", () => {
   if (!tray || !settings.get("tray")) return app.quit();
   if (settings.get("trayTold")) return;
   settings.set({ trayTold: true });
-  tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings" });
+  tell({ title: "surf is still running", body: `it's the pink icon ${mac ? "in the menu bar" : "next to the clock"}, and tells you about new pbs, goals and your runs. you can turn that off in its settings.`, open: "settings", always: true });
 });
 app.on("quit", () => (backend?.stop(), overlay?.set(false), discord?.stop(), globalShortcut.unregisterAll()));
 
@@ -110,6 +114,8 @@ async function start() {
   settings = new Settings(join(dir, "settings.json"));
   files = new Files(join(dir, "surf", "files"));
   ses = session.fromPartition("persist:surf");
+  notices = new Notices({ file: join(dir, "surf", "notices.json") });
+  weekly = new Weekly({ dir: join(dir, "backups"), make: async () => (page ? backup(settings, await pageKept()) : null) });
   for (const s of [ses, session.defaultSession]) s.setSpellCheckerEnabled(false);
   await ses.protocol.handle("https", answer);
   ses.setPermissionRequestHandler((_wc, what, done) => done(["fullscreen", "pointerLock", "clipboard-sanitized-write"].includes(what)));
@@ -139,7 +145,7 @@ async function start() {
   moments = new Moments({ settings });
   alerts = new Alerts({
     lists, settings, following, tell, ask: (path) => askHere(path, true), tops: (ids) => backend.job("tops", { ids }),
-    servers, newMaps: (known) => backend.job("newMaps", { known }), online: connect, records: (maps, soon) => backend.job("recordsOn", { ...maps, soon }),
+    servers, newMaps: (known) => backend.job("newMaps", { known }), online: connect, records: (maps, soon) => backend.job("recordsOn", { ...maps, soon }), playedDays,
   });
   ported = new Ported({ settings, tell, game: gameHere, known: names, by: version, look: (what) => backend.study({ ported: what }) });
   since = new Since({ file: join(dir, "surf", "places.json"), settings, ask: (path) => askHere(path), following, alerts });
@@ -159,7 +165,7 @@ async function start() {
     worth: (maps) => backend.job("worth", { maps }), recordStarts: (maps) => backend.job("recordStarts", { maps }),
     history: () => backend.job("history"), ksf, groups: groupsOn,
   });
-  overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: () => mine.screen() });
+  overlay = new Overlay({ page: (path) => pageFile(path.split("?")[0], { search: path.slice(path.split("?")[0].length) }), data: async () => ({ ...(await mine.screen()), look: cleanLook(settings.get("obs")) }) });
   overlay.set(settings.get("overlay")).then(() => overlay.error && console.error("the page for OBS:", overlay.error));
   discord = new Discord();
   setInterval(onDiscord, DISCORD_EVERY).unref();
@@ -182,6 +188,10 @@ async function start() {
   const tidy = () => files.prune(settings.get("keepGB") * 1e9).catch(() => {});
   setTimeout(tidy, 60000).unref();
   setInterval(tidy, TIDY_EVERY).unref();
+  // (what's only here, once a week: the first look is when the page is there)
+  const save = () => settings.get("autoBackup") && weekly.check().catch((err) => console.error("couldn't make the week's backup:", err.message));
+  setTimeout(save, 3 * 60000).unref();
+  setInterval(save, TIDY_EVERY).unref();
 }
 
 // somebody is at the window (not: it's open and the computer is on its own) → true: it's another visit than the last
@@ -321,8 +331,23 @@ function openAt(path) {
   else go(path);
 }
 // one of the computer's own. open: the page it leads to · join: a ksf server's address, for a button
+// own: about the run I've just done, so also while the game is open · always: about the app itself, whatever the time
 const told = new Set(); // (one that isn't held on to can't be pressed)
-function tell({ title, body, open: to, join }) {
+let gameSeen = { at: 0, open: null };
+async function keptBack(own) {
+  const quiet = settings.get("quiet");
+  if (isQuiet(quiet)) return true;
+  if (own || !quiet?.game) return false;
+  if (Date.now() - gameSeen.at > 20000) gameSeen = { at: Date.now(), open: gameHere().then((game) => gameOpen({ game })).catch(() => null) };
+  return (await gameSeen.open) === true;
+}
+async function tell({ title, body, open: to, join, own = false, always = false }) {
+  const quiet = !always && (await keptBack(own));
+  if (!always) {
+    notices.add({ title, body, open: to, quiet });
+    page?.webContents.send("notices");
+  }
+  if (quiet) return;
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: icon(128), ...(join && { actions: [{ type: "button", text: "join" }] }) });
   const enter = () => /^[\d.]+:\d+$/.test(join || "") && shell.openExternal(`steam://connect/${join}`);
@@ -362,7 +387,7 @@ const recapRows = (run, pb, wr) => {
 };
 // something on the practice list is done (not told about when it was a run from earlier, with the app closed)
 function practiced(x) {
-  if (Date.now() - x.done.at < 3600000) tell({ title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster" });
+  if (Date.now() - x.done.at < 3600000) tell({ title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster", own: true });
 }
 // the game has just saved a run of mine
 async function ran(run) {
@@ -375,7 +400,7 @@ async function ran(run) {
       [d?.vsPb != null && `${signed(d.vsPb)} vs your ${d.isPb ? "old " : ""}pb`, d?.vsWr != null && `${signed(d.vsWr)} vs the wr`].filter(Boolean).join(" · "),
       worst && `most time lost ${/^to /.test(worst.label) ? `on the way ${worst.label}` : `in ${worst.label}`}: ${signed(d.worst.lost)}`,
     ].filter(Boolean).join("\n") || "saved by the game",
-    open: `/surf?my-replays&recap=${run.id}`,
+    open: `/surf?my-replays&recap=${run.id}`, own: true,
   });
 }
 // the replays page (src/replays-page.js): what to do, if anything → the answer
@@ -440,6 +465,16 @@ function listed(what) {
   const said = lists.do(what);
   if (what.on || what.records || what.add || what.create) alerts.watching();
   return said;
+}
+// me and who I follow on one map (src/friends-page.js)
+const board = ({ map, game }) => (/^[\w.-]{1,64}$/.test(map) ? following.board(map.toLowerCase(), game === "ksf" ? "ksf" : "momentum", (users) => backend.job("timesOf", { map: map.toLowerCase(), users })) : { error: "that isn't a map's name" });
+// the days I played, on both games, for the reminder (src/alerts.js). null: one of them couldn't be asked, so it can't be told
+async function playedDays() {
+  const { runs, all } = await mine.year(), steam = settings.get("me")?.steam;
+  if (!all) return null;
+  const ksf = steam ? await askHere(`/api/surf?ksf=${steam}&now=1`, true).catch(() => null) : { maps: { list: [] } };
+  if (!ksf?.maps?.list && !/hasn't played|played on ksf/.test(ksf?.error || "")) return null;
+  return new Set([...runs, ...(ksf.maps?.list || [])].filter((r) => r.date > 0).map((r) => dayOf(r.date)));
 }
 // my places in the top 10, and who's right behind (src/risk-page.js)
 const atRisk = ({ game, again }) => backend.job("atRisk", { game: game === "ksf" ? "ksf" : "momentum", again: !!again });
@@ -545,7 +580,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -926,11 +961,15 @@ on("forget", (path) => {
 on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
-  keepGB: settings.get("keepGB"), used: await files.size(), replaysFolder: await replaysFolder(),
+  keepGB: settings.get("keepGB"), replaysFolder: await replaysFolder(),
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
-  screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error },
+  screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error }, obs: cleanLook(settings.get("obs")),
+  quiet: settings.get("quiet"), streak: settings.get("streak"), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), backups: await weekly.list(),
 }));
+on("show-backups", () => shell.openPath(weekly.dir));
+on("used", () => files.size());
+on("discord-says", () => discordSays);
 on("set", async (changes) => {
   if ([1, 2, 5, 10, 25, 50].includes(changes?.keepGB)) {
     settings.set({ keepGB: changes.keepGB });
@@ -949,6 +988,14 @@ on("set", async (changes) => {
   }
   if (typeof changes?.tray === "boolean") (settings.set({ tray: changes.tray }), drawTray());
   if (["people", "friends", "places", "records", "goals", "maps", "ports", "runs"].includes(changes?.alert)) settings.set({ alerts: { ...settings.get("alerts"), [changes.alert]: !!changes.on } });
+  if (changes?.obs === null || typeof changes?.obs === "object") settings.set({ obs: changes.obs && cleanLook(changes.obs) });
+  const yes = (v, was) => (typeof v === "boolean" ? v : was), time = (v, was) => (TIME.test(v) ? v : was);
+  if (changes?.quiet) {
+    const q = changes.quiet, was = settings.get("quiet");
+    settings.set({ quiet: { on: yes(q.on, was.on), from: time(q.from, was.from), to: time(q.to, was.to), game: yes(q.game, was.game) } });
+  }
+  if (changes?.streak) settings.set({ streak: { on: yes(changes.streak.on, settings.get("streak").on), at: time(changes.streak.at, settings.get("streak").at) } });
+  if (typeof changes?.autoBackup === "boolean") settings.set({ autoBackup: changes.autoBackup });
   if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
   if (changes?.nav) (settings.set({ nav: cleanNav(changes.nav) }), tellShell());
   if (Array.isArray(changes?.serverTiers)) settings.set({ serverTiers: changes.serverTiers.filter((t) => t >= 1 && t <= 8) });
@@ -998,7 +1045,7 @@ async function putBack({ settings: parts, page: kept }) {
   load(home());
   tellShell();
 }
-on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings" }));
+on("try-alert", () => tell({ title: "this is a notification from surf", body: "new pbs, goals and your runs show up like this", open: "settings", always: true }));
 on("pick-replays-folder", async () => {
   const { filePaths } = await dialog.showOpenDialog(win, { title: "Momentum Mod's replays folder", properties: ["openDirectory", "createDirectory"] });
   if (filePaths[0]) settings.set({ replaysFolder: filePaths[0] });

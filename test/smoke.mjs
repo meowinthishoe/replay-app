@@ -311,6 +311,36 @@ try {
     await until("its maps", () => page(`document.querySelectorAll(".map-list li").length === 2`));
     await shoot("lists");
   });
+  await step("the map of the day, the tier planner, time played and the notifications", async () => {
+    const look = async (name, ready) => {
+      await nav(name);
+      await until(name, () => page(`document.readyState === "complete" && ${ready}`), 120000);
+      const said = await page(`document.querySelector("main").innerText`);
+      if (/NaN|undefined|null|couldn't/.test(said)) throw new Error(said.slice(0, 500));
+      await shoot(name);
+    };
+    await look("day", `document.querySelectorAll("#day li").length > 0`);
+    await look("tiers", `document.querySelectorAll(".tier").length > 5`);
+    await page(`[...document.querySelectorAll(".tier:not([open]) summary")].at(-1).click()`);
+    await until("a tier's maps", () => page(`document.querySelectorAll(".tier[open]").length > 1`));
+    await look("played", `document.querySelectorAll("#played-maps li").length > 0 || /nothing yet/.test(document.getElementById("played-note").textContent)`);
+    await look("notices", `location.search === "?notifications" && !/looking/.test(document.getElementById("notices-note").textContent)`);
+  });
+  await step("a random map, a warm-up, a target for the week, and stars on a map", async () => {
+    await nav("tonight");
+    await until("the warm-up", () => page(`location.search === "?tonight" && !!document.querySelector("#warmup p")`));
+    await page(`document.querySelector("#random button").click()`);
+    await until("a random map", () => page(`!!document.querySelector(".ton-random .lib-map")`));
+    await nav("week");
+    await until("the target", () => page(`!!document.querySelector(".week-target .more")`), 120000);
+    await page(`document.querySelector(".week-target .more").click()`);
+    await page(`(() => { const f = document.querySelector(".week-target form"); f.querySelector("input").value = 12; f.requestSubmit(); })()`);
+    await until("how far", () => page(`/of 12 new pbs/.test(document.querySelector(".week-target").textContent)`));
+    await page(`location.assign("/surf?diary&map=surf_mesa")`).catch(() => {});
+    await until("the stars", () => page(`!!document.querySelector(".diary-star")`));
+    await page(`document.querySelectorAll(".diary-star")[3].click()`);
+    await until("four of them", () => page(`document.querySelector(".diary-rate").textContent === "★★★★☆"`));
+  });
   await step("the second screen, in its window and for OBS", async () => {
     await shell.click("#second");
     const second = await until("its window", async () => app.windows().find((w) => w.url().includes("second-screen")));
@@ -329,6 +359,8 @@ try {
     await shell.waitForSelector("#overlay-at:not([hidden])");
     const url = await shell.textContent("#overlay-url"), said = await (await fetch(`${url}__app/screen`)).json();
     if (!said.at) throw new Error("the page for OBS says nothing");
+    await shell.click('[data-obs="session"]');
+    await until("how it looks there", async () => (await (await fetch(`${url}__app/screen`)).json()).look.hide.includes("session"));
     await shell.click("#overlay");
     await shell.waitForFunction(() => document.getElementById("overlay-at").hidden);
     if (await fetch(url).then(() => true, () => false)) throw new Error("it's still there after it was turned off");
@@ -343,7 +375,7 @@ try {
     await shell.click("#backup");
     await shell.waitForFunction(() => /^saved/.test(document.getElementById("backup-say").textContent));
     const d = JSON.parse(readFileSync(file, "utf8"));
-    if (!/600/.test(d.page["surf-goals"]) || !Object.values(d.settings.notes).some((n) => n.text === "from the smoke test") || !d.settings.following.length) throw new Error("something isn't in the backup");
+    if (!/600/.test(d.page["surf-goals"]) || !Object.values(d.settings.notes).some((n) => n.text === "from the smoke test") || !d.settings.following.length || !d.settings.tags.surf_mesa || !d.page["app-week-target"]) throw new Error("something isn't in the backup");
     const [map] = Object.keys(d.settings.notes);
     d.settings.notes[map].text = "from the backup";
     writeFileSync(file, JSON.stringify(d));

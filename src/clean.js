@@ -11,18 +11,11 @@ const DAY = 86400000;
 // → { go: [run], bytes, all: { runs, bytes }, mine: { runs, bytes } }
 export function sweep(runs, { days, practice = [], moments = [], now = Date.now() }) {
   const mine = runs.filter((r) => r.mine), keep = new Set(), sum = (list) => list.reduce((n, r) => n + (r.size || 0), 0);
-  const groups = new Map();
-  for (const r of mine) {
-    const k = `${r.map} ${r.track} ${r.style || 0}`;
-    groups.set(k, [...(groups.get(k) || []), r]);
-  }
-  for (const list of groups.values()) {
+  for (const list of Map.groupBy(mine, (r) => `${r.map} ${r.track} ${r.style || 0}`).values()) {
     keep.add([...list].sort((a, b) => a.time - b.time)[0].id);
     for (const r of [...list].sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, NEWEST)) keep.add(r.id);
   }
-  const maps = new Map();
-  for (const r of mine) if (!r.style) maps.set(r.map, [...(maps.get(r.map) || []), r]);
-  for (const list of maps.values()) for (const row of best(list)?.rows || []) if (row.id) keep.add(row.id);
+  for (const list of Map.groupBy(mine.filter((r) => !r.style), (r) => r.map).values()) for (const row of best(list)?.rows || []) if (row.id) keep.add(row.id);
   for (const x of practice) keep.add(x.run);
   const go = mine.filter((r) => !keep.has(r.id) && r.date > 0 && now - r.date > days * DAY && !moments.some((m) => m.run && same({ ...m.run, map: m.map }, r)));
   return { go, bytes: sum(go), all: { runs: runs.length, bytes: sum(runs) }, mine: { runs: mine.length, bytes: sum(mine) } };

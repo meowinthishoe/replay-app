@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.16.0",
+    "date": "2026-12-25",
+    "changes": [
+      "map of the day: one map for everybody each day, with its record, your time and the replays.",
+      "tier planner: how many maps of every tier you've finished on both games, and what's left, the easiest first.",
+      "time played: by week, month and map, from the runs you finished.",
+      "tonight has a random map (by tier, finished or not, or from your lists) and a warm-up.",
+      "a map's page shows you and everybody you follow, the fastest first, on both games.",
+      "your week can have a target. your year is brighter on days with more pbs, and both say how many days in a row you're on.",
+      "stars and tags on maps in the map diary, and your runs and pbs as spreadsheet files.",
+      "a page with all your notifications, and in the settings: quiet hours, quiet while a game is open (windows), and a reminder before your days in a row end.",
+      "the second screen in OBS: pick what's on it, its size and its colours. fixed: it never got past “looking at your runs”.",
+      "a backup by itself once a week. the last five are kept.",
+      "get faster, the map diary and your last session take a lot less work when you have thousands of runs."
+    ]
+  },
+  {
     "version": "1.15.2",
     "date": "2026-12-25",
     "changes": [

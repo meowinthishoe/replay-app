@@ -5,7 +5,7 @@ import { join } from "node:path";
 const CSS = 240; // its number on Steam
 const EXES = /^"(?:cstrike(?:_win64)?|hl2)\.exe"/im; // what it's called among the programs: now, and in older versions
 
-const ask = (file, args) => new Promise((done, fail) => execFile(file, args, { windowsHide: true, timeout: 5000, maxBuffer: 1 << 22 }, (err, out) => (err ? fail(err) : done(String(out)))));
+export const ask = (file, args) => new Promise((done, fail) => execFile(file, args, { windowsHide: true, timeout: 5000, maxBuffer: 1 << 22 }, (err, out) => (err ? fail(err) : done(String(out)))));
 // → true, false, or null: can't tell (then ksf is believed). run(file, args): what a program says
 export async function playing({ platform = process.platform, env = process.env, run = ask } = {}) {
   if (platform !== "win32") return null;

@@ -1,9 +1,11 @@
 // My week (/surf?my-week): the last seven days next to the seven before, the groups I moved up, my best run, and a picture
 // of it to share. Worked out in src/week.js.
 import * as ksfSite from "/surf-ksf.js";
-import { $, INK, ask, board, chip, clock, el, fmt, link, many, mapLink, none, numbersOn, sharing } from "/__app/kit.js";
+import { $, INK, ask, board, button, chip, clock, el, fmt, link, many, mapLink, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { onKsf, onMomentum } from "/__app/level.js";
 import { SYS, SYS_NAME, ksfRecords } from "/__app/pbs.js";
+import { dayOf, streakOf } from "/__app/session.js";
+import { KINDS, clean, nameOf, progress } from "/__app/target.js";
 import { gains, moved, span, spans } from "/__app/week.js";
 
 const NAMES = { momentum: "momentum mod", ksf: "ksf" }, SHOWN = 12;
@@ -38,6 +40,48 @@ function picture(w, name) {
   return c;
 }
 
+// ── the target ── kept by the page (src/backup.js has its name), counted from monday
+const TARGET = "app-week-target";
+function targetBox(d) {
+  const box = el("section", "week-target");
+  const keep = (t) => {
+    try {
+      t ? localStorage.setItem(TARGET, JSON.stringify(t)) : localStorage.removeItem(TARGET);
+    } catch {}
+    draw(t);
+  };
+  const form = (was) => {
+    const n = Object.assign(el("input", "mm-vs-input"), { type: "number", min: 1, max: 1e6, step: 1, required: true, value: was?.n ?? "", placeholder: "10" }), kind = el("select", "mm-vs-input"), go = Object.assign(el("button", "mm-vs-go", "set it"), { type: "submit" });
+    kind.append(...KINDS.map(([k, name]) => new Option(name, k)));
+    kind.value = was?.kind || "pbs";
+    n.setAttribute("aria-label", "how many");
+    kind.setAttribute("aria-label", "of what");
+    const f = el("form", "goal-form lib-filters", "this week i want ", n, kind, go, was && button("more", "[never mind]", () => draw(was)));
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const t = clean({ kind: kind.value, n: Number(n.value) });
+      if (t) keep(t);
+    });
+    return f;
+  };
+  const draw = (t) => {
+    if (!t) return box.replaceChildren(el("h3", "surf-sub", "a target for this week"), button("more", "[set one]", () => (box.replaceChildren(el("h3", "surf-sub", "a target for this week"), form(null)), box.querySelector("input").focus())));
+    const p = progress(t, d), bar = el("div", "week-bar", Object.assign(el("i"), { style: `width: ${100 * (p?.share || 0)}%` }));
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-label", `${fmt(p?.have || 0)} of ${fmt(t.n)} ${nameOf(t.kind)}`);
+    for (const [k, v] of [["min", 0], ["max", t.n], ["now", Math.max(0, Math.min(t.n, p?.have || 0))]]) bar.setAttribute(`aria-value${k}`, String(v));
+    box.replaceChildren(el("h3", "surf-sub", "this week's target"), el("p", "week-have", el("b", "", p ? fmt(p.have) : "?"), ` of ${fmt(t.n)} ${nameOf(t.kind)}`), bar,
+      el("p", "surf-all-note", !p ? "it can't be told right now: your points couldn't be read" : p.left ? `${fmt(p.left)} to go, ${p.days ? `${many(p.days, "day")} left after today` : "and today is the last day"}. it starts again on monday` : "done! it starts again on monday"),
+      el("p", "lib-actions", button("more", "[change it]", () => (box.replaceChildren(el("h3", "surf-sub", "this week's target"), form(t)), box.querySelector("input").focus())), button("more", "[remove it]", () => keep(null))));
+  };
+  let was = null;
+  try {
+    was = clean(JSON.parse(stored(TARGET)));
+  } catch {}
+  draw(was);
+  return box;
+}
+
 async function start() {
   const at = Date.now(), [d, mine, all, records] = await Promise.all([ask("/__app/year"), ask("/api/surf").catch(none), ask("/api/surf?all=1").catch(none), ksfRecords()]);
   const theirs = records?.maps ? onKsf(records, ksfSite) : [], [from, before] = spans(at), now = span(d.runs, theirs, from), was = span(d.runs, theirs, before);
@@ -51,11 +95,12 @@ async function start() {
   const w = { ...from, now, was, points, ups, best: best || null };
   const left = [!d.all && "momentum mod's list of your runs couldn't be read, so it's only what the game saved here", !mine && "your points couldn't be read", mine?.momentum?.points?.partial && "your momentum points are still being worked out", !records && "ksf couldn't be read"].filter(Boolean);
   $("week-note").textContent = `${date(w.from)} to today, next to the week before. ksf only keeps your fastest run on each map, so a pb you've beaten since isn't in the week before${left.length ? `. ${left.join(", ")}` : ""}`;
-  if (!facts(w).length) return void $("week").replaceChildren(el("p", "level-say", "nothing in the last two weeks: what you play shows up here"));
+  const target = targetBox({ runs: d.runs, ksf: theirs, points: { momentum: by, ksf: k } }), streak = streakOf(new Set([...d.runs, ...theirs].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
+  if (!facts(w).length) return void $("week").replaceChildren(target, el("p", "level-say", "nothing in the last two weeks: what you play shows up here"));
   await document.fonts.load('700 26px "JetBrains Mono"').catch(none);
-  $("week").replaceChildren(
+  $("week").replaceChildren(target,
     el("dl", "year-facts week-facts", ...facts(w).map(([n, what, old]) => el("div", "", el("dd", "", n), el("dt", "", what, old != null && el("small", "", `week before: ${old}`))))),
-    ...lines(w).map((t) => el("p", "year-line", t)),
+    ...[streak.n > 1 && `${many(streak.n, "day")} in a row right now${streak.today ? "" : ": play today and it goes on"}`, ...lines(w)].filter(Boolean).map((t) => el("p", "year-line", t)),
     ...(ups.length ? [el("h3", "surf-sub", "groups you moved up"), el("ul", "lib-list", ...ups.slice(0, SHOWN).map((x) => el("li", "lib-row", onMap(x), chip(`${x.from} → ${x.to}`), chip(`+${fmt(x.points)}`, "lib-won", "points"), el("span", "lib-date", NAMES[x.game])))), ups.length > SHOWN && el("p", "surf-all-note", `and ${ups.length - SHOWN} more`)].filter(Boolean) : []),
     el("h3", "surf-sub", "a picture of it"), ...sharing(picture(w, d.name), `surf-week-${new Date(w.to).toLocaleDateString("en-CA")}.png`, `my surf week: ${facts(w).map((x) => `${x[0]} ${x[1]}`).join(", ")}`));
 }

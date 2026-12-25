@@ -1,8 +1,8 @@
 // The replay files in Momentum Mod's own folder: which map, time and day each one is (read from the start of the file,
 // kept so it's quick the next time), and a word when the game has just written a new one of mine.
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, watch, writeFileSync } from "node:fs";
-import { open, readFile, readdir, stat } from "node:fs/promises";
+import { readFileSync, watch } from "node:fs";
+import { open, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { parseReplay } from "../site/public/surf-mtv.js";
 
@@ -127,7 +127,6 @@ export class Library {
     await Promise.all(Array.from({ length: 8 }, next));
     this.first = false;
     if (!different) return;
-    this.#save();
     this.changed();
     for (const run of news.sort((a, b) => a.date - b.date)) {
       const key = `${run.map} ${run.track} ${run.time} ${run.date}`;
@@ -135,11 +134,13 @@ export class Library {
       this.said.add(key);
       this.ran(run);
     }
+    await this.#save();
   }
-  #save() {
+  // (megabytes with thousands of runs: last, and nothing waits for the disk)
+  async #save() {
     try {
-      writeFileSync(`${this.file}.part`, JSON.stringify([...this.known]));
-      renameSync(`${this.file}.part`, this.file);
+      await writeFile(`${this.file}.part`, JSON.stringify([...this.known]));
+      await rename(`${this.file}.part`, this.file);
     } catch (err) {
       console.error("couldn't keep the list of replays:", err.message);
     }

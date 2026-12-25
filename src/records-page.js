@@ -3,6 +3,7 @@ import { chart } from "/__app/chart.js";
 import { around, betterOn, fromKsf, fromMomentum } from "/__app/both.js";
 import { ask, button, chip, clock, day, el, fmt, link, many, signed, toList } from "/__app/kit.js";
 import { SYS, ksfRecords } from "/__app/pbs.js";
+import { friends } from "/__app/friends-page.js";
 import { whatIf } from "/__app/whatif-page.js";
 import { groupEnd, groupEnds } from "/surf-ksf.js";
 
@@ -76,17 +77,23 @@ function look() {
   if (!map || !body || body.querySelector(".app-records")) return;
   const top = [...body.querySelectorAll(":scope > h2.surf-sub")].find((h) => h.textContent === "top 10");
   if (!top) return;
-  const box = el("div", "app-records"), seen = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
-    seen.disconnect();
-    load(box, map);
-  }, { rootMargin: "200px" });
-  top.before(...whatIf(map.toLowerCase()), el("h2", "surf-sub", "record history"), box);
+  // (once it's scrolled to)
+  const reached = (at, then) => {
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      then();
+    }, { rootMargin: "200px" });
+    seen.observe(at);
+  };
+  const box = el("div", "app-records"), { following } = document.documentElement.dataset, board = following && following !== "[]" ? friends(map.toLowerCase()) : null;
+  top.before(...(board?.all || []), ...whatIf(map.toLowerCase()), el("h2", "surf-sub", "record history"), box);
   const other = Object.assign(el("p", "surf-all-note"), { hidden: true });
   body.prepend(el("p", "app-listed", toList(map.toLowerCase()), watchIt(map.toLowerCase())));
   body.querySelector(":scope > .mp-ksf")?.after(other);
   guess(other, map.toLowerCase()).catch(() => {});
-  seen.observe(box);
+  reached(box, () => load(box, map));
+  if (board) reached(board.all[0], board.start);
 }
 export function records() {
   const page = document.getElementById("surf-map-page");

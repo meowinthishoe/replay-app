@@ -30,9 +30,9 @@ function goFor(game, reach, mine) {
 
 // ── ksf ──
 const away = (k) => (!k ? "ksf goes by your steam account: say who you are in the app first" : k.error ? (/played on ksf/.test(k.error) ? "no times of yours on ksf yet" : "ksf isn't answering right now, trying again in a bit") : !k.ready ? "looking up your times on ksf…" : null);
-function drawKsf(k, parts, list, reach) {
+function drawKsf(k, parts, list, reach, shows) {
   const { on, last, session: s, stats } = k || {}, say = away(k);
-  if (on) {
+  if (on && shows("run")) {
     const { pb } = on;
     parts.push(el("section", "",
       el("h1", "", on.map, on.tier != null && el("small", "", ` t${on.tier}`)),
@@ -44,22 +44,25 @@ function drawKsf(k, parts, list, reach) {
       quiet([on.stages && `${on.stages[0]} of ${many(on.stages[1], "stage")}`, on.bonuses && `${on.bonuses[0]} of ${on.bonuses[1]} bonus${on.bonuses[1] === 1 ? "" : "es"}`].filter(Boolean).join(" and ") + (on.stages || on.bonuses ? " done" : "") + (pb?.runs ? `${on.stages || on.bonuses ? " · " : ""}finished ${pb.runs === 1 ? "once" : `${pb.runs} times`}` : ""))));
   }
   // (not on a server: my newest time is what's big)
-  if (last && (!on || last.fresh)) {
+  if (last && (!on || last.fresh) && shows("run")) {
     parts.push(el("section", "",
       el("h2", "", last.fresh ? "new pb on ksf" : `your newest pb on ksf, ${new Date(last.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }).toLowerCase()}`),
       el("h1", "", last.map, el("small", "", trackName(last.track))),
       el("p", on ? "time less" : "time", clock(last.time)),
       el("p", "vs", last.label && el("span", "tag", last.label), vs(last.vsPb, "old pb"), last.vsWr > 0 && vs(last.vsWr, "wr"))));
   }
-  if (!on && (say || !last)) parts.push(el("section", "", quiet(say || "no times of yours on ksf yet")));
-  if (s) list(`this session: ${[s.pbs && many(s.pbs, "map pb"), s.parts && `${s.parts} on stages and bonuses`].filter(Boolean).join(", ")}`, s.bests.map(row));
-  if (stats?.points != null) parts.push(el("section", "", quiet(`${stats.points.toLocaleString("en-US")} points${stats.rank ? ` · #${stats.rank.toLocaleString("en-US")}` : ""} on ksf`)));
+  if (!on && (say || !last) && shows("run")) parts.push(el("section", "", quiet(say || "no times of yours on ksf yet")));
+  if (s && shows("session")) list(`this session: ${[s.pbs && many(s.pbs, "map pb"), s.parts && `${s.parts} on stages and bonuses`].filter(Boolean).join(", ")}`, s.bests.map(row));
+  if (stats?.points != null && shows("points")) parts.push(el("section", "", quiet(`${stats.points.toLocaleString("en-US")} points${stats.rank ? ` · #${stats.rank.toLocaleString("en-US")}` : ""} on ksf`)));
 }
 
 function draw(d) {
-  const { last, session, tonight, practice } = d, parts = [];
+  const { last, session, tonight, practice } = d, parts = [], shows = (what) => !d.look?.hide.includes(what);
+  if (d.look) dress(d.look);
+  if (!shows("next")) d.reach = null;
   const list = (title, rows, always = false) => (rows.length || always) && parts.push(el("section", "", el("h2", "", title), el("ul", "", ...rows)));
-  if (d.game === "ksf") drawKsf(d.ksf, parts, list, d.reach);
+  if (d.game === "ksf") drawKsf(d.ksf, parts, list, d.reach, shows);
+  else if (!shows("run"));
   else if (!last) parts.push(el("p", "quiet", "your runs show up here as you finish them. the game has to save a replay of them. on a ksf server, your times there do"));
   else {
     parts.push(el("section", "",
@@ -74,10 +77,15 @@ function draw(d) {
   }
   // (right under the map. They're mine: not on a stream)
   if (d.note && !inObs) parts.splice(1, 0, el("section", "", el("h2", "", "your notes on it"), el("p", "note", d.note)));
-  if (session) list(`this session: ${many(session.runs, "run")} on ${many(session.maps, "map")}${session.bestsN ? `, ${many(session.bestsN, "new best")}` : ""}`, session.bests.map(row), true);
-  list("tonight", tonight.map((x) => el("li", x.done ? "done" : "", el("span", "", x.map), el("span", "", x.done ? "done" : "to go"))));
-  list("to practice", practice.map((x) => el("li", "", el("span", "", `${x.map}, ${x.label}`), el("span", "", `under ${clock(x.goal)}`))));
+  if (session && shows("session")) list(`this session: ${many(session.runs, "run")} on ${many(session.maps, "map")}${session.bestsN ? `, ${many(session.bestsN, "new best")}` : ""}`, session.bests.map(row), true);
+  if (shows("tonight")) list("tonight", tonight.map((x) => el("li", x.done ? "done" : "", el("span", "", x.map), el("span", "", x.done ? "done" : "to go"))));
+  if (shows("practice")) list("to practice", practice.map((x) => el("li", "", el("span", "", `${x.map}, ${x.label}`), el("span", "", `under ${clock(x.goal)}`))));
   box.replaceChildren(...parts);
+}
+// how it looks in OBS (src/obs.js), from the settings
+function dress(look) {
+  const { style } = document.documentElement;
+  for (const [k, v] of Object.entries({ "--pink": look.accent, "--text": look.text, "--size": look.size / 100, "--back": look.back, "--solid": `${look.solid}%` })) style.setProperty(k, v);
 }
 let was = "", timer = 0;
 const inObs = document.documentElement.classList.contains("obs");

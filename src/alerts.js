@@ -5,6 +5,7 @@
 import { GAMES, keyOf, steam64 } from "./following.js";
 import { clock } from "./clock.js";
 import { friendsOn, joinable } from "./servers.js";
+import { dayOf, streakOf } from "./session.js";
 
 const MINUTE = 60000, SERVERS_EVERY = 5 * MINUTE, MINE_EVERY = 30 * MINUTE;
 const AGAIN = 3 * 3600000; // the same map on the same server
@@ -48,9 +49,10 @@ export class Alerts {
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
   // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
   // lists: my own lists of maps, and the ones I watch (src/lists.js) · online(): the text of ksf's servers page
+  // playedDays(): a Set of the days I played (src/session.js dayOf), or null: it can't be told
   // records({ momentum: maps, ksf: maps }, soon): who has the record on these now, soon: before other work (src/worker.js)
-  constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, online = null, records = null, now = Date.now }) {
-    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, online, recordsOn: records, now });
+  constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, online = null, records = null, playedDays = null, now = Date.now }) {
+    Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, online, recordsOn: records, playedDays, now });
     this.busy = new Set();
     this.looked = -Infinity; // for new maps
   }
@@ -66,6 +68,7 @@ export class Alerts {
     each("records", 120000, MINE_EVERY);
     each("goals", 60000, MINE_EVERY);
     each("maps", 40000, MINE_EVERY);
+    each("streak", 50000, 5 * MINUTE);
   }
   // (one that's slow isn't started twice; one that failed is tried again the next time)
   async #once(what, how) {
@@ -254,6 +257,17 @@ export class Alerts {
   // (for a page: not when that was just done)
   async lookForMaps() {
     if (this.now() - this.looked > 5 * MINUTE) await this.maps();
+  }
+
+  // ── my days in a row are about to end ── at the time picked, once a day (told: the last day it was)
+  async streak() {
+    const { on, at } = this.settings.get("streak") || {}, now = new Date(this.now()), day = dayOf(this.now());
+    if (!on || !this.playedDays || `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` < at || this.#told("streak").day === day) return;
+    const days = await this.playedDays();
+    if (!days) return;
+    this.#tell("streak", { day });
+    const { n, today } = streakOf(days, this.now());
+    if (n >= 2 && !today) this.tell({ title: `${n} days in a row so far`, body: "you haven't surfed today yet: one finished map keeps it going", open: "/surf?tonight" });
   }
 
   // ── ksf's servers: maps on my list, and ones I haven't finished in the tiers picked ──

@@ -212,3 +212,44 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-ported li span { min-width: 0; overflow-wrap: anywhere; }
 .app-ported small { display: block; margin-top: 2px; font-size: 14px; opacity: .75; }
 .app-ported li .primary { flex: none; }
+/* the map of the day, the tier planner, time played, notifications, who I follow on a map, and tonight's random map (their *-page.js) */
+.day-map { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 12px 0; }
+.day-map img { width: min(320px, 100%); height: auto; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; }
+.day-name { margin: 0; font-size: 22px; }
+.day-what { min-width: 4em; }
+.day-when { min-width: 8.5em; }
+.tier { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .03); }
+.surf-section .tier summary { display: flex; align-items: center; gap: 14px; width: auto; font-variant-numeric: tabular-nums; }
+.tier summary b { color: var(--text); }
+.tier summary::before { content: "▸"; }
+.tier[open] summary::before { content: "▾"; }
+:is(.tier-bar, .bar, .week-bar) { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bars .bar { margin: 0; align-self: center; }
+.tier .lib-list { margin-top: 10px; }
+:is(.tier-bar, .bar, .week-bar) i { display: block; height: 100%; border-radius: 4px; background: #d06fc0; }
+.bars { list-style: none; margin: 10px 0; padding: 0; font-size: 13px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 220px) 1fr 7.5em 4.5em; align-items: center; gap: 12px; padding: 5px 10px; }
+.bars li:nth-child(odd) { background: rgba(255, 255, 255, .025); border-radius: 8px; }
+.bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.bars small { color: var(--muted); }
+.bars .bars-none { display: block; color: var(--muted); }
+#played-maps li { grid-template-columns: minmax(0, 260px) 1fr 7.5em; }
+#played-maps small { display: none; }
+.notice-what { flex: 1 1 300px; min-width: 0; }
+.notice-what small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.friends { max-width: 760px; }
+.friends-place { min-width: 1.6em; color: var(--muted); }
+.lib-filters .ton-select { flex: 0 1 auto; width: auto; }
+.ton-select option { background: #2a2628; color: var(--text); }
+.ton-random { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 1.6em; margin: 8px 0; }
+.year-streak { color: #e889d8; }
+.week-target { margin: 12px 0 18px; }
+.week-target .lib-filters { font-size: 13px; }
+.week-target .lib-filters .mm-vs-input { flex: 0 1 auto; width: auto; }
+.week-target .lib-filters input.mm-vs-input { width: 110px; }
+.week-have { margin: 6px 0; font-size: 14px; }
+.week-have b { font-size: 22px; }
+.diary-stars { color: #e889d8; font-size: 12px; letter-spacing: 1px; }
+.diary-rate { display: flex; }
+.diary-star { padding: 0 3px; border: 0; background: none; color: #e889d8; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.diary-star:hover { color: var(--text); }

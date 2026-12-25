@@ -106,6 +106,15 @@ body.folded .settings { left: 44px; }
 .check input, select { accent-color: var(--pink); }
 .check small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 .check + .check, .row + .check { margin-top: 10px; }
+.row .check { align-items: center; }
+input:is([type="time"], [type="color"]) { border: 1px solid var(--line); border-radius: 7px; background: var(--card); color-scheme: dark; }
+input[type="time"] { padding: 4px 8px; }
+input[type="color"] { width: 40px; height: 26px; padding: 3px; vertical-align: middle; cursor: pointer; }
+input[type="range"] { width: 160px; vertical-align: middle; accent-color: var(--pink); }
+#obs .row { margin: 12px 0; }
+#auto-say { color: var(--muted); }
+#auto-say:empty { display: none; }
+label.check + .row, .row + .note, #backup-say + .check { margin-top: 10px; }
 .inner section h3 { margin: 18px 0 8px; font-size: 13px; }
 #tiers { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 #tiers button { min-width: 30px; padding: 5px 8px; }

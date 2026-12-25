@@ -7,8 +7,9 @@ import { same } from "./library.js";
 import { GHOSTS } from "./practice.js";
 import { isTonight, session } from "./session.js";
 import { startSpeeds } from "./speed.js";
+import { warmUp } from "./warmup.js";
 
-const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000;
+const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000, TAGS = 10;
 const MINUTE = 60000, GROUPS_AGAIN = 30 * MINUTE;
 const AT_ONCE = 10, RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
 const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track });
@@ -25,13 +26,18 @@ export class Mine {
   // the runs in the folder, and the ones only Momentum knows. → { runs: [{ map, time, date, track, id? }], all: with Momentum's }
   async #everything(only = null) {
     const here = this.#runs.map(thin).filter((r) => !only || r.map === only), theirs = this.settings.get("me") ? await this.history().catch(() => null) : null;
-    const at = new Map();
-    for (const r of here) at.set(`${r.map} ${r.track}`, [...(at.get(`${r.map} ${r.track}`) || []), r]);
+    const at = Map.groupBy(here, (r) => `${r.map} ${r.track}`);
     const more = (theirs || []).filter((r) => (!only || r.map === only) && !at.get(`${r.map} ${r.track}`)?.some((x) => same(x, r)));
     return { runs: [...here, ...more].sort((a, b) => b.date - a.date), all: !!theirs };
   }
   get #runs() {
     return this.library.runs.filter((r) => r.mine && !r.style);
+  }
+  // (the page asks every few seconds while runs are looked at: worked out again when the list of runs is another one)
+  #everyMap() {
+    const { runs } = this.library;
+    if (this.worked?.runs !== runs) this.worked = { runs, bests: bests(runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), starts: startSpeeds(runs) };
+    return { bests: this.worked.bests, starts: this.worked.starts };
   }
   best(map) {
     return best(this.#runs.filter((r) => r.map === map));
@@ -53,7 +59,7 @@ export class Mine {
     if (map) return { best: MAP.test(map) ? this.best(map) : null };
     if (add) return said;
     this.study.go().catch((err) => console.error("couldn't look at the runs:", err.message));
-    return { practice: this.practice.view(), bests: bests(this.library.runs).map(({ rows, worst, ...b }) => ({ ...b, worst: worst == null ? null : { label: rows[worst].label, lost: rows[worst].lost } })), starts: startSpeeds(this.library.runs), study: this.study.view(), runs: this.#runs.length };
+    return { practice: this.practice.view(), ...this.#everyMap(), study: this.study.view(), runs: this.#runs.length };
   }
   async #add({ recap, map, i }) {
     let id = String(recap || ""), key = null;
@@ -86,10 +92,26 @@ export class Mine {
   get notes() {
     return this.settings.get("notes") || {};
   }
-  async diary({ map, note } = {}) {
+  // what I think of a map: { stars, tags }
+  thinks(map) {
+    return this.settings.get("tags")?.[map] || { stars: 0, tags: [] };
+  }
+  #think(map, { stars, tags }) {
+    const was = this.settings.get("tags") || {}, { [map]: had = { stars: 0, tags: [] }, ...rest } = was;
+    const now = {
+      stars: Number.isInteger(stars) && stars >= 0 && stars <= 5 ? stars : had.stars,
+      tags: Array.isArray(tags) ? [...new Set(tags.map((t) => String(t).trim().toLowerCase().replace(/\s+/g, " ").slice(0, 24)).filter(Boolean))].slice(0, TAGS) : had.tags,
+    };
+    if (!now.stars && !now.tags.length) return this.settings.set({ tags: rest }), now;
+    if (Object.keys(rest).length >= NOTES) return { error: "there's no room for more maps with tags" };
+    this.settings.set({ tags: { ...rest, [map]: now } });
+    return now;
+  }
+  async diary({ map, note, stars, tags } = {}) {
     if (map != null) {
       map = String(map).toLowerCase();
       if (!MAP.test(map)) return { error: "that isn't a map's name" };
+      if (stars !== undefined || tags !== undefined) return this.#think(map, { stars, tags });
       if (typeof note === "string") {
         const { [map]: _was, ...rest } = this.notes, text = note.slice(0, NOTE);
         if (text.trim() && Object.keys(rest).length >= NOTES) return { error: "there's no room for more notes" };
@@ -98,10 +120,10 @@ export class Mine {
       }
       // (just the note: beside a replay, src/viewer.js)
       if (note === null) return { map, note: this.notes[map]?.text || "" };
-      return { map, note: this.notes[map]?.text || "", ...(await this.#everything(map)), best: this.best(map), moments: this.moments?.on(map).sort((a, b) => b.at - a.at) || [] };
+      return { map, note: this.notes[map]?.text || "", ...this.thinks(map), ...(await this.#everything(map)), best: this.best(map), moments: this.moments?.on(map).sort((a, b) => b.at - a.at) || [] };
     }
     const { runs, all } = await this.#everything();
-    const maps = new Map(), of = (m) => maps.get(m) || maps.set(m, { map: m, runs: 0, best: null, last: 0, note: "" }).get(m);
+    const maps = new Map(), of = (m) => maps.get(m) || maps.set(m, { map: m, runs: 0, best: null, last: 0, note: "", stars: 0, tags: [] }).get(m);
     for (const r of runs) {
       if (!r.map) continue;
       const m = of(r.map);
@@ -110,6 +132,7 @@ export class Mine {
       if (r.track === "main") m.best = Math.min(m.best ?? Infinity, r.time);
     }
     for (const [map, { text, at }] of Object.entries(this.notes)) Object.assign(of(map), { note: text, last: Math.max(of(map).last, at) });
+    for (const [map, { stars, tags }] of Object.entries(this.settings.get("tags") || {})) Object.assign(of(map), { stars, tags });
     return { all, maps: [...maps.values()].sort((a, b) => b.last - a.last) };
   }
 
@@ -122,6 +145,11 @@ export class Mine {
   // ── my year ──
   async year() {
     return { name: this.settings.get("me")?.alias || "", ...(await this.#everything()) };
+  }
+
+  // something to start with (src/warmup.js). turn: another one
+  warmup({ turn } = {}) {
+    return warmUp(this.#runs, this.practice.items, Number.isInteger(turn) && turn > 0 ? turn : 0);
   }
 
   // the times to go for on the map that's played, for the second screen (src/level.js targets makes them): what's known, and

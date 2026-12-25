@@ -135,7 +135,7 @@ test("a year: days, streaks, first finishes and what got faster, with the time f
   const y = yearOf(runs, 2026, [{ map: "surf_k", date: new Date("2026-03-04T12:00").getTime() }]);
   assert.deepEqual([y.runs, y.maps, y.played, y.streak, y.bests, y.firsts, y.ksf, y.month], [5, 2, 5, 4, 2, 1, 1, 2]);
   assert.deepEqual([y.most, y.improved], [{ map: "surf_a", runs: 3 }, { map: "surf_a", from: 60, to: 40 }]);
-  assert.deepEqual(y.days["2026-03-02"], { runs: 2, maps: ["surf_a"], bests: 1 });
+  assert.deepEqual(y.days["2026-03-02"], { runs: 2, maps: ["surf_a"], bests: 1, pbs: 1 });
   assert.deepEqual(yearsOf(runs), [2027, 2026, 2025]);
   assert.equal(yearOf([], 2026).month, null);
 });
@@ -212,6 +212,14 @@ test("the page for OBS: only on this computer's own address, only that page, rea
   assert.match((await ask("/")).body, /screen-page\.js/);
   assert.deepEqual(JSON.parse((await ask("/__app/screen")).body), { hi: 1 });
   for (const f of ["/__app/screen.css", "/__app/screen-page.js", "/fonts/jetbrains-mono.css"]) assert.equal((await ask(f)).status, 200, f);
+  // everything its scripts ask for by name, all the way down: one that's refused and nothing is drawn
+  const seen = new Set(["/__app/screen-page.js"]);
+  for (const f of seen) {
+    const { status, body } = await ask(f);
+    assert.equal(status, 200, f);
+    for (const [, path] of body.matchAll(/(?:from|import) ?"([^"]+)"/g)) seen.add(new URL(path, `http://x${f}`).pathname);
+  }
+  assert.ok(seen.size > 3);
   for (const f of ["/surf", "/__app/diary", "/__app/following", "/../package.json", "/api/surf"]) assert.equal((await ask(f)).status, 404, f);
   assert.equal((await ask("/", { host: "evil.example" })).status, 403);
   assert.equal((await ask("/__app/screen", { method: "POST" })).status, 405);
@@ -221,6 +229,23 @@ test("the page for OBS: only on this computer's own address, only that page, rea
   assert.match(two.error, /another program/);
   await o.set(false);
   await assert.rejects(ask("/"));
+});
+
+test("the page for OBS: when what's on it can't be had it's told so, instead of waiting forever", async () => {
+  const o = new Overlay({ port: 0, page: async () => null, data: async () => { throw new Error("no"); } });
+  await o.set(true);
+  assert.equal((await fetch(`${o.url}__app/screen`, { signal: AbortSignal.timeout(5000) })).status, 500);
+  await o.set(false);
+});
+
+test("get faster: worked out once for a list of runs, and again when it's another one", async () => {
+  const library = { runs: [run([10, 20]), run([12, 15])] };
+  const m = new Mine({ library, practice: { view: () => [] }, study: { go: async () => {}, view: () => ({}) }, settings: settings(), recapOf: async () => null, history: async () => [] });
+  const one = await m.faster();
+  assert.deepEqual([one.bests.length, one.bests[0].total, one.runs], [1, 25, 2]);
+  assert.equal((await m.faster()).bests, one.bests);
+  library.runs = [...library.runs, run([9, 16])];
+  assert.deepEqual([(await m.faster()).bests[0].total, (await m.faster()).runs], [24, 3]);
 });
 
 test("a backup: everything comes back, and what isn't right in the file is left out", () => {

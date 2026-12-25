@@ -22,7 +22,7 @@ const pageAt = (path) => {
   if (/^\/surf\/ksf-maps?(?:\/|$)/.test(p)) return "ksf-maps";
   if (!p.startsWith("/surf")) return null; // (a replay)
   if (partOf(path) !== "momentum") return `ksf-${partOf(path)}`;
-  for (const [k, name] of [["since", "since"], ["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["map-lists", "lists"], ["my-replays", "replays"], ["faster", "faster"], ["points-plan", "points"], ["at-risk", "risk"], ["my-level", "level"], ["my-week", "week"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
+  for (const [k, name] of [["since", "since"], ["following", "following"], ["rivals", "rivals"], ["tonight", "tonight"], ["map-lists", "lists"], ["my-replays", "replays"], ["faster", "faster"], ["points-plan", "points"], ["at-risk", "risk"], ["my-level", "level"], ["my-week", "week"], ["diary", "diary"], ["year", "year"], ["ksf-servers", "ksf-servers"], ["map-of-the-day", "day"], ["tier-planner", "tiers"], ["time-played", "played"], ["notifications", "notices"], ["replay-finder", "finder"], ["compare", "compare"], ["recommend", "recommend"], ["completion", "completion"], ["in-depth", "in-depth"], ["search-my-maps", "mine"], ["find-your-stats", "player"], ["stats", "player"]]) if (q.has(k)) return name;
   return "stats";
 };
 // the pages, as the settings have them. With none left of one game there's nothing to switch
@@ -205,7 +205,7 @@ const size = (bytes) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(byt
 async function drawSettings() {
   const s = await surf.settings();
   $("keep").value = String(s.keepGB);
-  $("used").textContent = `now: ${size(s.used)}.`;
+  surf.used().then((bytes) => ($("used").textContent = `now: ${size(bytes)}.`)); // (every file is looked at: nothing waits for it)
   $("game").textContent = s.replaysFolder ? `“save it for the game” under a replay puts it in ${s.replaysFolder}. ported maps go in the maps folder next to it.` : "momentum mod wasn't found on this computer. choose the replays (or momtv) folder in its momentum folder and “save it for the game” under a replay puts it there, and ported maps in the maps folder next to it.";
   $("about").textContent = `surf ${s.version}`;
   $("screen-game").value = s.screenGame;
@@ -218,7 +218,36 @@ async function drawSettings() {
   drawDiscord(s.discord);
   drawPages();
   drawAlerts(s);
+  drawObs(s);
+  $("quiet").checked = s.quiet.on;
+  $("quiet-from").value = s.quiet.from;
+  $("quiet-to").value = s.quiet.to;
+  $("quiet-game").checked = s.quiet.game;
+  $("quiet-game-row").hidden = !s.windows; // (only Windows can tell)
+  $("streak").checked = s.streak.on;
+  $("streak-at").value = s.streak.at;
+  $("auto-backup").checked = s.autoBackup;
+  $("auto-say").textContent = s.backups.length ? `the last one: ${s.backups[0].slice(12, 22)}` : s.autoBackup ? "the first one is made a few minutes after the app starts" : "";
+  $("show-backups").hidden = !s.backups.length;
 }
+// ── quiet hours, days in a row, the weekly backup ──
+for (const [id, change] of Object.entries({
+  quiet: (x) => ({ quiet: { on: x.checked } }), "quiet-from": (x) => ({ quiet: { from: x.value } }), "quiet-to": (x) => ({ quiet: { to: x.value } }), "quiet-game": (x) => ({ quiet: { game: x.checked } }),
+  streak: (x) => ({ streak: { on: x.checked } }), "streak-at": (x) => ({ streak: { at: x.value } }), "auto-backup": (x) => ({ autoBackup: x.checked }),
+})) $(id).addEventListener("change", (ev) => surf.set(change(ev.target)));
+$("show-backups").addEventListener("click", () => surf.showBackups());
+// ── how the second screen looks in OBS ──
+const obsParts = [...document.querySelectorAll("[data-obs]")];
+function drawObs({ obs, overlay }) {
+  $("obs").hidden = !overlay.on || !!overlay.error;
+  for (const box of obsParts) box.checked = !obs.hide.includes(box.dataset.obs);
+  for (const k of ["size", "text", "accent", "back", "solid"]) $(`obs-${k}`).value = obs[k];
+  for (const k of ["size", "solid"]) $(`obs-${k}-say`).textContent = `${obs[k]}%`;
+}
+const obsNow = () => ({ hide: obsParts.filter((b) => !b.checked).map((b) => b.dataset.obs), ...Object.fromEntries(["size", "solid"].map((k) => [k, Number($(`obs-${k}`).value)])), ...Object.fromEntries(["text", "accent", "back"].map((k) => [k, $(`obs-${k}`).value])) });
+for (const x of [...obsParts, ...["size", "text", "accent", "back", "solid"].map((k) => $(`obs-${k}`))]) x.addEventListener("change", () => surf.set({ obs: obsNow() }));
+for (const k of ["size", "solid"]) $(`obs-${k}`).addEventListener("input", (ev) => ($(`obs-${k}-say`).textContent = `${ev.target.value}%`));
+$("obs-reset").addEventListener("click", async () => (await surf.set({ obs: null }), drawSettings()));
 // ── which pages are in the sidebar ──
 function drawPages() {
   const nav = cleanNav(JSON.parse(navNow)), had = document.activeElement?.id;
@@ -277,7 +306,7 @@ function drawDiscord({ on, shows, says }) {
   $("discord-say").textContent = on ? says : "";
 }
 // (it finds out while the settings are open: looked at again)
-setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = (await surf.settings()).discord.says), 5000);
+setInterval(async () => shown === "settings" && $("discord").checked && !document.hidden && ($("discord-say").textContent = await surf.discordSays()), 5000);
 $("discord").addEventListener("change", async (ev) => (await surf.set({ discord: ev.target.checked }), drawSettings()));
 for (const box of discordParts) box.addEventListener("change", async () => (await surf.set({ discordShows: discordParts.filter((b) => b.checked).map((b) => b.dataset.part) }), drawSettings()));
 for (const what of ["backup", "restore"]) $(what).addEventListener("click", async () => {
@@ -305,9 +334,11 @@ function drawAlerts(s) {
     x.addEventListener("click", async () => (await surf.set({ serverMaps: s.serverMaps.filter((m) => m !== map) }), drawSettings()));
     return el("li", {}, x);
   }));
+  const full = s.serverMaps.length >= 30; // (src/main.js keeps this many)
+  Object.assign($("server-q"), { disabled: full, placeholder: full ? "30 maps is the most" : "surf_…" });
   $("server-form").onsubmit = async (ev) => {
     ev.preventDefault();
-    const typed = $("server-q").value.trim().toLowerCase();
+    const typed = $("server-q").value.trim().toLowerCase().replace(/\s+/g, "_");
     if (!typed) return;
     $("server-q").value = "";
     await surf.set({ serverMaps: [...new Set([...s.serverMaps, /^surf_/.test(typed) ? typed : `surf_${typed}`])] });
