@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.15.2",
+    "date": "2026-12-25",
+    "changes": [
+      "replays are read more than ten times faster. racing ghosts, get faster and your best stages as a ghost are ready much sooner, and the 3D view shows up earlier.",
+      "my stats show right away when you haven't opened them for a while, instead of after 4 seconds. the new numbers come in a bit later.",
+      "fixed: what next, completion and a map's page could take a minute or longer right after installing the app.",
+      "fixed: on a slow connection, a big map's lighting and props never loaded. they do now, and a download that breaks off goes on where it was."
+    ]
+  },
+  {
     "version": "1.15.1",
     "date": "2026-12-25",
     "changes": [
