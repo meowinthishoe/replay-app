@@ -256,6 +256,7 @@ try {
   });
   await step("my level on both games, and watching a map", async () => {
     await nav("level");
+    await until("its page", () => page(`document.readyState === "complete" && location.search === "?my-level" && document.querySelectorAll("#level-game button").length === 2`));
     for (const game of [0, 1]) {
       await page(`document.querySelectorAll("#level-game button")[${game}].click()`);
       await until("my level", () => page(`document.getElementById("old-note").textContent !== ""`), 120000);
@@ -264,10 +265,10 @@ try {
       await shoot(`level-${game ? "ksf" : "momentum"}`);
     }
     await nav("lists");
-    await until("the box", () => page(`document.getElementById("watch-note").textContent !== ""`));
+    await until("the box", () => page(`document.readyState === "complete" && location.search === "?map-lists" && document.getElementById("watch-note").textContent !== ""`));
     await page(`(() => { const box = document.getElementById("watch-map"); box.value = "mesa"; box.form.requestSubmit(); })()`);
     await until("a map that's watched", () => page(`/surf_mesa/.test(document.getElementById("watch").textContent)`));
-    await until("its records learned", () => JSON.parse(readFileSync(join(data, "settings.json"), "utf8")).told?.records?.momentum?.surf_mesa?.time > 0, 120000);
+    await until("its records learned", async () => JSON.parse(readFileSync(join(data, "settings.json"), "utf8")).told?.records?.momentum?.surf_mesa?.time > 0, 120000);
   });
   await step("the points plan on both games, places at risk and my own lists", async () => {
     await nav("points");
