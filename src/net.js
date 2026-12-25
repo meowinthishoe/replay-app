@@ -55,8 +55,50 @@ export function replayFiles({ files, fetch }) {
   };
 }
 
+// the pieces of a map's file (up to 24 MB each, a few at once). The site's code gives each 25 s, however fast the connection
+// is: on a slow one a big map never got there, and started over each time. Here it can take as long as something keeps
+// coming in, and one that breaks off goes on where it was
+const MAP = /^https:\/\/cdn\.momentum-mod\.org\/maps\/[\w-]+\.bsp$/, STALLED = 20000, AGAIN = 4;
+export function mapPieces(fetch, { stalled = STALLED, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  return async (url, init) => {
+    const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range).map(Number), got = [];
+    let have = 0, status = 206;
+    for (let tries = 0; ; ) {
+      const stop = new AbortController(), before = have;
+      let timer;
+      const alive = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => stop.abort(new Error("the map's download stopped")), stalled);
+      };
+      try {
+        alive();
+        const res = await fetch(url, { ...init, headers: { ...init.headers, Range: `bytes=${from + have}-${to}` }, signal: stop.signal });
+        // (all of the file instead of a piece of it: only of use from its start)
+        if (!res.ok || (res.status !== 206 && have)) return res.body?.cancel().catch(() => {}), new Response(null, { status: res.ok ? 502 : res.status });
+        status = res.status;
+        const left = Number(res.headers.get("content-length")) || 0;
+        for await (const part of res.body) {
+          alive();
+          got.push(part);
+          have += part.length;
+        }
+        if (left && have - before < left) throw new Error("the map's download broke off");
+        return new Response(Buffer.concat(got, have), { status });
+      } catch (err) {
+        // (some of it came in: that's a new start)
+        tries = have > before ? 1 : tries + 1;
+        if (status !== 206 || tries >= AGAIN) throw err;
+        await wait(500 * tries);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  };
+}
+
 // puts the fetch above in place of the global one. fetch: the one that goes out
 export function install({ fetch, store = null, replays }) {
+  const pieces = mapPieces(fetch);
   globalThis.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url === `${STORE_URL}/pipeline`) {
@@ -72,6 +114,7 @@ export function install({ fetch, store = null, replays }) {
         throw err;
       }
     }
+    if (MAP.test(url) && /^bytes=\d+-\d+$/.test(init.headers?.Range || "")) return pieces(url, init);
     return fetch(input, init);
   };
 }
