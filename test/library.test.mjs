@@ -86,7 +86,8 @@ test("library: a run that's saved while the folder is being looked at is seen ri
     for (const at = Date.now(); Date.now() - at < 5; ); // (so it's due before this look is done)
   };
   await l.scan();
-  for (let i = 0; i < 100 && ran.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  // (on a Mac the folder's own notice can come after that, and starts the wait of a second and a half over)
+  for (let i = 0; i < 500 && ran.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(ran.map((r) => r.time), [50, 49]);
   l.stop();
   rmSync(dir, { recursive: true, force: true });
