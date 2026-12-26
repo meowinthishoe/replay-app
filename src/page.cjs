@@ -36,8 +36,14 @@ if (window === window.top) {
   // an error on the page ("couldn't load this right now :("): a button next to it sends it to who makes the app (src/reports.js),
   // unless that goes by itself
   const BROKEN = /(?:couldn't|busy|went wrong)[^]*:\(/;
+  // (leaving or reloading a page breaks off what it was still loading, and it says so in its last moment: that's no problem.
+  // This is gone along with the page before the wait is over)
+  const STAYED = 1500;
   const offer = async (at) => {
-    const text = at.textContent.trim(), inside = at.parentElement?.closest("button, a") || null, by = inside || at.parentElement;
+    const text = at.textContent.trim();
+    await new Promise((r) => setTimeout(r, STAYED));
+    if (!at.isConnected || at.textContent.trim() !== text) return;
+    const inside = at.parentElement?.closest("button, a") || null, by = inside || at.parentElement;
     if (!by || by.closest("textarea, .app-report") || !(await ipcRenderer.invoke("problem", text)) || !at.isConnected) return;
     if ((inside ? inside.parentElement : by).querySelector(":scope > .app-report")) return;
     const b = Object.assign(document.createElement("button"), { type: "button", className: "more app-report", textContent: "[send a report]" });
@@ -60,7 +66,17 @@ if (window === window.top) {
     const all = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
     while (all.nextNode()) if (BROKEN.test(all.currentNode.data) && !/^(?:SCRIPT|STYLE)$/.test(all.currentNode.parentElement?.tagName)) offer(all.currentNode);
   };
+  // a map's page has nothing on it until Momentum answers: when that takes long it says so, or it looks broken
+  const SLOW = 5000, waits = new WeakSet();
+  const slow = () => {
+    for (const p of document.querySelectorAll(".mp-body > .surf-wait, .mp-groups > .surf-wait")) {
+      if (waits.has(p)) continue;
+      waits.add(p);
+      setTimeout(() => p.isConnected && p.append(" momentum mod is slow to answer right now, this can take up to a minute"), SLOW);
+    }
+  };
   addEventListener("DOMContentLoaded", () => new MutationObserver((all) => {
+    slow();
     for (const m of all) for (const n of m.type === "characterData" ? [m.target] : m.addedNodes) broken(n);
   }).observe(document.body, { childList: true, characterData: true, subtree: true }));
   // (the players followed have new pbs, or were just looked at: following-page.js)

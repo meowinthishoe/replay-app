@@ -206,6 +206,17 @@ test("one player's stats, slow here: the site is asked much sooner than for the 
   assert.ok(Math.max(...waits) <= 15000);
 });
 
+test("a map's page and its group times, slow here: the same", async () => {
+  for (const [ask, there] of [["mappage=surf_x", { map: "surf_x", total: 5, top: [] }], ["groups=surf_x", { map: "surf_x", momentum: {} }]]) {
+    const waits = [], soon = (ms) => (waits.push(ms), new Promise((r) => setTimeout(r, Math.min(ms, 5))));
+    const { a } = rig({ owner: true, local: (p) => (/step=1/.test(p) ? good({ momentum: { pending: 0 } }) : new Promise(() => {})), site: () => good(there), wait: soon });
+    await a.fill();
+    waits.length = 0;
+    assert.equal(body(await a.get(q(ask))).map, "surf_x");
+    assert.ok(Math.max(...waits) <= 15000, `${ask}: ${waits}`);
+  }
+});
+
 test("my stats, slow here with the ranks in: the site's copy instead of an empty page, and the ones from here the next time", async () => {
   for (const owner of [true, false]) {
     let slow = false, release;

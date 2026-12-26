@@ -9,7 +9,7 @@ import { Settings } from "../src/settings.js";
 import { appPage, pageFile } from "../src/pages.js";
 import { libraries, momentumReplays, replaysIn } from "../src/steam.js";
 import { mapPart } from "../src/maps.js";
-import { replayFiles } from "../src/net.js";
+import { again, replayFiles } from "../src/net.js";
 
 const temp = () => mkdtempSync(join(tmpdir(), "surf-"));
 
@@ -40,6 +40,48 @@ test("replays: downloaded once, from the site's copy when Momentum doesn't have 
   assert.equal(String(y), "run");
   assert.equal(String(await r.momentum(hash)), "run");
   assert.deepEqual(asked, ["cdn.momentum-mod.org", "www.ibemeowing.xyz"]);
+});
+
+test("replays: a download that fails or goes quiet is started again, one that isn't there is not", async () => {
+  const of = (answers) => {
+    let n = 0;
+    return { r: replayFiles({ files: new Files(temp()), silent: 30, wait: async () => {}, fetch: async (_u, init) => answers[Math.min(n++, answers.length - 1)](init) }), asked: () => n };
+  };
+  const ok = () => new Response("run"), status = (s) => () => new Response("{}", { status: s }), broke = () => { throw new Error("net::ERR_CONNECTION_RESET"); };
+  const stuck = ({ signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+  // (it starts, and then nothing more comes)
+  const half = ({ signal }) => new Response(new ReadableStream({ start: (c) => (c.enqueue(new Uint8Array([1])), signal.addEventListener("abort", () => c.error(signal.reason))) }));
+  for (const bad of [status(503), broke, stuck, half]) {
+    const { r, asked } = of([bad, ok]);
+    assert.equal(String(await r.ksf("66t", "a.rec")), "run");
+    assert.equal(asked(), 2);
+  }
+  const down = of([status(500)]);
+  await assert.rejects(down.r.ksf("66t", "a.rec"), { status: 500, message: "ksf.surf answered 500" });
+  assert.equal(down.asked(), 3);
+  await assert.rejects(of([stuck]).r.ksf("66t", "a.rec"), /ksf\.surf isn't answering/);
+  const gone = of([status(404)]);
+  await assert.rejects(gone.r.ksf("66t", "a.rec"), { status: 404 });
+  assert.equal(gone.asked(), 1);
+  // slow, but something keeps coming: that isn't stopped
+  const slow = of([() => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 12)); c.enqueue(new Uint8Array([65])); } c.close(); } }))]);
+  assert.equal(String(await slow.r.ksf("66t", "a.rec")), "AAAAAA");
+  assert.equal(slow.asked(), 1);
+});
+
+test("a request that breaks off is sent once more, unless nobody waits for it or it isn't a GET", async () => {
+  const of = (...answers) => {
+    let n = 0;
+    return { ask: again(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return new Response(null, { status: a }); }, { wait: async () => {} }), asked: () => n };
+  };
+  for (const [answers, init, status, times] of [[[503, 200], {}, 200, 2], [[new Error("reset"), 200], {}, 200, 2], [[404], {}, 404, 1], [[429], {}, 429, 1], [[502], {}, 502, 2], [[502], { method: "POST" }, 502, 1]]) {
+    const { ask, asked } = of(...answers);
+    assert.equal((await ask("https://ksf.surf/maps", init)).status, status);
+    assert.equal(asked(), times);
+  }
+  const late = of(new Error("timeout"));
+  await assert.rejects(late.ask("https://ksf.surf/maps", { signal: AbortSignal.abort() }), /timeout/);
+  assert.equal(late.asked(), 1);
 });
 
 test("pages: the site's surf page without the site around it", async () => {

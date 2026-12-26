@@ -9,7 +9,8 @@ import { net } from "electron";
 import { KEY as BETAS, Unfinished, seedBeta } from "./beta.js";
 import { Files } from "./files.js";
 import { API, background, call as asking, gate } from "./gate.js";
-import { HASH, SITE, STORE_URL, call, install, replayFiles, sha1 } from "./net.js";
+import { HASH, SITE, STORE_URL, again, call, install, replayFiles, sha1 } from "./net.js";
+import { troubles, watched } from "./trouble.js";
 
 // (a Momentum ID nobody has: a player without runs, for when nobody said who they are)
 const NOBODY = 2 ** 31 - 1;
@@ -18,8 +19,10 @@ const files = new Files(join(dir, "files"));
 // Chromium's own network code: the computer's proxy settings and certificates work, as in a browser
 let asked = 0; // requests that aren't answered yet
 const send = (input, init) => (asked++, net.fetch(input, init).finally(() => asked--)), momentum = gate(send);
-const out = (input, init) => (API.test(input?.url || input) ? momentum : send)(input, init);
-const replays = replayFiles({ files, fetch: out });
+const steady = again(send);
+const out = watched((input, init) => (API.test(input?.url || input) ? momentum : steady)(input, init));
+// (it has tries of its own)
+const replays = replayFiles({ files, fetch: watched(send) });
 const json = (status, data) => ({ status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }, body: Buffer.from(JSON.stringify(data)) });
 
 let handle, working = () => false; // working: it's at something nobody is waiting for
@@ -417,7 +420,9 @@ process.parentPort.on("message", async ({ data: { id, ...req } }) => {
   // (src/backend.js: can it be let go?)
   if (req.idle) return process.parentPort.postMessage({ id, result: !asked && !working() });
   try {
-    process.parentPort.postMessage({ id, result: await asking.run(new Map(), () => handle(req)) });
+    // (what went wrong on the way comes along with an answer that's an error: src/main.js answer)
+    const wrong = new Set(), result = await troubles.run(wrong, () => asking.run(new Map(), () => handle(req)));
+    process.parentPort.postMessage({ id, result: wrong.size && result?.body ? { ...result, wrong: [...wrong].slice(0, 5) } : result });
   } catch (err) {
     process.parentPort.postMessage({ id, error: String(err?.message || err).slice(0, 300) });
   }

@@ -38,7 +38,7 @@ export function answerKey(q) {
 const SLOW_MS = 4000; // then the last answer is shown, if there is one
 const PATIENT_MS = 90000; // the same when the last answer is on screen already
 const FIRST_MS = 45000; // and without one the site is asked too (comparing two players can take half of that the first time)
-const PLAYER_MS = 12000; // the same for one player's stats, which take a few seconds unless Momentum's minute is used up (and after "reload")
+const PLAYER_MS = 12000; // the same for one player's stats, a map's page and its group times, which take a few seconds unless Momentum's minute is used up (and after "reload")
 const SITE_MS = 3600000; // it saves my points once an hour
 // an answer that stays the same whoever is asked, the site too: no such map, no pb on it, …
 const FINAL = /^(?:Bad |No (?!Momentum Mod account)|That |Type |Set |Second player|I don't have|Momentum has no|ksf has no|Couldn't find)|hasn't played on ksf\.$|haven't played|ksf doesn't have/;
@@ -261,12 +261,12 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
   // the site is asked as well after a while, and the first good answer wins. What was read here is kept for the next time)
   async function either(path, had, as = (a) => a, sitePath = path) {
     const here = ask(local, path).then(as);
-    const player = /[?&]compare=/.test(path) && /[?&]solo=1\b/.test(path);
-    const first = await (had ? here : Promise.race([here, wait(player ? PLAYER_MS : FIRST_MS)]));
+    const quick = (/[?&]compare=/.test(path) && /[?&]solo=1\b/.test(path)) || /[?&](?:mappage|groups)=/.test(path);
+    const first = await (had ? here : Promise.race([here, wait(quick ? PLAYER_MS : FIRST_MS)]));
     if (first?.ok || FINAL.test(first?.data?.error || "")) return first;
     const there = ask(site, sitePath).then((a) => (owner ? a : { ...a, data: notOwners(a.data, me) })).then(as);
-    const quick = await Promise.race([here.then((a) => (a.ok ? a : there)), there.then((a) => (a.ok ? a : here))]);
-    return quick.ok ? quick : here;
+    const a = await Promise.race([here.then((a) => (a.ok ? a : there)), there.then((a) => (a.ok ? a : here))]);
+    return a.ok ? a : here;
   }
 
   // my ranks, worked out a batch at a time until they're all in (the page does it too, but only while it's open)

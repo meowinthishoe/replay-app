@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.20.2",
+    "date": "2026-12-26",
+    "changes": [
+      "replays, maps and times that don't come through the first time are asked for again by themselves, before the page says it couldn't.",
+      "a map's page and its group times come in sooner when momentum mod is slow to answer, and the page says that's what it's waiting for. before, it could stay nearly empty for most of a minute.",
+      "fixed: reloading or leaving a page while it was still loading could count as a problem, and send a report. reports now also say what really went wrong, like who didn't answer."
+    ]
+  },
+  {
     "version": "1.20.1",
     "date": "2026-12-26",
     "changes": [

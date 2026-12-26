@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { quarters, strung, usualHere, wholeRun } from "../src/predict.js";
+import { troubles, watched, wrongWith } from "../src/trouble.js";
 import { Reports, clean, expected, isAnswer, pageName } from "../src/reports.js";
 
 const setup = (data = {}, post) => {
@@ -19,6 +20,23 @@ test("a report says nothing about who somebody is", () => {
   assert.equal(pageName("https://www.ibemeowing.xyz/surf?stats=somebody&alone"), "/surf?stats&alone");
   assert.equal(pageName("https://www.ibemeowing.xyz/surf/map/surf_x"), "/surf/map/surf_x");
   assert.equal(pageName(""), "");
+});
+
+test("what's behind an error: who didn't answer, not the address", async () => {
+  const said = new Set(), ask = watched(async (u) => {
+    if (/reset/.test(u)) throw new Error("net::ERR_CONNECTION_RESET");
+    return new Response(null, { status: /busy/.test(u) ? 429 : /none/.test(u) ? 404 : 200 });
+  });
+  await troubles.run(said, async () => {
+    for (const x of ["busy", "none", "fine", "reset"]) await ask(`https://api.momentum-mod.org/v1/users/somebody/${x}`).catch(() => {});
+  });
+  assert.deepEqual([...said], ["api.momentum-mod.org answered 429", "api.momentum-mod.org: net::ERR_CONNECTION_RESET"]);
+  const of = (d) => Buffer.from(JSON.stringify(d));
+  assert.equal(wrongWith({ body: of({ error: "Couldn't read the group times right now." }), wrong: ["api.momentum-mod.org answered 429"] }), "Couldn't read the group times right now., api.momentum-mod.org answered 429");
+  assert.equal(wrongWith({ status: 502, body: of({ error: "ksf.surf isn't answering" }) }), "ksf.surf isn't answering");
+  assert.equal(wrongWith({ body: of({ map: "surf_x" }), wrong: ["ksf.surf answered 503"] }), null);
+  assert.equal(wrongWith({ body: of({ error: "Momentum has no surf map called x." }) }), null);
+  assert.equal(wrongWith({ file: "x.bin" }), null);
 });
 
 test("off: nothing goes by itself, the button sends it with what was before", async () => {

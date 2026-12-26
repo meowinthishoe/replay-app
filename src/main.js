@@ -42,11 +42,12 @@ import { Since } from "./since.js";
 import { cleanNav, fullName, pageNamed, pageOfId, suggestPages } from "./sidebar.js";
 import { CHANGES, missed } from "./news.js";
 import { recap } from "./recap.js";
-import { Reports, isAnswer } from "./reports.js";
+import { Reports, isAnswer, pageName } from "./reports.js";
 import { CONNECT, friendsOn, serversIn } from "./servers.js";
 import { dayOf } from "./session.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Study } from "./study.js";
+import { wrongWith } from "./trouble.js";
 import { Updates, updaterFor } from "./updates.js";
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -638,7 +639,10 @@ async function answer(request) {
     if (path === "/api/surf" || path === "/api/replay-proxy" || path.startsWith("/surf-runs/")) {
       const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.text();
       const inner = path === "/api/replay-proxy" ? `${SITE}/api/surf?proxy=1&${url.searchParams}` : request.url;
-      return toResponse(await backend.request({ method: request.method, url: inner, headers: { "content-type": request.headers.get("content-type") || "" }, body, ...myStats(request) }));
+      const a = await backend.request({ method: request.method, url: inner, headers: { "content-type": request.headers.get("content-type") || "" }, body, ...myStats(request) }), wrong = wrongWith(a);
+      // (the page only says that it couldn't: why goes along with a report about it)
+      if (wrong && !isAnswer(wrong)) reports.note(`${pageName(inner)}: ${wrong}`, pageUrl());
+      return toResponse(a);
     }
     // (the site's page counter: what's opened in the app isn't a visit)
     if (path === "/api/hit") return new Response(null, { status: 204 });
