@@ -76,3 +76,7 @@ npm run dist:mac   # makes the macOS ones, on a Mac
 - **Trying the updates** without installing: `SURF_UPDATES=<a .yml file saying where to look> npm start` (see `src/updates.js`).
 - **A new version**: raise `version` in `package.json`, write what changed at the top of `src/changes.json` (the app shows it after the update; `npm test` fails without it), and merge it into the default branch. GitHub sees there's no tag for that version yet, makes and tries the Windows installer and the macOS app, and releases them with what you wrote. Nothing is released when a check fails: fix it and merge that. (Tagging it by hand, or a release made on the Releases page, still works.) By hand, a release needs the `.exe`, its `.blockmap` and `latest.yml`: without that last one the app doesn't see it.
 - The Linux version isn't made after 1.0.0. The code still runs there, and `electron-builder.yml` has its settings, for if it's wanted later.
+
+## License
+
+The app's own code and the replay viewer (with the replay analyzer) are under the [MIT License](LICENSE): use them for what you like, as long as the copyright notice stays with them. The rest of `site/` isn't: that's the site's own code, all rights reserved. The fonts and `fzstd.js` have their own licenses. [LICENSE](LICENSE) lists which files are which.

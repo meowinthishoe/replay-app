@@ -1,0 +1,57 @@
+What this covers
+
+The MIT License below covers only the app's own code and the replay viewer:
+
+- everything outside site/, except the data in src/beta-maps.json
+- these files of the replay viewer and the replay analyzer, in site/public/:
+    surf-replay.js
+    surf-3d.js
+    surf-ghosts.js
+    surf-minimap.js
+    surf-mtv.js
+    surf-mtv-worker.js
+    surf-pools.js
+    surf-practice.js
+    surf-prop-buffers.js
+    surf-prop-pages.js
+    surf-rec.js
+    lzma.js
+    port/map-names.js
+    replayanalyzer.html
+    replay-analyzer/ (all of it)
+
+Everything else in site/ is not covered: all rights reserved, except for the
+parts other people made, which have their own licenses:
+
+- site/public/fzstd.js: MIT, Copyright (c) 2020 Arjun Barrett (in the file)
+- the fonts JetBrains Mono, Barlow Condensed and Inter: SIL Open Font License
+  1.1 (the *-OFL.txt files next to them)
+- the country flags, site/public/fonts/TwemojiCountryFlags.woff2: from Twemoji
+  Mozilla. The pictures are Twemoji, Copyright Twitter, Inc and other
+  contributors, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+Maps, replays and game data belong to whoever made them.
+
+------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 meowinthishoe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
