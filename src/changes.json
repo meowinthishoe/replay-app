@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.23.0",
+    "date": "2026-12-26",
+    "changes": [
+      "before 1.0: every backup is listed by its day, like \"12/26 backup\", and the button says which one it makes. a new one never touches the others: press one to look at it.",
+      "before 1.0: load a backup from a file, like one from another computer. it's put with your other backups.",
+      "before 1.0: tap the points to switch between momentum v1 and momentum v2, for the total and every map. a backup from before v2 was in the app doesn't have those points, so they're worked out from your places on maps, without stages and bonuses."
+    ]
+  },
+  {
     "version": "1.22.1",
     "date": "2026-12-26",
     "changes": [

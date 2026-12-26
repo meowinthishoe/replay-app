@@ -504,13 +504,17 @@ async function grabbed({ go, stop, folder }) {
   return grab.view();
 }
 // my stats from before a wipe (src/before-page.js)
-async function kept10({ make, update, remove, read, folder }) {
+async function kept10({ make, update, remove, read, folder, load }) {
   if (folder) await shell.openPath(before.dir);
   if (read) return before.read(read);
-  let made = null;
+  let made = null, there = false;
   if (make || update) made = await before.make(update || null);
+  if (load) {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: "Load a backup of your stats", properties: ["openFile"], filters: [{ name: "Stats from before 1.0", extensions: ["json"] }], defaultPath: app.getPath("documents") });
+    if (filePaths[0]) ({ name: made, there } = await before.load(filePaths[0]));
+  }
   if (remove) await shell.trashItem(before.path(remove));
-  return { list: await before.list(), made, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
+  return { list: await before.list(), made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
 }
 // my times on both games, for the one that's to be played (src/both.js)
 const onBoth = ({ game, map, again, sys }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", again: !!again, ...(/^(?:ksf1?|mm2)$/.test(sys) && { sys }), ...(typeof map === "string" && { map: map.toLowerCase() }) });

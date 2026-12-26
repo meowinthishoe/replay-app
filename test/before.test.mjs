@@ -203,6 +203,26 @@ test("backups: a new one next to the old, or the old one updated, and after the 
   rmSync(dir, { recursive: true, force: true });
 });
 
+test("a backup from a file: put with the others under its own day, once, and only when it is one", async () => {
+  const dir = temp(), at = join(dir, "here"), day = new Date(2026, 11, 26, 12).getTime(), put = (name, d) => (writeFileSync(join(dir, name), typeof d === "string" ? d : JSON.stringify(d)), join(dir, name));
+  const b = new Before({ dir: at, shot: async () => snap([map(1, 50)], some(1)), me: () => ({ id: 7, alias: "bob" }), now: () => day });
+  const other = { type: "surf-before-1.0", version: 1, who: { id: 8, alias: "al" }, made: day - 86400000, updated: day - 86400000, ...snap([map(1, 60)], some(2)) };
+  const mine = await b.make(), file = put("from al.json", other);
+  assert.deepEqual(await b.load(file), { name: "momentum stats 2026-12-25.json", there: false });
+  assert.deepEqual(await b.load(file), { name: "momentum stats 2026-12-25.json", there: true });
+  // another of that day, and one with a name that's taken
+  assert.equal((await b.load(put("x.json", { ...other, updated: day }))).name, "momentum stats 2026-12-25 2.json");
+  assert.equal((await b.load(put(mine, { ...other, made: day + 1 }))).name, "momentum stats 2026-12-26 2.json");
+  assert.equal((await b.read(mine)).who.id, 7);
+  const before = readdirSync(at);
+  await assert.rejects(b.load(put("a.json", "{")), /isn't a backup of your stats/);
+  await assert.rejects(b.load(put("a.json", { type: "surf-backup" })), /app's settings/);
+  await assert.rejects(b.load(put("a.json", { ...other, version: 2 })), /newer version/);
+  for (const bad of [{ who: null }, { maps: [{}] }, { runs: [null] }, { points: null }, { made: "x" }]) await assert.rejects(b.load(put("a.json", { ...other, ...bad })), /damaged/);
+  assert.deepEqual(readdirSync(at), before);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("with every map ranked, my stats don't say the rest are being filled in", () => {
   const text = readFileSync(new URL("../site/public/surf.js", import.meta.url), "utf8"), says = [...text.matchAll(/maps ranked(?: so far)?, (\$\{(\w+)\.(\w+) < \w+\.(\w+) \? [^}]*\})/g)];
   assert.equal(says.length, 3);
