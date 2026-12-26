@@ -5,7 +5,8 @@
 // minute to end. What the site's code marks with fetch's own priority: "low" goes last: a player's beta maps can be a hundred
 // questions. It leaves over half of the minute, and then goes on slowly while what a page asks for still has room. (Momentum
 // has a few counters that don't agree, and the lowest is believed: only waiting for a minute with enough left, it would
-// hardly get anywhere.) A "too many requests" waits as long as it says and is asked again.
+// hardly get anywhere.) A "too many requests" waits as long as it says and is asked again. So is, once, what somebody waits
+// for when the connection broke off or nothing came back.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export const background = new AsyncLocalStorage();
@@ -80,7 +81,10 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
         job.resolve(res);
       }
     } catch (err) {
-      job.reject(err);
+      if (!job.broke && (job.line === "front" || job.line === "many") && (job.init.method || "GET") === "GET") {
+        job.broke = true;
+        k[job.line].unshift(job);
+      } else job.reject(err);
     } finally {
       active--;
       pump();

@@ -11,8 +11,26 @@ export const HASH = /^[0-9a-f]{40}$/;
 const failed = (status, message) => Object.assign(new Error(message), { status });
 export const sha1 = (buf) => createHash("sha1").update(buf).digest("hex");
 
+// asked once more when the connection broke off or the other side stumbled: that's nearly always over a moment later. Not
+// when it's the caller who stopped waiting, or for anything but a GET
+const STUMBLED = [500, 502, 503, 504];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+export const again = (fetch, { wait = pause } = {}) => async (input, init = {}) => {
+  if ((init.method || input?.method || "GET").toUpperCase() !== "GET") return fetch(input, init);
+  try {
+    const res = await fetch(input, init);
+    if (!STUMBLED.includes(res.status)) return res;
+    res.body?.cancel().catch(() => {});
+  } catch (err) {
+    if (init.signal?.aborted) throw err;
+  }
+  await wait(600);
+  return fetch(input, init);
+};
+
 // replay files: from disk, else Momentum, else the site's own copy (kept for my pbs and the world records)
-export function replayFiles({ files, fetch }) {
+const SILENT = 12000, TRIES = 3; // ms without a byte before a download is given up · and how often it's started
+export function replayFiles({ files, fetch, silent = SILENT, wait = pause }) {
   const busy = new Map();
   const once = (name, load) => {
     if (!busy.has(name)) busy.set(name, load().finally(() => busy.delete(name)));
@@ -22,12 +40,44 @@ export function replayFiles({ files, fetch }) {
     const file = await files.find(name);
     return file && readFile(file);
   };
-  const download = async (url) => {
-    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw failed(res.status, `${new URL(url).hostname} answered ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+  // (as long as something keeps coming in it can take its time, on a slow connection)
+  const attempt = async (url) => {
+    const { hostname } = new URL(url), stop = new AbortController(), got = [];
+    let timer;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(new Error(`${hostname} isn't answering`)), silent);
+    };
+    try {
+      alive();
+      const res = await fetch(url, { signal: stop.signal });
+      if (!res.ok) {
+        res.body?.cancel().catch(() => {});
+        throw failed(res.status, `${hostname} answered ${res.status}`);
+      }
+      for await (const part of res.body || []) {
+        alive();
+        got.push(part);
+      }
+    } catch (err) {
+      throw stop.signal.aborted ? stop.signal.reason : err;
+    } finally {
+      clearTimeout(timer);
+    }
+    const buf = Buffer.concat(got);
     if (!buf.length) throw failed(502, "the replay came back empty");
     return buf;
+  };
+  const download = async (url) => {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await attempt(url);
+      } catch (err) {
+        // (it isn't there, or isn't given out: asking again doesn't change that)
+        if (tries >= TRIES || (err.status >= 400 && err.status < 500 && err.status !== 429)) throw err;
+        await wait(1000 * tries);
+      }
+    }
   };
   return {
     momentum: (hash) => once(`replays/${hash}.mtv`, async () => {

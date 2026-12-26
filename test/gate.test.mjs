@@ -122,6 +122,20 @@ test("answers that don't say what's left don't stop the queue for good", async (
   assert.equal(n, 450);
 });
 
+test("a connection that breaks off is asked once more for who's waiting, and not for what nobody waits for", async () => {
+  const seen = [];
+  const ask = gate(async (url) => {
+    seen.push(url);
+    if (seen.filter((u) => u === url).length === 1 || /down/.test(url)) throw new Error("net::ERR_CONNECTION_RESET");
+    return new Response("{}");
+  });
+  assert.equal((await ask(at("once"))).status, 200);
+  await assert.rejects(ask(at("down")), /RESET/);
+  await assert.rejects(background.run(true, () => ask(at("quiet"))), /RESET/);
+  await assert.rejects(ask(at("post"), { method: "POST" }), /RESET/);
+  assert.deepEqual(["once", "down", "quiet", "post"].map((x) => seen.filter((u) => u === at(x)).length), [2, 2, 1, 1]);
+});
+
 test("priority low goes last, leaves half of the minute, and then goes on slowly", async () => {
   const r = rig();
   let low = 0, front = 0;
