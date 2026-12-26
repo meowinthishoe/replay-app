@@ -1,2 +1,4 @@
 # the same files on every system (git on Windows would change the line endings)
 * text=auto eol=lf
+# (opened with a double click on Windows)
+extension/*.txt text eol=crlf

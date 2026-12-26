@@ -143,7 +143,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         # (a release already made by hand gets these files, tried on a real Windows, in place of its own)
+        # (the zip is the browser extension: the README's link downloads it from the newest release, so every one needs it)
         run: |
+          cp -r extension surf-replay-button
+          zip -qr dist/surf-replay-button.zip surf-replay-button
           if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" dist/* --clobber
           else
             # (what changed, as the app says it)
