@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Surf: watch replays from Momentum Mod",
   "short_name": "Surf",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Momentum Mod's dashboard with surf points on every profile, and a button next to the times that opens the replay.",
   "homepage_url": "https://github.com/meowinthishoe/replay-app",
   "minimum_chrome_version": "111",
