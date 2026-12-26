@@ -18,10 +18,6 @@
 .surf-watch:focus-visible {
   background: #1896d3;
 }
-.surf-watch[aria-busy="true"] {
-  opacity: 0.5;
-  cursor: progress;
-}
 .surf-watch svg {
   width: 0.8rem;
   height: 0.8rem;

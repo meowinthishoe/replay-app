@@ -3,7 +3,7 @@
     "version": "1.21.0",
     "date": "2026-12-26",
     "changes": [
-      "watch replays straight from momentum mod's website: a chrome extension puts a button next to every time on a map's leaderboard, and next to the pbs in a player's run history, that opens the run in this app. how to add it is in the readme on github."
+      "watch replays straight from momentum mod's website: a chrome extension puts a button next to every time on a map's leaderboard that opens the run in this app. how to add it is in the readme on github."
     ]
   },
   {
