@@ -118,6 +118,21 @@
     }, known ? 6000 : 1500);
     location.href = LINK + run.replayHash;
   }
+  // a record on a profile (profile.js): its replay is on the map's leaderboard. Without it there, the site looks for it itself
+  document.addEventListener("surf-watch", async (ev) => {
+    const { map, mapID, user } = JSON.parse(ev.detail);
+    const url = `https://api.momentum-mod.org/v1/maps/${Number(mapID)}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&userIDs=${Number(user)}`;
+    let res = await fetch(url).catch(() => null);
+    // (Momentum has had too many questions, or didn't answer: once more. Browsers let a click open something for five seconds)
+    if (!res || res.status === 429 || res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await fetch(url).catch(() => null);
+    }
+    const run = res?.ok ? (await res.json().catch(() => null))?.data?.find((r) => r.userID === user && HASH.test(r.replayHash)) : null;
+    maps.set(mapID, map);
+    if (run) watch(run);
+    else openSite(`${SITE}${encodeURIComponent(map.toLowerCase())}?user=${Number(user)}`);
+  });
   // (a browser that doesn't let it open a tab: a link to press)
   function openSite(site) {
     const tab = window.open(site, "_blank");

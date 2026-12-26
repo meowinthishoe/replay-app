@@ -8,7 +8,12 @@ const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf
 const manifest = JSON.parse(read("extension/manifest.json"));
 
 test("extension: every file its manifest names is there", () => {
-  for (const f of [...Object.values(manifest.icons), ...manifest.content_scripts.flatMap((s) => [...s.js, ...s.css])]) assert.ok(existsSync(new URL(`../extension/${f}`, import.meta.url)), f);
+  for (const f of [...Object.values(manifest.icons), manifest.background.service_worker, ...manifest.content_scripts.flatMap((s) => [...s.js, ...s.css])]) assert.ok(existsSync(new URL(`../extension/${f}`, import.meta.url)), f);
+});
+
+test("extension: it may ask the site it asks, and nothing else", () => {
+  const asked = [...read("extension/background.js").matchAll(/https:\/\/[\w.-]+\//g)].map((m) => `${m[0]}*`);
+  assert.deepEqual([...new Set(asked)], manifest.host_permissions);
 });
 
 test("extension: its links are ones the app opens, and the installed app is asked for", () => {

@@ -1,5 +1,5 @@
-Puts a play button next to every time on Momentum Mod's leaderboards.
-It opens the replay in the Surf app, or on ibemeowing.xyz if you don't have the app.
+Puts surf points on every profile on Momentum Mod's website, and a play button next to every time on its leaderboards.
+The button opens the replay in the Surf app, or on ibemeowing.xyz if you don't have the app.
 For Chrome, Edge, Brave and other browsers made from Chrome.
 
 1. Unpack the zip (on Windows: right-click it, Extract All), and put the folder "surf-replay-button" somewhere it can stay.
@@ -7,6 +7,8 @@ For Chrome, Edge, Brave and other browsers made from Chrome.
 2. Open chrome://extensions (edge://extensions in Edge) and turn on "Developer mode".
 3. Press "Load unpacked" and pick the folder "surf-replay-button", the one with manifest.json in it.
 
-Then open a map on https://dashboard.momentum-mod.org and press the play button next to a time.
+Then open a map on https://dashboard.momentum-mod.org and press the play button next to a time, or open a profile.
+
+For a newer version: put its files over the old ones, and press the round arrow at the extension in chrome://extensions.
 
 The app (1.21.0 or newer, open it once first): https://github.com/meowinthishoe/replay-app/releases/latest
