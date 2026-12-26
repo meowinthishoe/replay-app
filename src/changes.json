@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.20.1",
+    "date": "2026-12-26",
+    "changes": [
+      "fixed: somebody's stats could say 0 maps completed and 0 points, and stay like that, when momentum mod was too busy to send their maps. the page now says so and keeps trying.",
+      "the list of your pbs is kept on this computer and only read again when there's a new one, so momentum mod is asked for less and your stats still work while it's busy."
+    ]
+  },
+  {
     "version": "1.20.0",
     "date": "2026-12-26",
     "changes": [

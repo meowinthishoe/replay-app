@@ -1035,6 +1035,21 @@ async function allPBs(userID, limit) {
   out.complete = typeof first?.totalCount === "number" && out.length >= first.totalCount;
   return out;
 }
+var packPBs = (runs, n) => JSON.stringify({ n, r: runs.filter((r) => r.gamemode === SURF && r.style === 0).map((r) => [r.mapID, r.trackType, r.trackNum, r.time, Date.parse(r.createdAt) || 0]) });
+function unpackPBs(raw) {
+  try {
+    const { n, r } = JSON.parse(raw);
+    return Object.assign(r.map(([mapID, trackType, trackNum, time, at]) => ({ mapID, gamemode: SURF, trackType, trackNum, style: 0, time, createdAt: new Date(at).toISOString(), isPB: true })), { n });
+  } catch {
+    return null;
+  }
+}
+function samePBs(kept, page) {
+  if (!kept || !page?.data || page.totalCount !== kept.n) return false;
+  const at = (r) => `${r.mapID}:${r.trackType}:${r.trackNum}:${r.time}`;
+  const had = new Set(kept.map(at));
+  return page.data.every((r) => r.gamemode !== SURF || r.style !== 0 || had.has(at(r)));
+}
 var PBS_RETRY_MS = 2e4;
 function pbsOnce(userID, limit) {
   let list = null;
@@ -1226,7 +1241,9 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const steam64 = parseSteamID(user.steamID || env.STEAM_ID)?.steam64;
   const readPBs = pbsOnce(userID, limit);
   const mapsDays = pointsMapsDays();
-  const [pbs, saved, steam, betas, lastRun, keptRaw] = await Promise.all([limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100`)).catch(() => null), db ? pipeline(db, [["HGETALL", key], ["GET", `${key}:known`], ["GET", `${key}:tracks`], ["HGETALL", `${key}:pbprev`], ...SYSTEMS.flatMap((x) => [["HGETALL", `${key}:${POINTS_HISTORY[x]}`], ["HMGET", `${key}:${POINTS_HISTORY[x]}:maps`, ...mapsDays]]), ["HGETALL", `${key}:trackwr`], ...guest ? [] : SYSTEMS.map((x) => ["HGETALL", `${key}:${POINTS_HISTORY[x]}:hours`]), ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:all`]], ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:bonuses`], ["GET", `${key}:${POINTS_HISTORY.mm}:ksftiers`]]]).catch(() => null) : null, steamPlaytime(env, steam64, db, guest).catch(() => null), shared?.betas || betaRuns(userID, limit, db, guest ? GUEST_BETA_SKIP : void 0, { env, readPBs }).catch(() => null), limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&take=1`)).then((d) => Date.parse(d?.data?.[0]?.createdAt) || null).catch(() => null), db ? pipeline(db, [["HGETALL", `${key}:kept`]]).catch(() => null) : null]);
+  const [pbs, saved, steam, betas, lastRun, keptRaw] = await Promise.all([limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&isPB=true&take=100`)).catch(() => null), db ? pipeline(db, [["HGETALL", key], ["GET", `${key}:known`], ["GET", `${key}:tracks`], ["HGETALL", `${key}:pbprev`], ...SYSTEMS.flatMap((x) => [["HGETALL", `${key}:${POINTS_HISTORY[x]}`], ["HMGET", `${key}:${POINTS_HISTORY[x]}:maps`, ...mapsDays]]), ["HGETALL", `${key}:trackwr`], ...guest ? [] : SYSTEMS.map((x) => ["HGETALL", `${key}:${POINTS_HISTORY[x]}:hours`]), ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:all`]], ...guest ? [] : [["GET", `${key}:${POINTS_HISTORY.mm}:bonuses`], ["GET", `${key}:${POINTS_HISTORY.mm}:ksftiers`]]]).catch(() => null) : null, steamPlaytime(env, steam64, db, guest).catch(() => null), shared?.betas || betaRuns(userID, limit, db, guest ? GUEST_BETA_SKIP : void 0, { env, readPBs }).catch(() => null), limit(() => get(`${MOMENTUM_API}/runs?userID=${userID}&take=1`)).then((d) => Date.parse(d?.data?.[0]?.createdAt) || null).catch(() => null), db ? pipeline(db, [["HGETALL", `${key}:kept`], ["GET", `${key}:pbs`]]).catch(() => null) : null]);
+  const keptPBs = unpackPBs(keptRaw?.[1]);
+  let listLate = !!db && !pbs?.data && !keptPBs;
   const kept = savedStore(keptRaw?.[0]);
   const betasOk = !!betas && betas.complete !== false;
   const betaList = betas || [];
@@ -1244,11 +1261,11 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     tracks = saved?.[2] ? JSON.parse(saved[2]) : null;
   } catch {
   }
-  tracks ||= trackCounts(pbs?.data || []);
+  if (!tracks && (pbs?.data || keptPBs)) tracks = trackCounts(pbs?.data || keptPBs);
   const trackWr = parseTrackWrs(saved?.[4 + SYSTEMS.length * 2]);
   let wrPending = Number(trackWr._pending) || 0;
   delete trackWr._pending;
-  const newest = distinctMaps([...pbs?.data || [], ...betaList].sort(byNewest));
+  const newest = distinctMaps([...pbs?.data || keptPBs || [], ...betaList].sort(byNewest));
   const changed = [];
   const keepEntries = async (list, tracksAt, wrsAt) => {
     const keeps = list.map((e) => ({ ...e, wiped: Date.now(), keptTracks: tracksAt?.[e.mapID] || null, keptWrs: wrsAt?.[e.mapID] || null }));
@@ -1286,13 +1303,16 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
       if (g?.[0] !== "OK") lock = null;
     }
     if (lock?.[0] === "OK") {
-      const full = await (shared?.allPBs || readPBs()).catch(() => null);
+      let full = samePBs(keptPBs, pbs) ? Object.assign(keptPBs, { complete: true }) : await (shared?.allPBs || readPBs()).catch(() => null);
+      const isNews = !!full?.complete && full !== keptPBs;
+      full ||= keptPBs;
       const every = distinctMaps([...full || pbs?.data || [], ...betaList].sort(byNewest));
-      known = every.length;
+      known = full ? every.length : Math.max(known || 0, every.length) || null;
+      listLate = !full;
       const tracksBefore = tracks;
       if (full?.complete) tracks = trackCounts(full);
       const ttl = guest ? ["EX", String(GUEST_TTL_S)] : [];
-      await pipeline(db, [["SET", `${key}:known`, String(known), ...ttl], ...full?.complete ? [["SET", `${key}:tracks`, JSON.stringify(tracks), ...ttl]] : []]).catch(() => {
+      await pipeline(db, [...full ? [["SET", `${key}:known`, String(known), ...ttl]] : [], ...isNews ? [["SET", `${key}:pbs`, packPBs(full, full.length), ...ttl]] : [], ...full?.complete ? [["SET", `${key}:tracks`, JSON.stringify(tracks), ...ttl]] : []]).catch(() => {
       });
       if (full?.complete && betasOk) {
         const keep = new Set(every.map((r) => r.mapID));
@@ -1362,9 +1382,9 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   }
   const best = bestBy.top;
   const places = placeCounts(records);
-  const of = db ? Math.max(known || 0, ranked.length) : Math.min(newest.length, MOMENTUM_RANKED);
+  const of = db ? Math.max(known || 0, ranked.length, listLate ? user.userStats?.mapsCompleted || 0 : 0) : Math.min(newest.length, MOMENTUM_RANKED);
   const unranked = db && known ? Math.max(0, known - [...store.values()].filter((e) => e.checked).length) : 0;
-  const pending = Math.max(unranked, betas?.late && !betas.old ? 1 : 0);
+  const pending = Math.max(unranked, betas?.late && !betas.old || listLate ? 1 : 0);
   const hashOf = (flat2) => {
     const out = {};
     for (let i = 0; i + 1 < (flat2 || []).length; i += 2) out[flat2[i]] = flat2[i + 1];
@@ -1471,6 +1491,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     }
     sysPoints[sys] = { total: total2, gained: pointsGained(scored, total2, history, Date.now(), mapsHistory, sys, est, dayBases[sys]), estUntil: est, snaps: Object.entries(mapsHistory).filter(([d, x]) => d >= dayKey(Date.now() - POINTS_MAPS_DAYS * DAY2) && x?.t && x.m).map(([, x]) => x).sort((a, b) => a.t - b.t), ...withHistory && !guest ? { history: historyList(savesToday ? { ...history, [today]: total2 } : history) } : {} };
   }
+  if (pending && !ranked.length) for (const x of Object.values(sysPoints)) Object.assign(x, { total: null, gained: null });
   if (saves.length) await pipeline(db, saves).catch(() => {
   });
   const total = sysPoints[SYSTEMS[0]].total;
@@ -1525,7 +1546,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     if (g?.estimate) r.pbGainEstimate = true;
   });
   const s = user.userStats || {};
-  return { stats: user.userStats ? { level: s.level ?? null, xp: xpProgress(s.level, s.cosXP), mapsCompleted: known ?? s.mapsCompleted ?? null, bonusesCompleted: bonusCount(tracks), stagesCompleted: stageCount(tracks), runsSubmitted: s.runsSubmitted ?? null, totalJumps: s.totalJumps ?? null, totalStrafes: s.totalStrafes ?? null, pbs: pbs?.totalCount ?? null, playtimeHours: steam?.playtimeHours ?? null, lastPlayed: Math.max(steam?.lastPlayed || 0, lastRun || 0) || null, firstPlayed: Date.parse(user.createdAt) || null, playingNow: !!steam?.playingNow, achievements: steam?.achievements ?? null, top10: topCount(records, 10), tops: Object.fromEntries(TOP_CUTS.map((p) => [p, topCount(records, p)])) } : null, topMaps: topMaps(records), best, bestBy, places, bestFrom: ranked.length, bestOf: of, saving: !!db, pending, wrPending, points: { total, gained: sysPoints[SYSTEMS[0]].gained, partial: pending > 0 || wrPending > 0 || ranked.length < Math.max(of, newest.length), estUntil: sysPoints[SYSTEMS[0]].estUntil, of: Math.max(of, newest.length), from: ranked.length, ...sysPoints[SYSTEMS[0]].history ? { history: sysPoints[SYSTEMS[0]].history } : {}, by: Object.fromEntries(SYSTEMS.map((sys) => [sys, (({ snaps, ...rest }) => rest)(sysPoints[sys])])) }, recent, ...withStore ? { store } : {}, ...fill ? savesToday ? { filled } : { fillBlocked: guest ? "not for guests" : !db ? "no database" : notReady() } : {} };
+  return { stats: user.userStats ? { level: s.level ?? null, xp: xpProgress(s.level, s.cosXP), mapsCompleted: listLate ? Math.max(known || 0, s.mapsCompleted || 0) || null : known ?? s.mapsCompleted ?? null, bonusesCompleted: tracks ? bonusCount(tracks) : null, stagesCompleted: tracks ? stageCount(tracks) : null, runsSubmitted: s.runsSubmitted ?? null, totalJumps: s.totalJumps ?? null, totalStrafes: s.totalStrafes ?? null, pbs: pbs?.totalCount ?? keptPBs?.n ?? null, playtimeHours: steam?.playtimeHours ?? null, lastPlayed: Math.max(steam?.lastPlayed || 0, lastRun || 0) || null, firstPlayed: Date.parse(user.createdAt) || null, playingNow: !!steam?.playingNow, achievements: steam?.achievements ?? null, top10: topCount(records, 10), tops: Object.fromEntries(TOP_CUTS.map((p) => [p, topCount(records, p)])) } : null, topMaps: topMaps(records), best, bestBy, places, bestFrom: ranked.length, bestOf: of, saving: !!db, pending, ...listLate ? { late: true } : {}, wrPending, points: { total, gained: sysPoints[SYSTEMS[0]].gained, partial: pending > 0 || wrPending > 0 || ranked.length < Math.max(of, newest.length), estUntil: sysPoints[SYSTEMS[0]].estUntil, of: Math.max(of, newest.length), from: ranked.length, ...sysPoints[SYSTEMS[0]].history ? { history: sysPoints[SYSTEMS[0]].history } : {}, by: Object.fromEntries(SYSTEMS.map((sys) => [sys, (({ snaps, ...rest }) => rest)(sysPoints[sys])])) }, recent, ...withStore ? { store } : {}, ...fill ? savesToday ? { filled } : { fillBlocked: guest ? "not for guests" : !db ? "no database" : notReady() } : {} };
 }
 var RUNS_SHOWN = 10;
 var RUNS_MAX_PAGES = 20;
