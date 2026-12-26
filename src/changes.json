@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.20.0",
+    "date": "2026-12-26",
+    "changes": [
+      "map of the day: you can pick the time zone a new day starts in, in the settings under general. it's utc unless you change it, and a date has the same map for everybody either way."
+    ]
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-25",
     "changes": [
