@@ -5,7 +5,8 @@
 //   - my points history: it saves the totals every hour, the app only while it's open. Asked for once an hour;
 //   - my play time, when Steam doesn't say it (a profile only shows the three games played last): the site has it from
 //     when it did;
-//   - my ranks the first time, while the app works out its own (a few maps every few seconds).
+//   - my ranks the first time, until the app has worked out more of them than the site has (as many at a time as
+//     Momentum gives out).
 // For anyone but the site owner, "mine" on the site is another person: never asked. Their ranks come from the site's
 // "find your stats" at first (standIn), like the owner's from the site's own page.
 // Nobody has to say who they are: without a "me", what's about me says how to, and maps come without anyone's runs.
@@ -126,10 +127,11 @@ export function withSteam(data, steam) {
 }
 
 // store: src/store.js · local(path): the site's code here → { status, headers, body } · quiet(path): the same with
-// nobody waiting for it · site(path): the same from the site · standIn(path): my stats from the site, while the ranks
-// aren't in · owner: whether "me" is the site owner · me: my Momentum ID (or null) · check(q, data): the last look at a
-// good answer, wherever it came from (src/beta.js) → what's kept and shown
-export function answers({ store, local, quiet = local, site, standIn = site, owner = false, me = null, check = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
+// nobody waiting for it · soon(path): the same for my first ranks, which are waited for · site(path): the same from the
+// site · standIn(path): my stats from the site, while the ranks aren't in · owner: whether "me" is the site owner ·
+// me: my Momentum ID (or null) · check(q, data): the last look at a good answer, wherever it came from (src/beta.js) →
+// what's kept and shown
+export function answers({ store, local, quiet = local, soon = local, site, standIn = site, owner = false, me = null, check = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
   const busy = new Map();
   // "reload" pressed: answers from before then are asked for again (kept: this process can be let go in between)
   const renewedKey = "app:renewed";
@@ -173,7 +175,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   };
   // the site's copy of my stats, asked for at most every 5 minutes while my ranks aren't in, then every hour (kept: this
   // process is let go in between)
-  let siteMine = null;
+  let siteMine = null, siteHas = null; // siteHas: the last one of those that came
   const siteKey = `app:site:${me}`;
   const siteBase = async () => {
     if (filled && !siteMine) {
@@ -189,6 +191,7 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
     }
     const mine = siteMine, a = await mine.answer;
     if (!a.ok && siteMine === mine) siteMine = null;
+    if (a.ok) siteHas = a;
     // (it's changed by whoever gets it: a copy each)
     return a.ok ? { ...a, data: structuredClone(a.data) } : a;
   };
@@ -219,7 +222,13 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
       const theirs = (a) => (q.get("step") === "1" ? { ...a, data: { momentum: a.data.momentum } } : a);
       if (!filled) {
         fill();
-        const a = await siteBase();
+        const step = q.get("step") === "1", a = step && further(siteHas) ? siteHas : await siteBase();
+        // (more of my ranks are in here than there: these, with the site's half of ksf's)
+        if (further(a)) {
+          const data = { ...(a?.data && !step && { ksf: a.data.ksf }), momentum: soFar };
+          if (a?.ok && steamOf(a.data)) withSteam(data, steamOf(a.data));
+          if (step || a?.ok) return { status: 200, headers: { "cache-control": "public, s-maxage=5" }, data, ok: true };
+        }
         return a.ok ? theirs(a) : ask(local, path);
       }
       // (slow here, with nothing older to show: the site's copy, so the page isn't empty until Momentum's minute is over.
@@ -261,19 +270,25 @@ export function answers({ store, local, quiet = local, site, standIn = site, own
   }
 
   // my ranks, worked out a batch at a time until they're all in (the page does it too, but only while it's open)
-  let filling = null;
+  let filling = null, soFar = null; // soFar: Momentum's half of my stats, with the ranks that are in by now
+  // whether that has more of them than this answer of the site's
+  const further = (a) => !!soFar && (soFar.bestFrom || 0) > (a?.ok && !a.data.momentum?.error ? a.data.momentum?.bestFrom || 0 : 0);
   function fill() {
     if (filled || filling || me == null) return filling;
     filling = (async () => {
       for (let errors = 0, i = 0; errors < 8 && i < 2000; i++) {
-        const m = (await ask(quiet, "/api/surf?step=1")).data?.momentum;
+        // (the ranks are what the page is waiting for. The stage and bonus records after them only change ksf v2's points a bit)
+        const began = now(), was = soFar, m = (await ask(was && !(was.pending > 0) ? quiet : soon, "/api/surf?step=1")).data?.momentum;
+        if (m && !m.error) soFar = m;
         if (!m || m.error) errors++;
         else if (!(m.pending > 0 || m.wrPending > 0)) {
           filled = true;
           store.run([["SET", filledKey, "1"]]);
           return;
         }
-        await wait(!m || m.error ? 30000 : 4500);
+        // (nothing new: Momentum's minute is used up)
+        const more = m && (!was || m.bestFrom !== was.bestFrom || m.pending !== was.pending || m.wrPending !== was.wrPending);
+        await wait(!m || m.error ? 30000 : more ? Math.max(500, 4500 - (now() - began)) : 10000);
       }
     })().finally(() => (filling = null));
     return filling;

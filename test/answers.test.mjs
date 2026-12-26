@@ -254,6 +254,28 @@ test("someone else's stats: from the site's look-up of them until their ranks ar
   assert.equal(seen.site.length, 0);
 });
 
+test("the first time: the ranks from here as soon as there are more than on the site, and a pause only when nothing new comes in", async () => {
+  let ranked = 5, release;
+  const waits = [], stats = (hours) => ({ playtimeHours: hours });
+  const { a, seen } = rig({
+    owner: false, site: down, standIn: () => good({ ksf: { n: "ksf" }, momentum: { n: "site", bestFrom: 18, pending: 75, stats: stats(900) } }),
+    wait: (ms) => new Promise((r) => (waits.push(ms), (release = r))),
+    local: () => good({ ksf: {}, momentum: { n: "here", bestFrom: ranked, pending: 93 - ranked, wrPending: 360, stats: stats(null) } }),
+  });
+  const next = async () => { release(); await new Promise((r) => setTimeout(r, 5)); };
+  assert.equal(body(await a.get(q("step=1"))).momentum.n, "site");
+  ranked = 58;
+  await next();
+  const step = body(await a.get(q("step=1")));
+  assert.deepEqual([step.momentum.n, step.momentum.bestFrom, step.momentum.stats.playtimeHours, "ksf" in step], ["here", 58, 900, false]);
+  const page = body(await a.get(q("")));
+  assert.deepEqual([page.momentum.n, page.ksf.n], ["here", "ksf"]);
+  assert.equal(a.filled, false);
+  await next();
+  assert.deepEqual(waits.filter((ms) => ms <= 10000).slice(-3), [4500, 4500, 10000]);
+  assert.equal(seen.site.length, 0);
+});
+
 test("nobody said who they are: what's about me says so, and never comes from anywhere", async () => {
   const { a, seen } = rig({ me: null, local: () => good({ n: "here" }), site: () => good({ n: "the owner's" }) });
   for (const s of ["share=surf_x", "compare=bob", "recommend=", "completion=", "ksf-parses=", "ksf-records=", "ksf-zones=", "ksf=bob&vs=1", "goals=surf_x", "closecalls=1", "runs=5"]) assert.deepEqual(body(await a.get(q(s))), { error: WHO }, s);

@@ -99,7 +99,7 @@ if (role === "maps") {
     if (error || !momentum || momentum.error) throw new Error(error || momentum?.error || "no stats on the site");
     return { status: 200, headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=21600" }, body: Buffer.from(JSON.stringify({ ksf, momentum })) };
   };
-  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : d) });
+  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), soon: (path) => background.run(false, () => asking.run(new Map(), () => local(path))), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : d) });
   working = () => all.working;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 
