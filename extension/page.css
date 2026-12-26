@@ -1,0 +1,46 @@
+.surf-watch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0 0.75rem 0 0.5rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 0.25rem;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.surf-watch:hover,
+.surf-watch:focus-visible {
+  background: #1896d3;
+}
+.surf-watch[aria-busy="true"] {
+  opacity: 0.5;
+  cursor: progress;
+}
+.surf-watch svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  fill: currentColor;
+}
+.surf-say {
+  position: fixed;
+  z-index: 99999;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 0.25rem;
+  background: #222;
+  color: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+.surf-say a {
+  color: #5fc3f0;
+  text-decoration: underline;
+}

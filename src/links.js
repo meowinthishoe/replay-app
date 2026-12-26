@@ -1,6 +1,10 @@
 // What's typed (or pasted) in the app's search box → where it goes:
 //   { path }  a page of the app      { hash }  a replay file, by its hash      { open }  a link for the browser
 import { mapHas, otherName, toMomentum } from "../site/public/port/map-names.js";
+// the app's own links, which the browser extension's button opens (extension/page.js): surfapp://run/<a replay's hash>. Any
+// website can open one, so a run is all they can say
+export const SCHEME = "surfapp";
+export const isAppLink = (text) => /^surfapp:/i.test(text);
 const MAP = /^[\w.-]{1,64}$/;
 const seg = (s) => encodeURIComponent(s);
 export const mapPath = (map) => `/surf/map/${seg(map.toLowerCase())}`;
@@ -69,6 +73,10 @@ export function destination(typed, maps = []) {
   const text = String(typed || "").trim();
   if (!text) return null;
   if (/^[0-9a-f]{40}$/i.test(text)) return { hash: text.toLowerCase() };
+  if (isAppLink(text)) {
+    const run = /^surfapp:\/\/run\/([0-9a-f]{40})\/?$/i.exec(text);
+    return run && { hash: run[1].toLowerCase() };
+  }
   let url = null;
   if (/^(?:https?:\/\/|www\.)/i.test(text) || isPort(text) || /^[\w-]+(?:\.[\w-]+)+\/\S/.test(text)) {
     try {
