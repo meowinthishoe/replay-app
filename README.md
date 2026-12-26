@@ -63,7 +63,7 @@ The first time, the app works out every rank by itself in the background, which 
 
 For Chrome, Edge, Brave and other browsers made from Chrome. With version 1.21.0 of the app or newer, opened once since it was installed, replays open in it. Without the app they open on [ibemeowing.xyz](https://www.ibemeowing.xyz/surf).
 
-1. [Download the extension](https://github.com/meowinthishoe/replay-app/releases/latest/download/surf-replay-button.zip), unpack it, and put the `surf-replay-button` folder somewhere it can stay: the browser reads it from there every time.
+1. [Download the extension](https://github.com/meowinthishoe/replay-app/releases/latest/download/surf-replay-button.zip), unpack it (on Windows: right-click → **Extract All**), and put the `surf-replay-button` folder somewhere it can stay: the browser reads it from there every time.
 2. Open `chrome://extensions` and turn on **Developer mode**, at the top right.
 3. **Load unpacked**, and pick the `surf-replay-button` folder.
 

@@ -183,7 +183,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        # (no folder in it: Windows and macOS make one called surf-replay-button, and with another inside people pick the wrong one)
         run: |
-          cp -r extension surf-replay-button
-          zip -qr surf-replay-button.zip surf-replay-button
+          (cd extension && zip -qr ../surf-replay-button.zip .)
           gh release upload "$(gh release view --json tagName --jq .tagName)" surf-replay-button.zip --clobber
