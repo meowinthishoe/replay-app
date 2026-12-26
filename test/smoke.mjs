@@ -348,6 +348,16 @@ try {
       await shoot(name);
     };
     await look("day", `document.querySelectorAll("#day li").length > 0 && !/looking/.test(document.getElementById("day").textContent)`);
+    await shell.click("#settings");
+    await shell.click("#tab-general"); // (a step before this one was on another part)
+    if ((await shell.inputValue("#day-zone")) !== "UTC") throw new Error("the day doesn't start in UTC as it comes");
+    await shell.locator("#day-zone").scrollIntoViewIfNeeded();
+    await shell.screenshot({ path: join(OUT, "day-zone.png") });
+    for (const zone of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
+      const day = new Date().toLocaleDateString("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric" }).toLowerCase();
+      await shell.selectOption("#day-zone", zone);
+      await until(`the day in ${zone}`, () => page(`document.getElementById("day-note").textContent.startsWith(${JSON.stringify(day)})`));
+    }
     await look("tiers", `document.querySelectorAll(".tier").length > 5`);
     await page(`[...document.querySelectorAll(".tier:not([open]) summary")].at(-1).click()`);
     await until("a tier's maps", () => page(`document.querySelectorAll(".tier[open]").length > 1`));

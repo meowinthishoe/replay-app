@@ -1,4 +1,5 @@
 // The sidebar and the settings. window.surf (preload.cjs) is the way to the app itself (src/main.js).
+import { ZONES } from "../day.js";
 import { keysOf } from "../hotkey.js";
 import { partOf } from "../links.js";
 import { PAGES, cleanNav, fullName, rail, sidebar } from "../sidebar.js";
@@ -279,6 +280,7 @@ async function drawSettings() {
   $("quiet-game-row").hidden = !s.windows; // (only Windows can tell)
   $("streak").checked = s.streak.on;
   $("streak-at").value = s.streak.at;
+  $("day-zone").value = s.dayZone;
   $("reports").checked = s.reports;
   $("auto-backup").checked = s.autoBackup;
   $("auto-say").textContent = s.backups.length ? `the last one: ${s.backups[0].slice(12, 22)}` : s.autoBackup ? "the first one is made a few minutes after the app starts" : "";
@@ -320,6 +322,9 @@ function drawPages() {
   if (/^(?:show|pin)-/.test(had)) $(had)?.focus();
 }
 $("start-since").addEventListener("change", (ev) => surf.set({ startSince: ev.target.checked }));
+// ── where the map of the day's day starts ──
+$("day-zone").append(...ZONES.map(([zone, name]) => new Option(name, zone)));
+$("day-zone").addEventListener("change", (ev) => surf.set({ dayZone: ev.target.value }));
 // ── problems ──
 $("reports").addEventListener("change", (ev) => surf.set({ reports: ev.target.checked }));
 $("report-send").addEventListener("click", async (ev) => {

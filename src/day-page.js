@@ -27,14 +27,16 @@ function mine(m, d) {
     text([me.wrGap && `${me.wrGap} s behind the wr`, me.next && `${me.next.gap.toFixed(3)} s to ${me.next.label}`].filter(Boolean).join(" · ")), me.replay && el("span", "lib-do", link("more", "[watch ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}`))];
 }
 
-let on = null; // the day that's shown
+let on = null, zone = "UTC"; // the day that's shown, and where it starts (the settings)
 function sayDay() {
-  const left = Math.ceil((nextDay() - Date.now()) / 3600000);
-  const text = `${date(on)}, the same map for everybody with the app. the next one is there in ${left <= 1 ? "less than an hour" : `${left} hours`}`;
+  const left = Math.ceil((nextDay(Date.now(), zone) - Date.now()) / 3600000);
+  const text = `${date(on)}, the same map that day for everybody with the app. the next one is there in ${left <= 1 ? "less than an hour" : `${left} hours`}`;
   if ($("day-note").textContent !== text) $("day-note").textContent = text;
 }
 async function show() {
-  const today = dayKey(), { maps } = await ask("/api/surf?maps=1"), m = mapOfDay(maps, today);
+  const { maps } = await ask("/api/surf?maps=1");
+  zone = (await ask("/__app/day")).zone; // (last: another one could have been picked meanwhile)
+  const today = dayKey(Date.now(), zone), m = mapOfDay(maps, today);
   if (!m) return void ($("day-note").textContent = "there's no map for today: momentum mod's list is empty right now");
   on = today;
   sayDay();
@@ -49,6 +51,7 @@ const start = () => show().catch((err) => $("day-note").replaceChildren(`couldn'
 })));
 start();
 // (left open: the hours go down, and the next day has another map)
-const again = () => on && document.visibilityState === "visible" && (on === dayKey() ? sayDay() : start());
+const again = () => on && document.visibilityState === "visible" && (on === dayKey(Date.now(), zone) ? sayDay() : start());
 setInterval(again, 60000);
 document.addEventListener("visibilitychange", again);
+addEventListener("app-day", start); // (another time zone was picked)

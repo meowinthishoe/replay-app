@@ -40,6 +40,7 @@ export const DEFAULTS = {
   obs: null, // how it looks there (src/obs.js), or null: as it comes
   quiet: { on: false, from: "23:00", to: "08:00", game: false }, // when notifications are kept back (src/quiet.js), game: while one is open
   streak: { on: false, at: "20:00" }, // say so when my days in a row are about to end (src/alerts.js)
+  dayZone: "UTC", // where a new day starts for the map of the day: one of src/day.js ZONES
   autoBackup: true, // a backup by itself once a week (src/backup.js)
   reports: false, // problems are sent to the site's owner by themselves (src/reports.js), or only with the button
   reported: null, // which were today: { day, what }
