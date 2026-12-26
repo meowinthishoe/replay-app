@@ -12,7 +12,8 @@ const low = (v) => String(v || "").toLowerCase();
 
 // mine: my maps on Momentum (?all=1) · maps: every map there (?maps=1) or null · ksf: ?ksf-records='s maps
 // → [{ map, ksf: its name there, id, tier, on: { momentum, ksf: my times in seconds, or null }, rank, total, label: my place on
-// ksf, finishers, guess: the time I'd likely get on the game I haven't finished it on }], the maps on both games that I've
+// ksf, finishers, guess: the time I'd likely get on the game I haven't finished it on, good: { normal, push }: on ksf, with a good or
+// a great run (as src/points.js has them) }], the maps on both games that I've
 // finished on at least one
 export function pairs(mine, maps, ksf) {
   const there = byName(ksf), here = new Map((maps || []).map((m) => [low(m.map), m])), out = [];
@@ -20,26 +21,29 @@ export function pairs(mine, maps, ksf) {
   for (const name of new Set([...here.keys(), ...pbs.keys()])) {
     const k = onKsf(there, name), r = pbs.get(name), m = here.get(name), momentum = secsOf(r?.time), secs = secsOf(k?.time);
     if (!k || (momentum == null && secs == null)) continue;
+    // (finished, but without the time yet: it isn't one I've only finished on ksf)
+    if (!r && m?.done) continue;
     // (faster than ksf's record by that much isn't the same map either)
     const off = secsOf(r?.wrDiff), wr = r?.rank === 1 ? momentum : momentum != null && off != null ? momentum - off : null;
     if (!alike(wr, k.wr) || (momentum != null && momentum < k.wr * (1 - ALIKE))) continue;
     out.push({ map: r?.map || m.map, ksf: k.map, id: r?.mapID ?? m?.id ?? null, tier: r?.tier ?? m?.tier ?? null, on: { momentum, ksf: secs }, rank: r?.rank ?? null, total: r?.total ?? null, label: k.label ?? null, wr: k.wr ?? null, finishers: r?.total ?? m?.finishers ?? null });
   }
   // (how much slower I usually am on the one than on the other)
-  const rate = usually(out.filter((r) => r.on.momentum != null && r.on.ksf != null).map((r) => r.on.ksf / r.on.momentum));
+  const rates = out.filter((r) => r.on.momentum != null && r.on.ksf != null).map((r) => r.on.ksf / r.on.momentum), rate = usually(rates), normal = usually(rates, 0.25), push = usually(rates, 0.1);
   for (const r of out) {
     const { momentum, ksf: secs } = r.on, there = momentum ?? secs;
     if (momentum == null || secs == null) r.guess = Math.max(secs == null ? there * rate : there / rate, Math.min(there, r.wr || 0));
+    if (secs == null) r.good = { normal: Math.max(there * normal, Math.min(there, r.wr || 0)), push: Math.max(there * push, Math.min(there, r.wr || 0)) };
   }
   return out;
 }
 export const byName = (ksf) => new Map(ksf.map((m) => [low(m.map), m]));
 export const onKsf = (there, map) => there.get(toKsf(map)) || there.get(low(map)) || null;
 // the middle one of these: with a few maps on both games it says more than taking the same time (half the guesses are within
-// 5% then, instead of 8%)
-function usually(rates) {
+// 5% then, instead of 8%). best: the one with this many of them under it, for a run that goes better than usual
+function usually(rates, best = 0.5) {
   const all = rates.sort((a, b) => a - b);
-  return all.length < 5 ? 1 : Math.min(1.3, Math.max(0.77, all[all.length >> 1]));
+  return all.length < 5 ? 1 : Math.min(1.3, Math.max(0.77, all[Math.floor(all.length * best)]));
 }
 // the time to go for here: the one I have there, or the guess when I haven't finished it here yet
 export const aim = (r, other) => (r.on[other === "ksf" ? "momentum" : "ksf"] == null ? r.guess : r.on[other]);
@@ -121,7 +125,7 @@ export function pointsAt(rank, total, sys) {
 // ── what my time on the other game would bring here ──
 export const around = (t) => (t >= 59.95 ? `${Math.floor(Math.round(t * 10) / 600)}:${((Math.round(t * 10) % 600) / 10).toFixed(1).padStart(4, "0")}` : t.toFixed(1)); // (a guess: no more than tenths)
 const apart = (d) => (d < 60 ? `${d.toFixed(3)} s` : `${clock(d)} min`);
-const why = (here, there, to, name, place, from) => (here == null ? `${clock(there)} on ${name}, so a guess for here is ${around(to)}${place ? `: ${place}` : ""}` : `${clock(here)} here, ${clock(there)} on ${name}: ${apart(here - there)} faster${place ? `. that time is ${place}${from ? `, from ${from}` : ""}` : ""}`);
+const why = (here, there, to, name, place, from, run = "a guess for here is") => (here == null ? `${clock(there)} on ${name}, so ${run} ${around(to)}${place ? `: ${place}` : ""}` : `${clock(here)} here, ${clock(there)} on ${name}: ${apart(here - there)} faster${place ? `. that time is ${place}${from ? `, from ${from}` : ""}` : ""}`);
 const HARD = 0.3; // (percent, about: it's a time I've done already)
 const most = (a, b) => b.gain - a.gain || b.share - a.share;
 const share = (here, there) => (here == null ? 0 : (here - there) / here);
@@ -147,14 +151,15 @@ export function ksfPlace(m, secs, { groupEnd, groupEnds }) {
 }
 // what a place gives on ksf ("wr", "top 10": the least it gives, "rank 4", "g3")
 export const ksfPoints = (label) => (label === "wr" ? TOP[0] : label === "top 10" ? TOP[9] : /^rank/.test(label || "") ? TOP[Number(label.slice(5)) - 1] : GROUP[Number(/^g([1-6])$/.exec(label || "")?.[1]) - 1]) || 0;
-// on ksf, with my Momentum times. d: ?ksf-records=
-export function fromMomentum(rows, d, site) {
+// on ksf, with my Momentum times. d: ?ksf-records= · effort: how good a run on a map I haven't finished there is (src/points.js)
+const RUN = { normal: "a good run here is about", push: "a great run here is about" };
+export function fromMomentum(rows, d, site, effort = "easy") {
   const of = new Map(d.maps.map((m) => [m.map, m]));
   return rows.filter((r) => betterOn(r, "momentum") && of.has(r.ksf)).map((r) => {
-    const m = of.get(r.ksf), { momentum: there, ksf: here } = r.on, secs = aim(r, "momentum"), to = ksfPlace(m, secs, site);
+    const m = of.get(r.ksf), { momentum: there, ksf: here } = r.on, secs = (here == null && r.good?.[effort]) || aim(r, "momentum"), to = ksfPlace(m, secs, site);
     // (never a worse place than the one I have with a slower time)
     const now = here == null ? 0 : m.points ?? ksfPoints(m.label), then = Math.max(now, ksfPoints(to)), better = then > now;
     const place = better ? `about ${to === "wr" || to === "top 10" ? `the ${to}` : to}` : here == null ? "points for finishing it" : "";
-    return { key: m.map, map: m.map, tier: m.tier, gain: then - now + (here == null ? d.finish?.[m.tier] || 0 : 0), about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: secs, place, why: why(here, there, secs, "momentum mod", place, better && here != null ? m.label : "") };
+    return { key: m.map, map: m.map, tier: m.tier, gain: then - now + (here == null ? d.finish?.[m.tier] || 0 : 0), about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: secs, place, why: why(here, there, secs, "momentum mod", place, better && here != null ? m.label : "", RUN[effort]) };
   }).sort(most);
 }

@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.19.1",
+    "date": "2026-12-26",
+    "changes": [
+      "fixed: the points plan and recommend could tell you to finish beta maps you've already finished, while the app was still looking for your runs on them. each one is now looked up on its leaderboard first.",
+      "points plan: easy wins, a bit of work and push it aren't the same plan any more. new maps go by how you usually place, by your good runs, or by your best ones.",
+      "points plan: “make a plan” looks at your maps again every time you press it, also with the same number."
+    ]
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-25",
     "changes": [
