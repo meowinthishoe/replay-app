@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.19.1",
+    "date": "2026-12-26",
+    "changes": [
+      "your ranks, groups and points come in much faster the first time: as many maps at a time as momentum mod allows, instead of 10. you see them as they come in. before, the page kept showing an old copy until every last one was done.",
+      "fixed: when momentum mod said it was too busy, maps without a rank had to wait for all the stage and bonus records first.",
+      "a map's page: click the record holder's name or time to open their stats, and the mapper's name when they have a profile."
+    ]
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-25",
     "changes": [

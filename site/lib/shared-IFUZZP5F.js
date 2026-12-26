@@ -266,9 +266,25 @@ var TIMEOUT = 8e3;
 var STEAM_COMMUNITY = "https://steamcommunity.com";
 var MOMENTUM_APPID = "1802710";
 var momentumFetch = null;
+var BOARD = /^https:\/\/api\.momentum-mod\.org\/v1\/maps\/[^/?]+\/leaderboard\?/;
+var BOARDS_KEEP = 40;
+var boards = { left: 0, until: 0 };
+function countBoards(res, waitS) {
+  const now = Date.now();
+  const num2 = (name) => res.headers.get(name) ? Number(res.headers.get(name)) : NaN;
+  const left = res.status === 429 && waitS > 5 ? 0 : num2("x-ratelimit-remaining-long");
+  const secs = left === 0 && waitS > 5 ? waitS : num2("x-ratelimit-reset-long");
+  if (!Number.isFinite(left) || !Number.isFinite(secs)) return;
+  if (boards.until > now) boards.left = Math.min(boards.left, left);
+  else Object.assign(boards, { left, until: now + secs * 1e3 });
+}
+var boardRoom = () => boards.until > Date.now() ? boards.left - BOARDS_KEEP : Infinity;
 async function get(url, as = "json", tries = 3, low = false) {
+  const board = BOARD.test(url);
+  if (board && boards.until > Date.now()) boards.left--;
   const res = await (momentumFetch && url.startsWith(MOMENTUM_API) ? momentumFetch : fetch)(url, { ...low && { priority: "low" }, headers: { "User-Agent": UA, Accept: as === "json" ? "application/json" : "text/html" }, signal: AbortSignal.timeout(TIMEOUT) });
   const waitS = res.status === 429 ? Math.max(0, ...["retry-after", "retry-after-short", "retry-after-long"].map((h) => Number(res.headers.get(h)) || 0)) : 0;
+  if (board) countBoards(res, waitS);
   if (res.status === 429 && tries > 1 && waitS <= 5) {
     await new Promise((r) => setTimeout(r, (waitS || 1.2) * 1e3));
     return get(url, as, tries - 1, low);
@@ -733,7 +749,9 @@ var fmtTime = (s) => {
 var MOMENTUM_RANKED = 24;
 var MOMENTUM_SHOWN = 8;
 var STEP_MAPS = 10;
-var STEP_LOCK_S = 15;
+var STEP_NEW_MAPS = 60;
+var STEP_AT_ONCE = 8;
+var STEP_LOCK_S = 8;
 var STEP_BUDGET_MS = 6e3;
 var RANK_STALE_MS = 24 * 60 * 60 * 1e3;
 var SHOWN_STALE_MS = 2 * 60 * 1e3;
@@ -808,7 +826,13 @@ var leftBoard = (old, e) => !!old && old.rank != null && !!boardOf(old) && board
 async function rankRun(r, userID, limit, old) {
   let info = old && old.name && old.image && "lbType" in old && "tierFrom" in old && "bonusTiers" in old && "approved" in old && !old.beta && old.tier != null ? { name: old.name, image: old.image, tier: old.tier, tierFrom: old.tierFrom, lbType: old.lbType, beta: old.beta, bonusTiers: old.bonusTiers, approved: old.approved } : null;
   const lb = `${MOMENTUM_API}/maps/${r.mapID}/leaderboard?gamemode=${r.gamemode}&trackType=0&trackNum=${r.trackNum}&style=0`;
-  const [m, mine, top] = await Promise.all([info ? null : limit(() => get(`${MOMENTUM_API}/maps/${r.mapID}?expand=leaderboards,submission`)).catch(() => null), limit(() => get(`${lb}&userIDs=${userID}`)).catch(() => null), limit(() => get(`${lb}&take=1`)).catch(() => null)]);
+  const place = async () => {
+    const top2 = await limit(() => get(`${lb}&take=1`)).catch(() => null);
+    const first = top2?.data?.[0];
+    if (first && first.userID === Number(userID) && first.rank === 1) return [top2, top2];
+    return [await limit(() => get(`${lb}&userIDs=${userID}`)).catch(() => null), top2];
+  };
+  const [m, [mine, top]] = await Promise.all([info ? null : limit(() => get(`${MOMENTUM_API}/maps/${r.mapID}?expand=leaderboards,submission`)).catch(() => null), place()]);
   if (m) {
     const lb2 = (m.leaderboards || []).find((l) => l.gamemode === r.gamemode && l.trackType === 0 && l.trackNum === r.trackNum && l.style === 0);
     const tier = trackTier(m, r.gamemode, 0, r.trackNum);
@@ -896,6 +920,7 @@ function withTracks(r, store, tracks, wrs = null) {
   return { ...r, stages, bonuses: list, stageWrs, bonusWrs };
 }
 var TRACK_WR_STEP = 20;
+var TRACK_WR_NEW = 80;
 var trackField = (r) => `${r.mapID}:${r.trackType}:${r.trackNum}`;
 function parseTrackWrs(flat) {
   const out = {};
@@ -918,14 +943,15 @@ function trackWrCounts(saved) {
   return out;
 }
 var trackPBs = (runs) => runs.filter((r) => r.gamemode === SURF && r.style === 0 && (r.trackType === 1 || r.trackType === 2));
-async function trackWrStep(db, key, userID, limit, runs, saved, until, ttl) {
+async function trackWrStep(db, key, userID, limit, runs, saved, until, ttl, most = TRACK_WR_STEP) {
   const list = trackPBs(runs);
   const now = Date.now();
   const isNew = (r) => saved[trackField(r)]?.t !== r.time;
-  const due = list.filter((r) => isNew(r) || saved[trackField(r)].wr && now - (saved[trackField(r)].at || 0) > RANK_STALE_MS).sort((a, b) => isNew(b) - isNew(a)).slice(0, TRACK_WR_STEP);
+  const news = list.filter(isNew).length;
+  const due = list.filter((r) => isNew(r) || saved[trackField(r)].wr && now - (saved[trackField(r)].at || 0) > RANK_STALE_MS).sort((a, b) => isNew(b) - isNew(a)).slice(0, Math.max(TRACK_WR_STEP, Math.min(news, most)));
   const found = [];
-  for (let i = 0; i < due.length && Date.now() < until; i += 5) {
-    await Promise.all(due.slice(i, i + 5).map(async (r) => {
+  for (let i = 0; i < due.length && Date.now() < until && boardRoom() > 0; i += STEP_AT_ONCE) {
+    await Promise.all(due.slice(i, i + STEP_AT_ONCE).map(async (r) => {
       const d = await limit(() => get(`${MOMENTUM_API}/maps/${r.mapID}/leaderboard?gamemode=${r.gamemode}&trackType=${r.trackType}&trackNum=${r.trackNum}&style=0&take=1`)).catch(() => null);
       const top = d?.data?.[0];
       if (!d || top && typeof top.userID !== "number") return;
@@ -1191,7 +1217,7 @@ async function ranksDb(env, limit, ids = []) {
   return playersDb(env, owner);
 }
 var GUEST_LOCK_S = 5;
-async function getMomentum(env = {}, { step = false, guest = false, limit = limiter(5), shared = null, withStore = false, withHistory = false, fill = false } = {}) {
+async function getMomentum(env = {}, { step = false, guest = false, limit = limiter(step ? STEP_AT_ONCE : 5), shared = null, withStore = false, withHistory = false, fill = false } = {}) {
   const user = await momentumUser(env, limit);
   const userID = user.id;
   const db = guest ? playersDb(env) : redis(env);
@@ -1279,22 +1305,28 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
           });
         }
       }
-      const todo = every.filter((r) => !fresh(store.get(r.mapID), r, guest ? RANK_STALE_MS : rankMaxAge(store.get(r.mapID)))).sort((a, b) => (store.has(a.mapID) ? 1 : 0) - (store.has(b.mapID) ? 1 : 0)).slice(0, guest && !step ? 0 : STEP_MAPS);
+      const looked = (r) => !!store.get(r.mapID)?.checked;
+      const todo = every.filter((r) => !fresh(store.get(r.mapID), r, guest ? RANK_STALE_MS : rankMaxAge(store.get(r.mapID)))).sort((a, b) => (looked(a) ? 1 : 0) - (looked(b) ? 1 : 0)).slice(0, guest && !step ? 0 : step ? Math.max(STEP_MAPS, Math.min(every.filter((r) => !looked(r)).length, STEP_NEW_MAPS)) : STEP_MAPS);
       const started = Date.now();
       const checkWrs = full?.complete && !(guest && !step);
-      const wrFirst2 = checkWrs && wrPending > 0 && todo.every((r) => store.has(r.mapID));
-      if (wrFirst2) wrPending = await trackWrStep(db, key, userID, limit, full, trackWr, started + STEP_BUDGET_MS, ttl);
-      for (let i = 0; i < todo.length && Date.now() - started < STEP_BUDGET_MS; i += 5) {
-        await Promise.all(todo.slice(i, i + 5).map(async (r) => {
+      const wrFirst2 = checkWrs && wrPending > 0 && todo.every(looked);
+      const wrMost = step ? TRACK_WR_NEW : TRACK_WR_STEP;
+      if (wrFirst2) wrPending = await trackWrStep(db, key, userID, limit, full, trackWr, started + STEP_BUDGET_MS, ttl, wrMost);
+      let at = 0;
+      const rankSome = async () => {
+        while (at < todo.length && Date.now() - started < STEP_BUDGET_MS && boardRoom() > 0) {
+          const r = todo[at++];
           const e = await rankRun(r, userID, limit, store.get(r.mapID));
+          if (!e.checked && e.rank == null) continue;
           ranked1(store.get(r.mapID), e);
           store.set(r.mapID, e);
           await pipeline(db, [["HSET", key, String(e.mapID), JSON.stringify(e)]]).catch(() => changed.push(e));
-        }));
-      }
+        }
+      };
+      await Promise.all(Array.from({ length: STEP_AT_ONCE }, rankSome));
       if (checkWrs && !wrFirst2) {
         const rest = todo.length ? 0 : 1;
-        wrPending = await trackWrStep(db, key, userID, limit, full, trackWr, rest ? started + STEP_BUDGET_MS : 0, ttl);
+        wrPending = await trackWrStep(db, key, userID, limit, full, trackWr, rest ? started + STEP_BUDGET_MS : 0, ttl, wrMost);
       }
     }
     if (leftBeta.length) await keepEntries(leftBeta, tracks, trackWrCounts(trackWr));
@@ -1444,9 +1476,9 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const total = sysPoints[SYSTEMS[0]].total;
   const notReady = () => {
     const fmt = (n) => n.toLocaleString("en-US");
-    const mins = (n, per) => Math.max(1, Math.ceil(n / per * STEP_LOCK_S / 60));
-    if (pending > 0) return `${fmt(pending)} of your maps still need their rank (about ${mins(pending, STEP_MAPS)} min with /surf open), then the stage and bonus wr checks`;
-    if (wrPending > 0) return `your maps are all ranked, but ${fmt(wrPending)} stage and bonus pbs still need a look at who holds their wr (for ksf v2's wr points), about ${mins(wrPending, TRACK_WR_STEP)} min with /surf open`;
+    const mins = (n, aMinute) => Math.max(1, Math.ceil(n / aMinute));
+    if (pending > 0) return `${fmt(pending)} of your maps still need their rank (about ${mins(pending, 75)} min with /surf open), then the stage and bonus wr checks`;
+    if (wrPending > 0) return `your maps are all ranked, but ${fmt(wrPending)} stage and bonus pbs still need a look at who holds their wr (for ksf v2's wr points), about ${mins(wrPending, 130)} min with /surf open`;
     if (!tiersKnown) return "some bonus tiers aren't known yet (they're looked up with the ranks), try again in a minute";
     if (!known || !records.length) return "momentum didn't send your maps this time, try again in a minute";
     return "try again in a minute";
@@ -1500,21 +1532,21 @@ var RUNS_MAX_PAGES = 20;
 async function mapTracks(env, mapID, userID, limit, mapP = null) {
   const stats = await limit(() => get(`${MOMENTUM_API}/maps/${mapID}/leaderboardStats`));
   const seen = /* @__PURE__ */ new Set();
-  const boards = (Array.isArray(stats) ? stats : []).filter((x) => x?.leaderboard?.gamemode === SURF && x.leaderboard.style === 0 && x.totalRuns > 0).filter((x) => {
+  const boards2 = (Array.isArray(stats) ? stats : []).filter((x) => x?.leaderboard?.gamemode === SURF && x.leaderboard.style === 0 && x.totalRuns > 0).filter((x) => {
     const k = `${x.leaderboard.trackType}/${x.leaderboard.trackNum}`;
     return !seen.has(k) && seen.add(k);
   }).sort((a, b) => a.leaderboard.trackType - b.leaderboard.trackType || a.leaderboard.trackNum - b.leaderboard.trackNum).slice(0, 60);
   const lb = (b) => `${MOMENTUM_API}/maps/${mapID}/leaderboard?gamemode=${SURF}&trackType=${b.trackType}&trackNum=${b.trackNum}&style=0`;
-  const main = boards.find((x) => x.leaderboard.trackType === 0);
-  const needMap = boards.some((x) => x.leaderboard.tier == null || x.leaderboard.trackType === 2);
+  const main = boards2.find((x) => x.leaderboard.trackType === 0);
+  const needMap = boards2.some((x) => x.leaderboard.tier == null || x.leaderboard.trackType === 2);
   let incomplete = false;
   const failed = () => {
     incomplete = true;
     return null;
   };
-  const [mine, wr, mapInfo] = await Promise.all([Promise.all(boards.map((x) => limit(() => get(`${lb(x.leaderboard)}&userIDs=${userID}`)).then((d) => d?.data?.[0] || null).catch(() => (failed(), { failed: true })))), main ? limit(() => get(`${lb(main.leaderboard)}&take=1`)).then((d) => d?.data?.[0] || null).catch(failed) : null, needMap ? (mapP || limit(() => get(`${MOMENTUM_API}/maps/${mapID}?expand=submission`))).catch(() => null) : null]);
+  const [mine, wr, mapInfo] = await Promise.all([Promise.all(boards2.map((x) => limit(() => get(`${lb(x.leaderboard)}&userIDs=${userID}`)).then((d) => d?.data?.[0] || null).catch(() => (failed(), { failed: true })))), main ? limit(() => get(`${lb(main.leaderboard)}&take=1`)).then((d) => d?.data?.[0] || null).catch(failed) : null, needMap ? (mapP || limit(() => get(`${MOMENTUM_API}/maps/${mapID}?expand=submission`))).catch(() => null) : null]);
   const runOf = (e, b, uid) => ({ mapID, trackType: b.trackType, trackNum: b.trackNum, userID: uid, time: e.time, url: runDownloadUrl(e) });
-  const shown = boards.map((x, i) => mine[i] && typeof mine[i].time === "number" ? runOf(mine[i], x.leaderboard, userID) : null);
+  const shown = boards2.map((x, i) => mine[i] && typeof mine[i].time === "number" ? runOf(mine[i], x.leaderboard, userID) : null);
   const hasWr = !!(main && wr && typeof wr.time === "number");
   const links = await replayLinks(env, [...shown.filter(Boolean), ...hasWr ? [runOf(wr, main.leaderboard, wr.userID)] : []]).catch(() => {
     incomplete = true;
@@ -1523,7 +1555,7 @@ async function mapTracks(env, mapID, userID, limit, mapP = null) {
   let at = 0;
   const tracks = [];
   const missing = [];
-  boards.forEach((x, i) => {
+  boards2.forEach((x, i) => {
     const e = mine[i];
     const b = x.leaderboard;
     const own = b.tier ?? trackTier(mapInfo, b.gamemode, b.trackType, b.trackNum).tier;
@@ -1538,7 +1570,7 @@ async function mapTracks(env, mapID, userID, limit, mapP = null) {
     const group = groupOf(e.rank, x.totalRuns);
     tracks.push({ kind: ["main", "stage", "bonus"][b.trackType] || "other", num: b.trackNum, tier, ...bonus, time: fmtTime(e.time), rank: e.rank ?? null, total: x.totalRuns, top: topShare(e.rank, x.totalRuns), group, groupRange: groupRange(group, x.totalRuns), date: Date.parse(e.createdAt) || null, replay });
   });
-  return { tracks, missing, incomplete, stageCount: boards.filter((x) => x.leaderboard.trackType === 1).length, bonusCount: boards.filter((x) => x.leaderboard.trackType === 2).length, wr: hasWr ? { time: fmtTime(wr.time), by: wr.user?.alias || null, byID: wr.userID ?? wr.user?.id ?? null, mine: wr.userID === Number(userID), replay: links[at] || null } : null };
+  return { tracks, missing, incomplete, stageCount: boards2.filter((x) => x.leaderboard.trackType === 1).length, bonusCount: boards2.filter((x) => x.leaderboard.trackType === 2).length, wr: hasWr ? { time: fmtTime(wr.time), by: wr.user?.alias || null, byID: wr.userID ?? wr.user?.id ?? null, mine: wr.userID === Number(userID), replay: links[at] || null } : null };
 }
 async function getMomentumRuns(env = {}, mapID, { userID: other = null, limit = limiter(4) } = {}) {
   if (!/^\d{1,9}$/.test(String(mapID || ""))) throw new Error("Bad map id.");
@@ -1919,9 +1951,9 @@ async function getGroupTimes(env = {}, raw = "") {
 }
 async function mapPageOf(m, topRes, runs, at) {
   const name = m.name;
-  const boards = (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.type !== 2);
-  const main = boards.find((l) => l.trackType === 0 && l.trackNum === 1) || null;
-  const count = (type) => new Set(boards.filter((l) => l.trackType === type).map((l) => l.trackNum)).size;
+  const boards2 = (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.type !== 2);
+  const main = boards2.find((l) => l.trackType === 0 && l.trackNum === 1) || null;
+  const count = (type) => new Set(boards2.filter((l) => l.trackType === type).map((l) => l.trackNum)).size;
   const stages = count(1);
   const tier = trackTier(m, SURF, 0, 1).tier;
   const beta = m.status != null && m.status !== 0;
@@ -1946,8 +1978,9 @@ async function mapPageOf(m, topRes, runs, at) {
     }
     me = { ...pb, tier, points: pb.rank != null ? Math.round(recordPoints(rec)) : null, pointsParts: pb.rank != null ? pointsParts(rec) : null, ...pb.rank != null ? { pointsBy: pointsBy({ ...rec, total: pb.total }) } : {}, wrGap: pb.rank !== 1 && pbS != null && wrS != null && pbS > wrS ? fmtTime(pbS - wrS) : null, next };
   }
-  const wr = wrE ? { time: wrE.time, by: wrE.user.alias, byID: wrE.user.id, date: wrE.date, replay: runs?.wr?.time === wrE.time && runs.wr.replay || wrE.replay, mine: pb?.rank === 1 } : runs?.wr ? { time: runs.wr.time, by: runs.wr.by, byID: null, date: null, replay: runs.wr.replay, mine: runs.wr.mine } : null;
-  return { map: name, mapID: m.id, url: `${MOMENTUM_SITE}/maps/${encodeURIComponent(name)}`, image: momentumImage(m, "medium"), status, tier, type: !main ? null : main.linear ?? !stages ? "linear" : "staged", stages, bonuses: count(2), total: topRes?.totalCount ?? pb?.total ?? null, authors: (m.credits || []).filter((c) => c?.type === 0 && c.user?.alias).map((c) => String(c.user.alias).slice(0, 64)).slice(0, 6), wr, top: entries.map(({ seconds, ...e }) => ({ ...e, gap: wrE && e.rank !== 1 ? `+${fmtTime(seconds - wrE.seconds)}` : null, mine: !!pb && e.rank === pb.rank && e.time === pb.time })), me, runs: runs || null, incomplete };
+  const authors = (m.credits || []).filter((c) => c?.type === 0 && c.user?.alias).slice(0, 6);
+  const wr = wrE ? { time: wrE.time, by: wrE.user.alias, byID: wrE.user.id, date: wrE.date, replay: runs?.wr?.time === wrE.time && runs.wr.replay || wrE.replay, mine: pb?.rank === 1 } : runs?.wr ? { time: runs.wr.time, by: runs.wr.by, byID: runs.wr.byID ?? null, date: null, replay: runs.wr.replay, mine: runs.wr.mine } : null;
+  return { map: name, mapID: m.id, url: `${MOMENTUM_SITE}/maps/${encodeURIComponent(name)}`, image: momentumImage(m, "medium"), status, tier, type: !main ? null : main.linear ?? !stages ? "linear" : "staged", stages, bonuses: count(2), total: topRes?.totalCount ?? pb?.total ?? null, authors: authors.map((c) => String(c.user.alias).slice(0, 64)), authorIDs: authors.map((c) => c.user.steamID ? c.user.id ?? null : null), wr, top: entries.map(({ seconds, ...e }) => ({ ...e, gap: wrE && e.rank !== 1 ? `+${fmtTime(seconds - wrE.seconds)}` : null, mine: !!pb && e.rank === pb.rank && e.time === pb.time })), me, runs: runs || null, incomplete };
 }
 function demoDone() {
   const d = demo().momentum;
@@ -1990,16 +2023,16 @@ function demoMapPage(name) {
     return { rank: k, time: k === rank ? pbS : timeAt(k), userID: id, user: { id, alias: k === rank ? "demo surfer" : names[(k - 1) % names.length], avatarURL: null, country: null }, createdAt: new Date(now - k * 3 * DAY2).toISOString(), replayHash: k === 1 ? "b".repeat(40) : k === rank ? "a".repeat(40) : (k % 16).toString(16).repeat(40) };
   };
   const board = (trackType, trackNum, t) => ({ gamemode: SURF, trackType, trackNum, style: 0, tier: t, type: 0, linear: trackType ? null : !runs.stageCount });
-  const m = { id: 1e3 + h % 1e3, name: map, status: 0, thumbnail: null, credits: [{ type: 0, user: { alias: "demo mapper" } }], leaderboards: [board(0, 1, tier), ...Array.from({ length: runs.stageCount || 0 }, (_, i) => board(1, i + 1, null)), ...Array.from({ length: runs.bonusCount || 0 }, (_, i) => board(2, i + 1, runs.tracks.find((x) => x.kind === "bonus" && x.num === i + 1)?.tier ?? 3))] };
+  const m = { id: 1e3 + h % 1e3, name: map, status: 0, thumbnail: null, credits: [{ type: 0, user: { id: 1001, steamID: "1", alias: "demo mapper" } }], leaderboards: [board(0, 1, tier), ...Array.from({ length: runs.stageCount || 0 }, (_, i) => board(1, i + 1, null)), ...Array.from({ length: runs.bonusCount || 0 }, (_, i) => board(2, i + 1, runs.tracks.find((x) => x.kind === "bonus" && x.num === i + 1)?.tier ?? 3))] };
   const topRes = { totalCount: total, data: Array.from({ length: Math.min(MAP_TOP, total) }, (_, i) => runAt(i + 1)) };
   return mapPageOf(m, topRes, runs, async (k) => ({ seconds: timeAt(k), by: names[k % names.length], byID: 1e3 + k }));
 }
 function browseEntry(m, beta = false) {
   if (!m?.id || !m.name || !beta && m.status != null && m.status !== 0) return null;
-  const boards = (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.type !== 2);
-  const main = boards.find((l) => l.trackType === 0 && l.trackNum === 1);
+  const boards2 = (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.type !== 2);
+  const main = boards2.find((l) => l.trackType === 0 && l.trackNum === 1);
   if (!main) return null;
-  const count = (type) => new Set(boards.filter((l) => l.trackType === type).map((l) => l.trackNum)).size;
+  const count = (type) => new Set(boards2.filter((l) => l.trackType === type).map((l) => l.trackNum)).size;
   const stages = count(1);
   return { id: m.id, map: m.name, image: momentumImage(m), tier: main.tier ?? (beta ? trackTier(m, SURF, 0, 1).tier : null), ranked: main.type === 0, ...beta ? { beta: true } : {}, type: main.linear ?? !stages ? "linear" : "staged", stages, bonuses: count(2), finishers: m.stats?.uniqueCompletions ?? null, added: Date.parse(m.info?.approvedDate || m.createdAt) || null };
 }
