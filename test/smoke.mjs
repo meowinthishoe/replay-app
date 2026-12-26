@@ -345,6 +345,7 @@ try {
     };
     await look("day", `document.querySelectorAll("#day li").length > 0 && !/looking/.test(document.getElementById("day").textContent)`);
     await shell.click("#settings");
+    await shell.click("#tab-general"); // (a step before this one was on another part)
     if ((await shell.inputValue("#day-zone")) !== "UTC") throw new Error("the day doesn't start in UTC as it comes");
     await shell.locator("#day-zone").scrollIntoViewIfNeeded();
     await shell.screenshot({ path: join(OUT, "day-zone.png") });
