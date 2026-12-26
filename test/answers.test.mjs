@@ -206,6 +206,26 @@ test("one player's stats, slow here: the site is asked much sooner than for the 
   assert.ok(Math.max(...waits) <= 15000);
 });
 
+test("after a run of mine: what's about it is asked for again, the rest isn't", async () => {
+  let n = 0;
+  const { a, later, store } = rig({ owner: true, local: (p) => (/step=1/.test(p) ? good({ momentum: { pending: 0 } }) : good({ map: "surf_x", n: ++n, momentum: { pending: 0 } }, "public, s-maxage=300, stale-while-revalidate=600")) });
+  await a.fill();
+  const asks = ["mappage=surf_x", "runs=surf_x", "recent=1", "mappage=surf_y", "mappage=surf_x&player=9", "ksf=bob&vs=1"];
+  const all = async () => Promise.all(asks.map(async (x) => body(await a.get(q(x))).n));
+  const first = await all();
+  assert.deepEqual(await all(), first);
+  later(10);
+  a.ran("surf_X");
+  const then = await all();
+  assert.deepEqual(asks.filter((_, i) => then[i] !== first[i]), ["mappage=surf_x", "runs=surf_x", "recent=1"]);
+  // (Momentum may not have had it yet: again until it must have. Also after the process was let go)
+  later(200);
+  const next = await all();
+  assert.deepEqual(asks.filter((_, i) => next[i] !== then[i]), ["mappage=surf_x", "runs=surf_x", "recent=1"]);
+  assert.deepEqual(await all(), next);
+  assert.match(store.run([["GET", "app:ran"]])[0].result, /"surf_x":/);
+});
+
 test("a map's page and its group times, slow here: the same", async () => {
   for (const [ask, there] of [["mappage=surf_x", { map: "surf_x", total: 5, top: [] }], ["groups=surf_x", { map: "surf_x", momentum: {} }]]) {
     const waits = [], soon = (ms) => (waits.push(ms), new Promise((r) => setTimeout(r, Math.min(ms, 5))));

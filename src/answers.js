@@ -30,6 +30,12 @@ export function isMine(q) {
   if (q.has("closecalls") || q.has("goals") || q.has("runs")) return !q.get("user");
   return q.has("maps");
 }
+// whether a run of mine on that map changes the answer (ksf's half of things has nothing to do with it)
+export function isAfter(q, map) {
+  if (!isMine(q) || [...q.keys()].some((k) => k.startsWith("ksf"))) return false;
+  const on = ["mappage", "runs", "share", "goals"].map((k) => q.get(k)).find(Boolean);
+  return !on || on.toLowerCase() === map;
+}
 // the same question whatever the order it's asked in, without the parts that only get past a shared copy
 export function answerKey(q) {
   const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v", "now", "again"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
@@ -39,6 +45,7 @@ const SLOW_MS = 4000; // then the last answer is shown, if there is one
 const PATIENT_MS = 90000; // the same when the last answer is on screen already
 const FIRST_MS = 45000; // and without one the site is asked too (comparing two players can take half of that the first time)
 const PLAYER_MS = 12000; // the same for one player's stats, a map's page and its group times, which take a few seconds unless Momentum's minute is used up (and after "reload")
+const LATE_MS = 120000; // how long Momentum may take to have a run the game has just saved
 const SITE_MS = 3600000; // it saves my points once an hour
 // an answer that stays the same whoever is asked, the site too: no such map, no pb on it, …
 const FINAL = /^(?:Bad |No (?!Momentum Mod account)|That |Type |Set |Second player|I don't have|Momentum has no|ksf has no|Couldn't find)|hasn't played on ksf\.$|haven't played|ksf doesn't have/;
@@ -136,6 +143,10 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
   // "reload" pressed: answers from before then are asked for again (kept: this process can be let go in between)
   const renewedKey = "app:renewed";
   let renewed = Number(store.run([["GET", renewedKey]])[0].result) || 0;
+  // runs the game saved here: map → when. What was looked up before then is old
+  const ranKey = "app:ran", RAN_MS = 86400000;
+  let runs = JSON.parse(store.run([["GET", ranKey]])[0].result || "{}");
+  const outrun = (q, row) => Object.entries(runs).some(([map, at]) => row.at < at + LATE_MS && isAfter(q, map));
   const filledKey = `app:filled:${me}`;
   let filled = me != null && store.run([["GET", filledKey]])[0].result === "1";
   // my play time: what the site said last is kept, and asked for again once a day (there: the site's stats, when they're
@@ -249,7 +260,8 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
     }
     if (base) fill();
     // (my ranks aren't all in yet: the site has them. ksf's need no working out)
-    if (mine && owner && !filled && ![...q.keys()].some((k) => k.startsWith("ksf"))) {
+    // (a map's page and my runs on it don't go by them: the site's copy could be from before my last run)
+    if (mine && owner && !filled && !q.has("mappage") && !q.has("runs") && ![...q.keys()].some((k) => k.startsWith("ksf"))) {
       const a = await ask(site, path);
       return a.ok ? a : ask(local, path);
     }
@@ -321,11 +333,12 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
       if (q.get("step") === "1") return reply(await renew(key, q, here));
       const row = store.answer(key), age = row ? Math.max(0, (now() - row.at) / 1000) : Infinity;
       // (again: somebody asked for a new one, so not even one from just now)
-      const again = q.has("again");
+      const again = q.has("again"), ran = !!row && outrun(q, row);
       if (row && row.at >= renewed && !again) {
-        if (age < row.fresh) return savedReply(row, age);
+        if (age < row.fresh && !ran) return savedReply(row, age);
         // (now: src/following.js looks for something new, so an old answer is no use while there's a connection)
-        if (age < row.fresh + row.stale && !q.has("now")) {
+        // (nor is a map's page, with my pb on it: that's a few questions)
+        if (age < row.fresh + row.stale && !ran && !q.has("now") && !q.has("mappage")) {
           renew(key, q, here).catch(() => {});
           return savedReply(row, age);
         }
@@ -338,10 +351,15 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
       // (slow: the old one now, and the new one the next time. After "reload", which is for the newest,
       // that waits longer for it, but not for minutes)
       const job = renew(key, q, here), old = row && !q.has("now") && !again;
-      const a = await (old ? Promise.race([job, wait(patient ? PATIENT_MS : row.at >= renewed ? SLOW_MS : PLAYER_MS)]) : job);
+      const a = await (old ? Promise.race([job, wait(patient ? PATIENT_MS : row.at >= renewed && !ran ? SLOW_MS : PLAYER_MS)]) : job);
       if (!a) job.catch(() => {});
       if (a?.ok || !row) return reply(a);
       return savedReply(row, age, { "x-surf-saved": String(row.at) });
+    },
+    // the game saved a run of mine on it
+    ran(map) {
+      runs = Object.fromEntries([...Object.entries(runs).filter(([, at]) => now() - at < RAN_MS), [String(map).toLowerCase(), now()]]);
+      store.run([["SET", ranKey, JSON.stringify(runs)]]);
     },
     renewAll() {
       renewed = now();
