@@ -168,3 +168,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         run: gh release upload "$TAG" dist/* --clobber
+
+  # the browser extension, as a zip on the newest release: the README's link downloads it from there. After every release, and
+  # whenever the default branch changes, so that a change to the extension alone needs no new version of the app
+  extension:
+    needs: [version, release]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.release.result != 'failure' && (needs.version.outputs.tag != '' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # (no folder in it: Windows and macOS make one called surf-replay-button, and with another inside people pick the wrong one)
+        run: |
+          (cd extension && zip -qr ../surf-replay-button.zip .)
+          gh release upload "$(gh release view --json tagName --jq .tagName)" surf-replay-button.zip --clobber
