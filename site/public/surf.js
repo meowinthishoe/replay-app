@@ -1966,7 +1966,7 @@ worth ${fmt(pts)}: ${p.title}`;
   function fillMenu(box, d, r, who = null) {
     const n = d.finishes;
     const wrMs = timeMs(d.wr?.time);
-    const behind = (t) => {
+    const behind2 = (t) => {
       const ms = timeMs(t);
       const gap = el("span", "mm-time-gap");
       if (wrMs != null && ms != null && ms > wrMs) {
@@ -1997,7 +1997,7 @@ worth ${fmt(pts)}: ${p.title}`;
         item.title += `${item.title ? " · " : ""}the one on the leaderboard now`;
         replayShown = true;
       }
-      item.append(when, behind(x.time), time);
+      item.append(when, behind2(x.time), time);
       list.append(item);
     }
     if (main && !replayShown) {
@@ -2005,7 +2005,7 @@ worth ${fmt(pts)}: ${p.title}`;
       item.title = "the pb on the leaderboard now";
       const time = el("span", "mm-time-time", main.time);
       if (main.replay) time.prepend(replayLink(main.replay, "", pbView), " ");
-      item.append(el("span", "mm-time-date", `${W(who).my} current pb${main.rank ? ` · #${fmt(main.rank)}` : ""}`), behind(main.time), time);
+      item.append(el("span", "mm-time-date", `${W(who).my} current pb${main.rank ? ` · #${fmt(main.rank)}` : ""}`), behind2(main.time), time);
       list.append(item);
     }
     if (d.kept) {
@@ -2951,14 +2951,33 @@ worth ${fmt(pts)}: ${p.title}`;
   }
   function allLoader(u) {
     let p = null;
-    return () => p ||= fetch(`/api/surf?compare=${encodeURIComponent(String(u.id))}&all=1`).then((r) => r.json()).then((x) => {
-      if (!x?.momentum?.maps) throw new Error(x?.momentum?.error || "no maps");
-      return x.momentum;
-    }).catch((err) => {
-      p = null;
-      throw err;
-    });
+    const ask = (more = "") => {
+      const mine = p = fetch(`/api/surf?compare=${encodeURIComponent(String(u.id))}&all=1${more}`).then((r) => r.json()).then((x) => {
+        if (!x?.momentum?.maps) throw new Error(x?.momentum?.error || "no maps");
+        return x.momentum;
+      }).catch((err) => {
+        if (p === mine) p = null;
+        throw err;
+      });
+      return mine;
+    };
+    let askedFor = null;
+    return async (m = null) => {
+      const d = await (p || ask());
+      if (!m || askedFor === m || !behind(d.maps, m)) return d;
+      askedFor = m;
+      return ask(asNow()).catch(() => (p = Promise.resolve(d), d));
+    };
   }
+  function behind(maps, m) {
+    if (!Array.isArray(maps) || !m?.places) return false;
+    const n = (is) => maps.filter(is).length;
+    if ((m.places.ranks || []).some((c, i) => c !== n((r) => r.rank === i + 1))) return true;
+    if ((m.places.groups || []).some((c, i) => c !== n((r) => r.group === `g${i + 1}`))) return true;
+    const times = new Set(maps.map((r) => `${r.map} ${r.time}`));
+    return (m.recent || []).some((r) => !times.has(`${r.map} ${r.time}`));
+  }
+  const asNow = () => `&again=1&t=${Math.floor(Date.now() / 6e4)}`;
   function theirAll(u, who = { id: u.id, alias: u.alias }, load = null) {
     const w = W(who);
     const label = `[show all maps ${w.ive} completed]`;
@@ -3028,7 +3047,7 @@ worth ${fmt(pts)}: ${p.title}`;
     if (m.stats) nums.append(...momentumNumbers(m.stats, { maps: m.topMaps, who, panel: tops, bonuses: ctx.bonuses }));
     const places = el("div", "mm-places");
     card.append(nums, theirBars(ctx, u.id), tops, ...ctx.bonuses ? [ctx.bonuses.box] : [], places);
-    renderPlaces(m.places, places, m.points, ctx.loadAll && (() => ctx.loadAll().then((x) => x.maps)), false, who);
+    renderPlaces(m.places, places, m.points, ctx.loadAll && (() => ctx.loadAll(m).then((x) => x.maps)), false, who);
     const nodes = [...ctx.you ? [] : [el("h3", "surf-sub", `${u.alias}'s stats`)], card, ...m.late ? [lateNote(who)] : []];
     if ((m.bestBy?.top || m.best || []).length) {
       const note = el("p", "surf-all-note");
@@ -3138,7 +3157,7 @@ worth ${fmt(pts)}: ${p.title}`;
       const rows = [];
       shown2 = [];
       let ahead = 0;
-      let behind = 0;
+      let behind2 = 0;
       let even = 0;
       for (const r of SIDE_ROWS) {
         const a = them && !them.error ? r.get(mine) : null;
@@ -3147,7 +3166,7 @@ worth ${fmt(pts)}: ${p.title}`;
         const win = a > b ? "me" : b > a ? "them" : "even";
         shown2.push({ label: r.label, a, b, win });
         if (win === "me") ahead++;
-        else if (win === "them") behind++;
+        else if (win === "them") behind2++;
         else even++;
         const line = el("div", `mm-vs-stat ${win}`);
         const label = el("span", "mm-vs-stat-label", r.label);
@@ -3166,13 +3185,13 @@ worth ${fmt(pts)}: ${p.title}`;
         return col;
       });
       grid.replaceChildren(...cols);
-      const count2 = ahead + behind + even;
+      const count2 = ahead + behind2 + even;
       const so = [them?.points?.partial && `${short}'s`, mine.points?.partial && n.my].filter(Boolean);
       const left = [them?.points?.partial && them, mine.points?.partial && mine].filter((x) => x && x.pending != null);
       const eta = left.length ? ` (${fillEta(left.reduce((a, x) => etaMins(x) > etaMins(a) ? x : a))}, keep this open)` : "";
       const none = n.two && !mine.places && !mine.points;
       const uncounted = n.two && them && !them.error && mine.stats?.bonusesCompleted == null && typeof them.stats?.bonusesCompleted === "number";
-      note.textContent = `${n.im} ahead on ${fmt(ahead)} of ${fmt(count2)}, ${short} on ${fmt(behind)}${even ? `, ${fmt(even)} even` : ""}` + (so.length ? ` · ${so.join(" and ")} ranks are still being filled in${eta}, so points, top %s and groups are so far` : "") + (none ? loading ? ` · looking up ${n.my} ranks now (keep this open): points, wrs, top 10s, top %s and groups show up here once the first maps are ranked` : ` · ${n.my} ranks aren't saved here yet, so points, wrs, top 10s, top %s and groups are left out` : "") + (uncounted ? ` · ${n.my} bonuses and stages couldn't all be counted, so they're left out too` : "");
+      note.textContent = `${n.im} ahead on ${fmt(ahead)} of ${fmt(count2)}, ${short} on ${fmt(behind2)}${even ? `, ${fmt(even)} even` : ""}` + (so.length ? ` · ${so.join(" and ")} ranks are still being filled in${eta}, so points, top %s and groups are so far` : "") + (none ? loading ? ` · looking up ${n.my} ranks now (keep this open): points, wrs, top 10s, top %s and groups show up here once the first maps are ranked` : ` · ${n.my} ranks aren't saved here yet, so points, wrs, top 10s, top %s and groups are left out` : "") + (uncounted ? ` · ${n.my} bonuses and stages couldn't all be counted, so they're left out too` : "");
     };
     box.hidden = true;
     const redraw = () => last !== void 0 && draw(last);
@@ -7170,10 +7189,22 @@ worth ${fmt(pts)}: ${p.title}`;
     });
   }
   let allData = null;
-  const loadAll = () => allData ||= fetch("/api/surf?all=1").then((r) => r.json()).catch(() => ({})).then((d) => {
-    if (!d?.ksf?.maps || !d?.momentum?.maps) allData = null;
-    return d || {};
-  });
+  let allFor = null;
+  const loadAll = () => {
+    const m = lastMomentum;
+    const now = m && JSON.stringify([m.places, (m.recent || []).map((r) => [r.map, r.time])]);
+    if (now !== allFor) allData = null;
+    allFor = now;
+    const ask = (more = "") => fetch(`/api/surf?all=1${more}`).then((r) => r.json()).catch(() => ({}));
+    return allData ||= ask().then(async (d) => {
+      if (!behind(d?.momentum?.maps, m)) return d;
+      const newer = await ask(asNow());
+      return newer?.momentum?.maps ? newer : d;
+    }).then((d) => {
+      if ((!d?.ksf?.maps || !d?.momentum?.maps) && allFor === now) allData = null;
+      return d || {};
+    });
+  };
   function ksfRow(r, w) {
     const name = el("span", "surf-map", r.map);
     name.title = r.map;

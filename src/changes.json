@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.22.1",
+    "date": "2026-12-26",
+    "changes": [
+      "fixed: tapping a rank or group (like g1) right after a new pb could say \"0 maps\", because the list of maps was older than the count."
+    ]
+  },
+  {
     "version": "1.22.0",
     "date": "2026-12-26",
     "changes": [
