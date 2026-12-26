@@ -21,7 +21,7 @@ import { clock } from "./clock.js";
 import { isKeys } from "./hotkey.js";
 import { Grab } from "./grab.js";
 import { Library, same } from "./library.js";
-import { destination, isAppPath, isOwnRun, isPort, isReplay, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { SCHEME, destination, isAppLink, isAppPath, isOwnRun, isPort, isReplay, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
 import { Look } from "./look.js";
 import { Mine } from "./mine.js";
@@ -100,6 +100,11 @@ else {
     ev.preventDefault();
     open(path);
   });
+  // (macOS gives links this way, Windows as what the app is started with)
+  app.on("open-url", (ev, url) => {
+    ev.preventDefault();
+    if (isAppLink(url)) open(url);
+  });
   app.whenReady().then(start).catch((err) => {
     console.error(err);
     dialog.showErrorBox("Surf couldn't start", String(err?.stack || err));
@@ -123,6 +128,8 @@ app.on("window-all-closed", () => {
 app.on("quit", () => (backend?.stop(), overlay?.set(false), discord?.stop(), globalShortcut.unregisterAll()));
 
 async function start() {
+  // (its links open the installed app, not one started from its folder. Windows' installer doesn't say so by itself)
+  if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME);
   const dir = app.getPath("userData");
   mkdirSync(join(dir, "surf"), { recursive: true });
   settings = new Settings(join(dir, "settings.json"));
@@ -930,7 +937,7 @@ function open(what) {
   return search(what);
 }
 function openArgs(argv) {
-  const what = argv.find((a) => !a.startsWith("-") && (REPLAY_FILE.test(a) || /^https:\/\//i.test(a)));
+  const what = argv.find((a) => !a.startsWith("-") && (REPLAY_FILE.test(a) || /^https:\/\//i.test(a) || isAppLink(a)));
   // (Linux file managers give the file as a link)
   if (what) open(/^file:\/\//i.test(what) ? fileURLToPath(what) : what);
   return !!what;

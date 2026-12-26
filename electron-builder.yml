@@ -19,6 +19,11 @@ fileAssociations:
     description: Momentum Mod replay
     mimeType: application/x-momentum-replay
     role: Viewer
+# the links of the button on Momentum's website (extension/): macOS reads them from here, on Windows the app sets them itself (src/main.js)
+protocols:
+  - name: Surf replay
+    role: Viewer
+    schemes: [surfapp]
 linux:
   target: [AppImage, deb]
   # (Debian has another program called "surf")

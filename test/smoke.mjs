@@ -205,6 +205,14 @@ try {
     await until("the 3D view", () => page(`!!document.querySelector(".r3-stage canvas") && !document.querySelector(".rv-play").disabled`), 120000);
     await shoot("file");
   });
+  await step("the link of the button on Momentum's website", async () => {
+    await nav("maps");
+    await until("the maps", () => page(`location.pathname === "/surf/maps"`));
+    await app.evaluate(({ app }, link) => void app.emit("second-instance", {}, ["surf", link]), `surfapp://run/${HASH}`);
+    await until("its page", () => page(`location.pathname + location.search === "/replay/surf_surreal?run=${HASH}"`));
+    // (installed on Windows, the app says by itself that they're its links)
+    if (built && process.platform === "win32" && !(await app.evaluate(({ app }) => app.isDefaultProtocolClient("surfapp")))) throw new Error("windows doesn't know the app opens them");
+  });
   await step("the replays in the game's folder, a recap and a clip of its worst stage", async () => {
     writeFileSync(join(game, "momtv", "one.mtv"), readFileSync(join(data, "my run.mtv")));
     await nav("replays");
