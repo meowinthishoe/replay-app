@@ -6,7 +6,7 @@ import { pointsAt } from "/__app/both.js";
 import { $, ask, button, chip, choices, clock, day, el, fmt, many, mapLink, none, part, stored, watch } from "/__app/kit.js";
 import { SYS, SYS_NAMES } from "/__app/pbs.js";
 
-const say = (what = {}) => ask("/__app/before", what), SHOWN = 50, nobody = document.documentElement.dataset.app === "nobody";
+const say = (what = {}) => ask("/__app/before", what), SHOWN = 50, NEWEST = 12, nobody = document.documentElement.dataset.app === "nobody";
 const SORTS = { rank: (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity), points: (a, b) => worth(b) - worth(a), date: (a, b) => (b.date || 0) - (a.date || 0), map: (a, b) => (a.map < b.map ? -1 : 1) };
 // the points system that's shown: Momentum's two, and the one that's picked in my stats when that's one of ksf's
 const SYSTEMS = [...new Set([SYS, "mm", "mm2"])];
@@ -121,12 +121,28 @@ async function does(what, doing, done) {
   busy = false;
   buttons();
 }
+// the newest ones, and the one that's shown. The rest with a press
+let every = false;
+function few() {
+  const all = [...$("before-which").children], rest = every ? [] : all.filter((b, i) => i >= NEWEST && b.getAttribute("aria-pressed") !== "true");
+  for (const b of all) b.hidden = rest.includes(b);
+  $("before-rest").hidden = !rest.length;
+  $("before-rest").textContent = `[show ${fmt(rest.length)} more]`;
+}
+$("before-rest").addEventListener("click", () => {
+  const next = [...$("before-which").children].find((b) => b.hidden);
+  every = true;
+  few();
+  next?.focus({ preventScroll: true });
+});
 async function load(what) {
   const got = await say(what);
   ({ list, me, bin } = got);
   const names = list.map((l) => [l.name, named(l)]);
   choices($("before-which"), names, got.made || (list.some((l) => l.name === at) ? at : list[0]?.name), pick);
   $("before-all").hidden = !list.length;
+  $("before-count").textContent = `${fmt(list.length)} of the ${fmt(got.limit)} there can be`;
+  few();
   return got;
 }
 choices($("before-sort"), [["rank", "best places"], ["points", "most points"], ["date", "newest"], ["map", "map"]], sort, (k) => ((sort = k), drawMaps()));

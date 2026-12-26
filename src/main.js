@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
-import { Before } from "./before.js";
+import { Before, LIMIT } from "./before.js";
 import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
 import { isZone } from "./day.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
@@ -514,7 +514,7 @@ async function kept10({ make, update, remove, read, folder, load }) {
     if (filePaths[0]) ({ name: made, there } = await before.load(filePaths[0]));
   }
   if (remove) await shell.trashItem(before.path(remove));
-  return { list: await before.list(), made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
+  return { list: await before.list(), limit: LIMIT, made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
 }
 // my times on both games, for the one that's to be played (src/both.js)
 const onBoth = ({ game, map, again, sys }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", again: !!again, ...(/^(?:ksf1?|mm2)$/.test(sys) && { sys }), ...(typeof map === "string" && { map: map.toLowerCase() }) });

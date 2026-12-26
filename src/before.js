@@ -46,6 +46,7 @@ export function merged(was, now) {
   };
 }
 
+export const LIMIT = 100; // backups there can be. (none is ever deleted for a new one: that's mine to pick)
 const thing = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 // a backup's file → what's in it
 function parse(text) {
@@ -73,10 +74,15 @@ export class Before {
     });
     return { ...parse(text), name };
   }
+  #names() {
+    return readdir(this.dir).then((all) => all.filter((f) => NAME.test(f)), () => []);
+  }
+  async #room() {
+    if ((await this.#names()).length >= LIMIT) throw new Error(`there are ${LIMIT} backups already, the most there can be: delete one first`);
+  }
   // → [{ name, who, made, updated, maps, runs }], the newest first (damaged: true, when it can't be read)
   async list() {
-    const names = (await readdir(this.dir).catch(() => [])).filter((f) => NAME.test(f));
-    const all = await Promise.all(names.map((name) => this.read(name).then((d) => ({ name, who: d.who, made: d.made, updated: d.updated, maps: d.maps.length, runs: d.runs.length }), (err) => ({ name, damaged: err.message, made: 0 }))));
+    const all = await Promise.all((await this.#names()).map((name) => this.read(name).then((d) => ({ name, who: d.who, made: d.made, updated: d.updated, maps: d.maps.length, runs: d.runs.length }), (err) => ({ name, damaged: err.message, made: 0 }))));
     return all.sort((a, b) => b.made - a.made || (a.name < b.name ? 1 : -1));
   }
   // update: the name of the one to add what's new to, or null: a new one → its name
@@ -102,6 +108,7 @@ export class Before {
     }
     const same = (await this.list()).find((x) => !x.damaged && x.who.id === d.who.id && x.made === d.made && x.updated === d.updated);
     if (same) return { name: same.name, there: true };
+    await this.#room();
     // (its own name when it has one that's free: it has the day it was made in it)
     const own = basename(file), there = await readdir(this.dir).catch(() => []), name = NAME.test(own) && !there.includes(own) ? own : await this.#free(d.made);
     await this.#write(name, d);
@@ -110,6 +117,7 @@ export class Before {
   async #make(update) {
     const me = this.me();
     if (!me) throw new Error("say who you are first, in the settings");
+    if (!update) await this.#room();
     const was = update ? await this.read(update) : null;
     if (was && was.who.id !== me.id) throw new Error(`that backup is ${was.who.alias || "somebody else"}'s: make a new one`);
     const now = await this.shot();

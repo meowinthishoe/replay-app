@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Before, merged, shot, wiped } from "../src/before.js";
+import { Before, LIMIT, merged, shot, wiped } from "../src/before.js";
 import { Betas, Grab, listed } from "../src/grab.js";
 import { Library } from "../src/library.js";
 import { mtv } from "./library.test.mjs";
@@ -220,6 +220,27 @@ test("a backup from a file: put with the others under its own day, once, and onl
   await assert.rejects(b.load(put("a.json", { ...other, version: 2 })), /newer version/);
   for (const bad of [{ who: null }, { maps: [{}] }, { runs: [null] }, { points: null }, { made: "x" }]) await assert.rejects(b.load(put("a.json", { ...other, ...bad })), /damaged/);
   assert.deepEqual(readdirSync(at), before);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a hundred backups, and none of them goes for a new one", async () => {
+  const dir = temp(), at = join(dir, "here"), day = new Date(2026, 11, 26, 12).getTime();
+  let time = day, asked = 0;
+  const b = new Before({ dir: at, shot: async () => (asked++, snap([map(1, 50)], some(1))), me: () => ({ id: 7, alias: "bob" }), now: () => time++ });
+  for (let i = 0; i < LIMIT; i++) await b.make();
+  const names = readdirSync(at).sort(), first = "momentum stats 2026-12-26.json", copy = join(dir, "copy.json"), text = readFileSync(join(at, first), "utf8");
+  assert.equal(names.length, 100);
+  await assert.rejects(b.make(), /100 backups already.*delete one/);
+  assert.equal(asked, 100); // (said before momentum mod is asked)
+  writeFileSync(copy, text);
+  assert.deepEqual(await b.load(copy), { name: first, there: true });
+  writeFileSync(copy, JSON.stringify({ ...JSON.parse(text), made: 5 }));
+  await assert.rejects(b.load(copy), /delete one/);
+  assert.deepEqual(readdirSync(at).sort(), names);
+  // the ones there are can still be updated, and with one gone there's room
+  assert.equal(await b.make(first), first);
+  rmSync(join(at, names[5]));
+  assert.equal(await b.make(), names[5]);
   rmSync(dir, { recursive: true, force: true });
 });
 
