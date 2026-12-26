@@ -419,9 +419,19 @@ const recapRows = (run, pb, wr) => {
 function practiced(x) {
   if (Date.now() - x.done.at < 3600000) tell({ title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster", own: true });
 }
+// that map's page is open: again, where it was, unless something on it would be lost (src/rest.js)
+async function pageAfter(map) {
+  const wc = page?.webContents, there = () => decodeURIComponent(new URL(wc.getURL()).pathname).toLowerCase() === `/surf/map/${map.toLowerCase()}`;
+  try {
+    if (wc && !wc.isLoading() && there() && (await wc.executeJavaScript("window.appRest?.()")) && page?.webContents === wc && there()) wc.reload();
+  } catch {} // (closed meanwhile)
+}
 // the game has just saved a run of mine
 async function ran(run) {
   practice.check();
+  // (what's known about me is from before it now)
+  backend.job("ran", { map: run.map }).catch(() => {});
+  setTimeout(() => pageAfter(run.map), 8000).unref(); // (Momentum gets it from the game first)
   if (settings.get("alerts").runs === false) return;
   const d = await recapOf(run.id).catch(() => null), worst = d?.worst && d.rows[d.worst.i];
   tell({

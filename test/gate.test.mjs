@@ -41,13 +41,14 @@ function rig({ minute = 200, second = 20, takes = 50 } = {}) {
   return { ask: gate(fetch, { now: () => t, later }), run, seen, refused, use: (n) => ((start = t), (used = n)), clock: () => t };
 }
 
-test("300 requests at once: all answered, none refused, never too many a second", async () => {
+test("300 requests at once: all answered, only a few refused, never too many a second", async () => {
   const r = rig();
   let done = 0;
   for (let i = 0; i < 300; i++) r.ask(at(`u${i}`)).then((res) => res.ok && done++);
   await r.run(() => done === 300);
   assert.equal(done, 300);
-  assert.equal(r.refused.length, 0);
+  // (the few that try whether another of its servers has some left)
+  assert.ok(r.refused.length <= 25, `${r.refused.length} refused`);
   for (const s of r.seen) assert.ok(r.seen.filter((x) => x.at >= s.at && x.at < s.at + 1000).length <= 20);
 });
 
@@ -92,7 +93,7 @@ test("something else used the minute up: waits for the next one and asks again",
   r.ask(at("late")).then((x) => (res = x));
   await r.run(() => res);
   assert.equal(res.status, 200);
-  assert.equal(r.refused.length, 1);
+  assert.ok(r.refused.length <= 25, `${r.refused.length} refused`);
   assert.ok(r.clock() - t >= 59000 && r.clock() - t < 63000);
 });
 
@@ -120,6 +121,46 @@ test("answers that don't say what's left don't stop the queue for good", async (
     if (next) t = Math.max(t, next.at), next.fn();
   }
   assert.equal(n, 450);
+});
+
+test("one of Momentum's servers says no: what's on screen gets through on the other one, what nobody waits for doesn't ask", async () => {
+  let t = 1e12, turn = 0;
+  const due = [], asked = [], later = (fn, ms) => (due.push({ at: t + ms, fn }), due.at(-1));
+  // (every other request goes to the one that has none left for 45 seconds)
+  const ask = gate((url) => new Promise((resolve) => {
+    asked.push(url);
+    const no = turn++ % 2 === 0;
+    later(() => resolve(new Response(no ? null : "{}", no ? { status: 429, headers: { "retry-after-long": "45" } } : { headers: { "x-ratelimit-remaining-long": "190", "x-ratelimit-reset-long": "55" } })), 100);
+  }), { now: () => t, later });
+  const run = async (until) => {
+    for (let i = 0; i < 20000 && !until(); i++) {
+      await new Promise((r) => setImmediate(r));
+      due.sort((a, b) => a.at - b.at);
+      const next = due.shift();
+      if (next) (t = Math.max(t, next.at)), next.fn();
+    }
+  };
+  let front = 0, quiet = 0, last = 0;
+  ask(at("first")).then(() => front++);
+  await run(() => front === 1);
+  background.run(true, () => ask(at("quiet")).then(() => quiet++));
+  for (let i = 0; i < 4; i++) ask(at(`click${i}`)).then(() => (front++, (last = t)));
+  await run(() => front === 5);
+  assert.ok(last - 1e12 < 8000, `took ${last - 1e12} ms`);
+  await run(() => asked.includes(at("quiet")));
+  assert.ok(t - 1e12 >= 45000, "not before the minute is over");
+});
+
+test("a minute that's really used up: what's on screen is only tried a few times until it's over", async () => {
+  const r = rig();
+  r.use(200);
+  let done = 0;
+  for (let i = 0; i < 5; i++) r.ask(at(`a${i}`)).then((res) => res.ok && done++);
+  const from = r.clock();
+  await r.run(() => done === 5);
+  assert.equal(done, 5);
+  assert.ok(r.clock() - from < 63000, `${r.clock() - from} ms`);
+  assert.ok(r.refused.length <= 25, `${r.refused.length} refused`);
 });
 
 test("a connection that breaks off is asked once more for who's waiting, and not for what nobody waits for", async () => {

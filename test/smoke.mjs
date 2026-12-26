@@ -212,7 +212,7 @@ try {
     // (somebody else's when it isn't the owner's: those have no recap)
     if (!(await page(`document.querySelectorAll(".lib-do .more").length > 1`))) return;
     await page(`document.querySelectorAll(".lib-do .more")[1].click()`);
-    await until("its recap", () => page(`document.querySelectorAll(".lib-table tbody tr").length > 1`));
+    await until("its recap", () => page(`document.querySelectorAll(".lib-table tbody tr").length > 1`), 120000); // (my ranks can have used up Momentum's minute)
     await shoot("recap");
     if (!(await page(`document.querySelectorAll("#recap .mm-vs-go").length > 1`))) return;
     await page(`document.querySelector("#recap .mm-vs-go").click()`);
