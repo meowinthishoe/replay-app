@@ -17,7 +17,7 @@ export function shot({ runs, betas = [], mine, every, old = null }) {
   return {
     stats: mine.stats || null,
     // (ranks that aren't in yet: how many)
-    pending: (mine.pending || 0) + (mine.wrPending || 0),
+    pending: (mine.pending || 0) + (mine.wrPending || 0) + (mine.placesPending || 0),
     points: Object.fromEntries(Object.entries(by).map(([sys, p]) => [sys, { total: p.total, history: days(old?.points?.by?.[sys]?.history, p.history) }])),
     maps: every.maps.map((m) => ({ id: m.mapID, map: m.map, tier: m.tier, status: m.status || null, time: ms(secsOf(m.time)), rank: m.rank ?? null, total: m.total ?? null, group: m.group ?? null, wrDiff: m.wrDiff == null ? null : ms(secsOf(m.wrDiff)), date: m.date ?? null, points: m.pointsBy || null })),
     runs: [...new Map([...runs.map((r) => [r.id, r.map, r.track, r.time, r.date]), ...betas.filter((r) => !r.style).map((r) => [r.id, r.map, trackOf(r), Math.round(r.time * 1e5) / 1e5, Date.parse(r.createdAt)])].map((r) => [r[0], r])).values()].sort((a, b) => b[4] - a[4]),

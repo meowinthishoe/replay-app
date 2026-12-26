@@ -76,6 +76,21 @@ test("more points on momentum: places to climb within the effort, and new maps a
   assert.deepEqual(got("ksf", "normal"), { surf_a: 70, surf_c: 78 });
   assert.match(onMomentum(rec, climb, "mm", "normal")[0].why, /^1\.000 s faster is #98, from #200$/);
   assert.deepEqual(onMomentum(null, null, "mm", "push"), []);
+  // (momentum v2: the same, from its own list of new maps, and a beta map gives nothing)
+  const v2 = { skill: { level: 3 }, mm2New: { level: [{ map: "surf_e", tier: 3, pointsBy: { mm2: 120 }, likely: { rank: 1234 } }] }, mmNew: { beta: [{ map: "surf_f", tier: 1, status: "beta", pointsBy: { mm: 900, mm2: 0 }, likely: { rank: 400, total: 1000 } }] } };
+  const pbs = Array.from({ length: 20 }, (_, i) => ({ map: `surf_${i}`, tier: 1, rank: (i + 1) * 10, total: 1000 }));
+  assert.deepEqual(onMomentum(v2, climb, "mm2", "easy", pbs).map((x) => [x.key, x.gain]), [["surf_a", 30], ["surf_e", 120]]);
+});
+
+test("momentum v2: the numbers from momentum's own guide to it, and what finishing a map brings", () => {
+  const at = (ranks, total, tier) => ranks.map((r) => pointsAt(r, total, "mm2", { tier }));
+  assert.deepEqual(at([1, 2, 3, 5, 10, 50, 100, 250, 500, 1000], 1000, 1), [2796, 1958, 1587, 1215, 840, 340, 222, 117, 64, 26]);
+  assert.deepEqual(at([1, 2, 10, 50, 100, 295], 295, 4), [4010, 2780, 1140, 406, 233, 57]);
+  assert.equal(pointsAt(1, 1000, "mm2", { tier: 1, status: "beta" }), 0);
+  // (a first finish: all of it, without ksf's points for finishing on top)
+  const d = { rank: 50, total: 295, wr: 40, mine: null, tier: 4, status: null };
+  assert.equal(onMm(50, d, "mm2", 70).gain, 406);
+  assert.equal(onMm(50, { ...d, mine: { rank: 100, time: 60 } }, "mm2", 70).gain, 406 - 233);
 });
 
 test("the three kinds of plan aren't the same one: new maps go by my usual, my good or my best runs", () => {
@@ -208,11 +223,13 @@ test("what a place on momentum gives is what the site says", async () => {
   try {
     const { default: surf } = await import("../site/api/surf.js"), d = JSON.parse(await new Promise((ok) => surf({ url: "/api/surf?recommend=", method: "GET", headers: {} }, { setHeader() {}, end: (b) => ok(String(b)) })));
     for (const { likely: l } of [...d.next.level, ...d.next.harder, ...Object.values(d.mmNew).flat()]) assert.equal(pointsAt(l.rank, l.total, "mm"), l.pointsBy.mm, `#${l.rank} of ${l.total}`);
+    // (momentum v2's have the points for finishing the map in them)
+    for (const m of [...d.next.level, ...d.next.harder, ...Object.values(d.mmNew).flat(), ...Object.values(d.mm2New).flat()]) assert.equal(pointsAt(m.likely.rank, m.likely.total, "mm2", m), m.pointsBy.mm2, `${m.map}, #${m.likely.rank} of ${m.likely.total}`);
     assert.ok(d.improve.length > 2);
     for (const m of d.improve) assert.equal(groupAt(m.rank, m.total), m.group);
     // (v1 goes by the map: close is enough)
-    for (const m of d.improve) for (const [sys, off] of [["mm", 0], ["ksf", 0], ["ksf1", 0.3]]) {
-      const gain = Math.max(0, pointsAt(m.target.rank, m.total, sys) - pointsAt(m.rank, m.total, sys));
+    for (const m of d.improve) for (const [sys, off] of [["mm", 0], ["mm2", 0], ["ksf", 0], ["ksf1", 0.3]]) {
+      const gain = Math.max(0, pointsAt(m.target.rank, m.total, sys, m) - pointsAt(m.rank, m.total, sys, m));
       assert.ok(Math.abs(gain - m.gainBy[sys]) <= off * m.gainBy[sys] + 1e-9, `#${m.rank} to #${m.target.rank} of ${m.total} (${sys}): ${gain}, not ${m.gainBy[sys]}`);
     }
   } finally {

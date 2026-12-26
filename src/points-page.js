@@ -34,13 +34,14 @@ const got = {}, once = (k) => (got[k] ??= FROM[k]("").catch((err) => {
   throw err;
 }));
 // (without the other game's times there's still a plan)
-const both = (game, again) => ask("/__app/both", { game, again: !!again }).catch(() => ({ rows: [], failed: true }));
+const OWN = /^mm/.test(SYS); // one of Momentum's own points systems
+const both = (game, again) => ask("/__app/both", { game, sys: SYS, again: !!again }).catch(() => ({ rows: [], failed: true }));
 // again: "&again=1" for what's there now, not an answer from a few minutes ago (src/answers.js)
 const FROM = {
   momentum: async (again) => {
-    const [rec, climb, mine, every, times] = await Promise.all([ask(`/api/surf?recommend=${again}`), SYS === "mm" ? ask(`/api/surf?recommend=&mm=1${again}`).catch(none) : null, ask(`/api/surf${again.replace("&", "?")}`).catch(none), ask(`/api/surf?all=1${again}`).catch(none), both("momentum", again)]);
+    const [rec, climb, mine, every, times] = await Promise.all([ask(`/api/surf?recommend=${again}`), OWN ? ask(`/api/surf?recommend=&mm=${SYS === "mm2" ? 2 : 1}${again}`).catch(none) : null, ask(`/api/surf${again.replace("&", "?")}`).catch(none), ask(`/api/surf?all=1${again}`).catch(none), both("momentum", again)]);
     const p = mine?.momentum?.points, other = fromKsf(times.rows, SYS, times.finish);
-    return { pending: Math.max(rec.pending || 0, climb?.pending || 0), other, failed: times.failed, all: (e) => withOther(onMomentum(rec, climb, SYS, e, every?.momentum?.maps || []), other), now: (SYS === "ksf" ? p : p?.by?.[SYS])?.total ?? null, missing: SYS === "mm" && !climb };
+    return { pending: Math.max(rec.pending || 0, climb?.pending || 0), other, failed: times.failed, all: (e) => withOther(onMomentum(rec, climb, SYS, e, every?.momentum?.maps || []), other), now: (SYS === "ksf" ? p : p?.by?.[SYS])?.total ?? null, missing: OWN && !climb };
   },
   ksf: async (again) => {
     const [d, mine, times] = await Promise.all([again ? ask(`/api/surf?ksf-records=${again}`).then((a) => (a?.maps ? a : null), none) : ksfRecords(), ask(`/api/surf${again.replace("&", "?")}`).catch(none), both("ksf", again)]);

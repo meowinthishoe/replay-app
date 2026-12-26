@@ -4,6 +4,7 @@
 // ksf.surf, the app's own database), never on the site.
 import { GAMES, keyOf, steam64 } from "./following.js";
 import { clock } from "./clock.js";
+import { pointsIn } from "./pace.js";
 import { friendsOn, joinable } from "./servers.js";
 import { dayOf, streakOf } from "./session.js";
 
@@ -40,7 +41,7 @@ export function goalDone(g, answers, mine, sys = "mm") {
 export function goalCount(g, mine, sys = "mm") {
   const m = mine?.momentum;
   if (!m || m.error || m.pending > 0) return null;
-  const n = g.kind === "maps" ? m.stats?.mapsCompleted : m.points?.partial ? null : (sys === "ksf" ? m.points : m.points?.by?.[sys])?.total;
+  const n = g.kind === "maps" ? m.stats?.mapsCompleted : pointsIn(mine, sys)?.total;
   return typeof n === "number" ? n : null;
 }
 

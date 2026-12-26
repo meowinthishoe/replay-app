@@ -60,8 +60,8 @@ export function onMomentum(mine, maps) {
 export const onKsf = (d, site) => d.maps.filter((m) => m.time).map((m) => ({ map: m.map, tier: m.tier ?? null, kind: m.linear ? "linear" : "staged", secs: secsOf(m.time), wr: m.wr || null, date: m.date || null, label: m.label === "rank 1" ? "wr" : m.label, level: ksfLevel(m, site), points: m.points ?? null, m })).filter((r) => r.level != null);
 
 // what a pb would give if it was that good. sys: Momentum's points system, or none: ksf's points
-const worth = (r, level, sys) => (sys ? pointsAt(rankAt(level, r.total), r.total, sys) : ksfPoints(level < 1 ? "top 10" : name(level)));
-const now = (r, sys) => (sys ? pointsAt(r.rank, r.total, sys) : r.points ?? ksfPoints(r.label));
+const worth = (r, level, sys) => (sys ? pointsAt(rankAt(level, r.total), r.total, sys, r) : ksfPoints(level < 1 ? "top 10" : name(level)));
+const now = (r, sys) => (sys ? pointsAt(r.rank, r.total, sys, r) : r.points ?? ksfPoints(r.label));
 
 // ── what I'm good at ──
 const LONG = [[60, "short maps", "the record is under a minute"], [120, "medium maps", "the record is one to two minutes"], [Infinity, "long maps", "the record is over two minutes"]];

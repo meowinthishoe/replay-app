@@ -45,7 +45,7 @@ function letterOf(map, num2, tier) {
   const t = Number(tier);
   return Number.isInteger(t) && t >= 1 ? MOMENTUM_LETTER[Math.min(10, t)] : "?";
 }
-var SYSTEMS = ["ksf", "ksf1", "mm"];
+var SYSTEMS = ["ksf", "ksf1", "mm", "mm2"];
 var sysOf = (sys) => SYSTEMS.includes(sys) ? sys : SYSTEMS[0];
 var KSF_TOP10 = [1e4, 7e3, 5e3, 3700, 3e3, 2400, 1900, 1500, 1200, 1e3];
 var KSF_GROUPS = { g1: 250, g2: 150, g3: 80, g4: 40, g5: 20, g6: 10 };
@@ -65,7 +65,28 @@ function mmRankXp(rank, total) {
   }
   return { formula, place: 0, group: null };
 }
-function placeOf(map, rank, group, total, sys) {
+var MM2 = { b: 1.293, alpha: 0.34, gamma: 0.5, m: 0.1, p: 264.45, stages: 0.5, bonuses: 0.25 };
+function mm2Points(rank, total, tier, weight = 1) {
+  if (!(rank >= 1)) return 0;
+  const n = Math.max(Number(total) || rank, rank);
+  const t = MM2.p * MM2.b ** (tierNum(tier) - 1);
+  const last = n ** -MM2.gamma;
+  const share2 = n <= 1 ? 1 : Math.min(1, Math.max(0, (rank ** -MM2.gamma - last) / (1 - last)));
+  return Math.max(1, Math.round(t * n ** MM2.alpha * share2 * weight + MM2.m * t * weight));
+}
+var mm2Finish = (tier) => Math.round(MM2.m * MM2.p * MM2.b ** (tierNum(tier) - 1));
+function mm2Tracks(r) {
+  const out = { stages: 0, stageCount: 0, bonuses: 0, bonusCount: 0 };
+  for (const b of r.boards || []) {
+    if (!(b.rank >= 1)) continue;
+    const [k, count] = b.type === 1 ? ["stages", "stageCount"] : ["bonuses", "bonusCount"];
+    out[k] += mm2Points(b.rank, b.total, b.type === 1 ? r.tier : b.tier, MM2[k] / Math.max(1, b.of || 1));
+    out[count]++;
+  }
+  return out;
+}
+function placeOf(map, rank, group, total, sys, tier) {
+  if (sys === "mm2") return rank >= 1 ? mm2Points(rank, total, tier) - mm2Finish(tier) : 0;
   if (sys === "mm") {
     const x = mmRankXp(rank, total);
     return x.formula + x.place;
@@ -77,6 +98,11 @@ function placeOf(map, rank, group, total, sys) {
 }
 function pointsParts(r, sys = SYSTEMS[0]) {
   sys = sysOf(sys);
+  if (sys === "mm2") {
+    const on = counts(r, sys);
+    const none = { stages: 0, stageCount: 0, bonuses: 0, bonusCount: 0 };
+    return { system: sys, finish: on ? mm2Finish(r.tier) : 0, place: on ? placeOf(r.map, r.rank, r.group, r.total, sys, r.tier) : 0, ...on ? mm2Tracks(r) : none, wrcp: 0, wrcpCount: 0, wrb: 0, wrbCount: 0 };
+  }
   if (sys === "mm") {
     const x = counts(r, sys) ? mmRankXp(r.rank, r.total) : { formula: 0, place: 0, group: null };
     const on = counts(r, sys);
@@ -93,6 +119,10 @@ function wrPoints(r, sys) {
 }
 function recordPoints(r, sys = SYSTEMS[0]) {
   sys = sysOf(sys);
+  if (sys === "mm2") {
+    const p = pointsParts(r, sys);
+    return p.finish + p.place + p.stages + p.bonuses;
+  }
   if (sys === "mm") {
     if (!counts(r, sys)) return 0;
     const x = mmRankXp(r.rank, r.total);
@@ -102,11 +132,16 @@ function recordPoints(r, sys = SYSTEMS[0]) {
   const wrs = wrPoints(r, sys);
   return byTier(FINISH, r.tier) + (r.stages || 0) * tierNum(r.tier) + bonuses + wrs.wrcp + wrs.wrb + placeOf(r.map, r.rank, r.group, r.total, sys);
 }
-function placePoints(map, rank, group, sys = SYSTEMS[0], total = null) {
-  return Math.round(placeOf(map, rank, group, total, sysOf(sys)));
+function placePoints(map, rank, group, sys = SYSTEMS[0], total = null, { tier = null, status = null } = {}) {
+  sys = sysOf(sys);
+  return sys === "mm2" && status ? 0 : Math.round(placeOf(map, rank, group, total, sys, tier));
 }
-var finishPoints = (tier, sys = SYSTEMS[0]) => sysOf(sys) === "mm" ? 0 : byTier(FINISH, tier);
-var counts = (r) => r.rank != null;
+function finishPoints(tier, sys = SYSTEMS[0], { status = null } = {}) {
+  sys = sysOf(sys);
+  if (sys === "mm2") return status ? 0 : mm2Finish(tier);
+  return sys === "mm" ? 0 : byTier(FINISH, tier);
+}
+var counts = (r, sys = SYSTEMS[0]) => r.rank != null && !(sys === "mm2" && r.status);
 var totalPoints = (records, sys = SYSTEMS[0]) => Math.round(records.filter((r) => counts(r, sys)).reduce((s, r) => s + recordPoints(r, sys), 0));
 var bySystem = (fn) => Object.fromEntries(SYSTEMS.map((s) => [s, fn(s)]));
 var pointsBy = (r) => Object.fromEntries(SYSTEMS.map((s) => [s, counts(r, s) ? Math.round(recordPoints(r, s)) : null]));
@@ -166,10 +201,11 @@ function estimateHistory(records, sys = SYSTEMS[0], until, days = 1100, firsts =
   return out;
 }
 var placeLabel = (r) => r.rank === 1 ? "wr" : r.rank >= 2 && r.rank <= 10 ? `rank ${r.rank}` : r.group || "no group";
+var trackTime = (r) => Math.round((r.boards || []).reduce((s, b) => s + (b.time || 0), 0) * 1e3);
 function pointsSnapshot(records, t = Date.now(), sys = SYSTEMS[0]) {
   const m = {};
   for (const r of records) {
-    if (counts(r, sys) && r.mapID != null) m[r.mapID] = [Math.round(recordPoints(r, sys)), placeLabel(r), r.map, r.stages || 0, (r.bonuses || []).length, (r.stageWrs || 0) + (r.bonusWrs || 0), r.status || null];
+    if (counts(r, sys) && r.mapID != null) m[r.mapID] = [Math.round(recordPoints(r, sys)), placeLabel(r), r.map, r.stages || 0, (r.bonuses || []).length, (r.stageWrs || 0) + (r.bonusWrs || 0), r.status || null, ...sys === "mm2" ? [trackTime(r)] : []];
   }
   return { t, m };
 }
@@ -189,8 +225,8 @@ function pointsChanges(records, snap, diff, sys = SYSTEMS[0], start = null) {
   let resetOut = 0;
   const resets = [];
   for (const id of /* @__PURE__ */ new Set([...Object.keys(snap.m), ...Object.keys(now)])) {
-    const [was = 0, from = null, name, wasStages = 0, wasBonuses = 0, wasWrs] = snap.m[id] || [];
-    const [is = 0, to = null, name2, stages = 0, bonuses = 0, wrs = 0, status = null] = now[id] || [];
+    const [was = 0, from = null, name, wasStages = 0, wasBonuses = 0, wasWrs, , wasTime] = snap.m[id] || [];
+    const [is = 0, to = null, name2, stages = 0, bonuses = 0, wrs = 0, status = null, time] = now[id] || [];
     const at = dates.get(id);
     const reset = now[id] ? leaderboardReset(recs.get(id), snap.m[id], snap.t) : null;
     if (reset) {
@@ -208,7 +244,7 @@ function pointsChanges(records, snap, diff, sys = SYSTEMS[0], start = null) {
       skipped += is - was;
       continue;
     }
-    const mine2 = !!now[id] && (dates.get(id) > snap.t || stages > wasStages || bonuses > wasBonuses || wasWrs != null && wrs > wasWrs);
+    const mine2 = !!now[id] && (dates.get(id) > snap.t || stages > wasStages || bonuses > wasBonuses || wasWrs != null && wrs > wasWrs || wasTime != null && time !== wasTime);
     changes.push({ map: name2 || name || `map ${id}`, from, to, points: is - was, mine: mine2 });
   }
   const mine = changes.filter((c) => c.mine).reduce((s, c) => s + c.points, 0);
@@ -760,7 +796,7 @@ var NEW_MAP_MS = 14 * 24 * 60 * 60 * 1e3;
 var isNewMap = (e, now = Date.now()) => !!(e?.beta || e?.approved && now - e.approved < NEW_MAP_MS);
 var rankMaxAge = (e, now = Date.now()) => isNewMap(e, now) ? NEW_MAP_STALE_MS : RANK_STALE_MS;
 var SURF = 1;
-var POINTS_HISTORY = { ksf: "points4", ksf1: "points3", mm: "mmxp1" };
+var POINTS_HISTORY = { ksf: "points4", ksf1: "points3", mm: "mmxp1", mm2: "mmrp3" };
 var POINTS_MAPS_DAYS = 9;
 var POINTS_MAPS_KEEP = 37;
 var POINTS_HOURS_KEEP = 48;
@@ -912,13 +948,14 @@ function groupRange(group, total) {
   const i = Number(group[1]) - 1;
   return [(i ? ends[i - 1] : 10) + 1, ends[i]];
 }
-function withTracks(r, store, tracks, wrs = null) {
+function withTracks(r, store, tracks, wrs = null, boards2 = null) {
   const [stages = 0, bonuses = []] = tracks?.[r.mapID] || [];
   const tiers = store.get(r.mapID)?.bonusTiers || {};
   const list = Array.isArray(bonuses) ? bonuses.map((n) => ({ num: n, tier: tiers[n] ?? null })) : Array.from({ length: Number(bonuses) || 0 }, () => ({ num: null, tier: null }));
   const [stageWrs = 0, bonusWrs = 0] = wrs?.[r.mapID] || [];
-  return { ...r, stages, bonuses: list, stageWrs, bonusWrs };
+  return { ...r, stages, bonuses: list, stageWrs, bonusWrs, boards: boards2?.[r.mapID] || [] };
 }
+var TRACK_PLACE_STALE_MS = 7 * 24 * 60 * 60 * 1e3;
 var TRACK_WR_STEP = 20;
 var TRACK_WR_NEW = 80;
 var trackField = (r) => `${r.mapID}:${r.trackType}:${r.trackNum}`;
@@ -942,20 +979,52 @@ function trackWrCounts(saved) {
   }
   return out;
 }
+function trackBoards(saved) {
+  const out = {};
+  for (const [f, e] of Object.entries(saved || {})) {
+    const [mapID, type] = f.split(":").map(Number);
+    if (!(e?.r >= 1) || !e.of || !(type === 1 || type === 2)) continue;
+    (out[mapID] ||= []).push({ type, rank: e.r, total: e.n, of: e.of, tier: e.tier ?? null, time: e.t });
+  }
+  return out;
+}
+var placeless = (saved) => Object.entries(saved || {}).filter(([f, e]) => f !== "_pending" && e && !("r" in e)).length;
+function trackScoring(stats, trackType, trackNum) {
+  const all = (stats || []).filter((x) => x?.leaderboard?.gamemode === SURF && x.leaderboard.style === 0 && x.leaderboard.trackType === trackType);
+  const it = all.find((x) => x.leaderboard.trackNum === trackNum);
+  if (!it) return null;
+  const ranked = all.filter((x) => x.leaderboard.type === 0);
+  return { n: it.totalRuns ?? 0, of: it.leaderboard.type === 0 ? (trackType === 1 ? all : ranked).length : 0, ...trackType === 2 ? { tier: it.leaderboard.tier ?? null } : {} };
+}
 var trackPBs = (runs) => runs.filter((r) => r.gamemode === SURF && r.style === 0 && (r.trackType === 1 || r.trackType === 2));
 async function trackWrStep(db, key, userID, limit, runs, saved, until, ttl, most = TRACK_WR_STEP) {
   const list = trackPBs(runs);
   const now = Date.now();
   const isNew = (r) => saved[trackField(r)]?.t !== r.time;
-  const news = list.filter(isNew).length;
-  const due = list.filter((r) => isNew(r) || saved[trackField(r)].wr && now - (saved[trackField(r)].at || 0) > RANK_STALE_MS).sort((a, b) => isNew(b) - isNew(a)).slice(0, Math.max(TRACK_WR_STEP, Math.min(news, most)));
+  const age = (r) => now - (saved[trackField(r)].at || 0);
+  const turn = (r) => {
+    const e = saved[trackField(r)];
+    if (isNew(r)) return 0;
+    if (!("r" in e)) return 1;
+    return e.wr && age(r) > RANK_STALE_MS || age(r) > TRACK_PLACE_STALE_MS ? 2 : null;
+  };
+  const turns = list.map((r) => [r, turn(r)]).filter(([, n]) => n != null).sort((a, b) => a[1] - b[1]);
+  const news = turns.filter(([, n]) => n < 2).length;
+  const due = turns.slice(0, Math.max(TRACK_WR_STEP, Math.min(news, most))).map(([r]) => r);
   const found = [];
+  const stats = /* @__PURE__ */ new Map();
+  const statsOf = (id) => {
+    if (!stats.has(id)) stats.set(id, limit(() => get(`${MOMENTUM_API}/maps/${id}/leaderboardStats`)).then((d) => Array.isArray(d) ? d : null).catch((err) => err?.status === 403 || err?.status === 404 ? [] : null));
+    return stats.get(id);
+  };
   for (let i = 0; i < due.length && Date.now() < until && boardRoom() > 0; i += STEP_AT_ONCE) {
     await Promise.all(due.slice(i, i + STEP_AT_ONCE).map(async (r) => {
-      const d = await limit(() => get(`${MOMENTUM_API}/maps/${r.mapID}/leaderboard?gamemode=${r.gamemode}&trackType=${r.trackType}&trackNum=${r.trackNum}&style=0&take=1`)).catch(() => null);
-      const top = d?.data?.[0];
-      if (!d || top && typeof top.userID !== "number") return;
-      const e = { t: r.time, wr: top?.userID === Number(userID) ? 1 : 0, at: Date.now() };
+      const [d, all] = await Promise.all([limit(() => get(`${MOMENTUM_API}/maps/${r.mapID}/leaderboard?gamemode=${r.gamemode}&trackType=${r.trackType}&trackNum=${r.trackNum}&style=0&userIDs=${userID}`)).catch(() => null), statsOf(r.mapID)]);
+      const mine = d?.data?.[0];
+      if (!Array.isArray(d?.data) || mine && typeof mine.rank !== "number") return;
+      const board = all && trackScoring(all, r.trackType, r.trackNum);
+      const place = all ? { r: board && mine ? mine.rank : null, ...board } : {};
+      const e = { t: r.time, wr: mine?.rank === 1 ? 1 : 0, at: Date.now(), ...place };
       saved[trackField(r)] = e;
       found.push([trackField(r), JSON.stringify(e)]);
     }));
@@ -1265,6 +1334,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const trackWr = parseTrackWrs(saved?.[4 + SYSTEMS.length * 2]);
   let wrPending = Number(trackWr._pending) || 0;
   delete trackWr._pending;
+  let placesPending = placeless(trackWr);
   const newest = distinctMaps([...pbs?.data || keptPBs || [], ...betaList].sort(byNewest));
   const changed = [];
   const keepEntries = async (list, tracksAt, wrsAt) => {
@@ -1329,7 +1399,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
       const todo = every.filter((r) => !fresh(store.get(r.mapID), r, guest ? RANK_STALE_MS : rankMaxAge(store.get(r.mapID)))).sort((a, b) => (looked(a) ? 1 : 0) - (looked(b) ? 1 : 0)).slice(0, guest && !step ? 0 : step ? Math.max(STEP_MAPS, Math.min(every.filter((r) => !looked(r)).length, STEP_NEW_MAPS)) : STEP_MAPS);
       const started = Date.now();
       const checkWrs = full?.complete && !(guest && !step);
-      const wrFirst2 = checkWrs && wrPending > 0 && todo.every(looked);
+      const wrFirst2 = checkWrs && (wrPending > 0 || placesPending > 0) && todo.every(looked);
       const wrMost = step ? TRACK_WR_NEW : TRACK_WR_STEP;
       if (wrFirst2) wrPending = await trackWrStep(db, key, userID, limit, full, trackWr, started + STEP_BUDGET_MS, ttl, wrMost);
       let at = 0;
@@ -1360,15 +1430,19 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const keptNow = keptRecords(kept, store);
   const records = [...ranked.map(toRecord), ...keptNow.map((x) => x.rec)];
   const wrs = trackWrCounts(trackWr);
+  const boards2 = trackBoards(trackWr);
+  placesPending = placeless(trackWr);
   const keptScored = new Map(keptNow.map((x) => [x.rec, x.scored]));
-  const scored = records.map((r) => keptScored.get(r) || withTracks(r, store, tracks, wrs));
+  const scored = records.map((r) => keptScored.get(r) || withTracks(r, store, tracks, wrs, boards2));
   const pointsOf = new Map(scored.map((r) => [r.mapID, Math.round(recordPoints(r))]));
   const partsOf = new Map(scored.map((r) => [r.mapID, pointsParts(r)]));
   const bySysOf = new Map(scored.map((r) => [r.mapID, pointsBy(r)]));
+  const mm2Of = new Map(scored.filter((r) => counts(r, "mm2")).map((r) => [r.mapID, pointsParts(r, "mm2")]));
   const withPoints = (rec, id) => {
     rec.points = pointsOf.get(id) ?? null;
     rec.pointsParts = partsOf.get(id) ?? null;
     if (bySysOf.has(id)) rec.pointsBy = bySysOf.get(id);
+    if (mm2Of.has(id)) rec.mm2Parts = mm2Of.get(id);
     return rec;
   };
   records.forEach((r) => withPoints(r, r.mapID));
@@ -1393,6 +1467,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const tiersKnown = ranked.every((e) => e.bonusTiers);
   const today = dayKey(Date.now());
   const savesToday = !!(db && !guest && keptRaw && known && !pending && !wrPending && records.length && tiersKnown);
+  const savesSys = (sys) => savesToday && !(sys === "mm2" && placesPending);
   const saves = [];
   const sysPoints = {};
   const filled = {};
@@ -1419,7 +1494,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
   const mmFix = db && !guest ? mmUncounted(scored, mmFrom) : null;
   const bonusFrom = Number(saved?.[6 + SYSTEMS.length * 3]) || Infinity;
   const tiersFrom = Number(saved?.[7 + SYSTEMS.length * 3]) || Infinity;
-  const bonusFix = db && !guest ? Object.fromEntries(SYSTEMS.map((sys) => [sys, oldBonuses(scored, tiersFrom, sys === "mm" ? { counted: bonusFrom, lateFrom: mmFrom } : {})])) : null;
+  const bonusFix = db && !guest ? Object.fromEntries(SYSTEMS.map((sys) => [sys, oldBonuses(sys === "mm2" ? [] : scored, tiersFrom, sys === "mm" ? { counted: bonusFrom, lateFrom: mmFrom } : {})])) : null;
   if (bonusFix && savesToday && bonusFrom === Infinity) saves.push(["SET", `${key}:${POINTS_HISTORY.mm}:bonuses`, String(Date.now()), "NX"]);
   if (bonusFix && savesToday && tiersFrom === Infinity) saves.push(["SET", `${key}:${POINTS_HISTORY.mm}:ksftiers`, String(Date.now()), "NX"]);
   const ksfHad = {};
@@ -1470,7 +1545,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     const total2 = totalPoints(scored, sys);
     const name = POINTS_HISTORY[sys];
     const real = Object.keys(history).filter((d) => !est || d > est);
-    if (savesToday && (fill || !est && !real.some((d) => d !== today))) {
+    if (savesSys(sys) && (fill || !est && !real.some((d) => d !== today))) {
       const until = real.sort()[0] || today;
       firsts ||= await firstFinishes(userID, limit, guest ? null : env);
       const guess = estimateHistory(scored, sys, until, POINTS_CHART_DAYS, firsts);
@@ -1482,14 +1557,14 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
       saves.push(...stale.length ? [["HDEL", `${key}:${name}`, ...stale]] : [], ...days.length ? [["HSET", `${key}:${name}`, ...days.flatMap((d) => [d, String(guess[d])]), "est", est, "tiers", est, ...sys === "mm" ? ["whole", est] : []]] : fill ? [["HDEL", `${key}:${name}`, "est"]] : []);
       filled[sys] = days.length;
     }
-    if (savesToday) {
+    if (savesSys(sys)) {
       const old = Array.from({ length: 30 }, (_, k) => dayKey(Date.now() - (POINTS_MAPS_KEEP + 1 + k) * DAY2));
       const snap = JSON.stringify(pointsSnapshot(scored, Date.now(), sys));
       const hour = hourKey(Date.now());
       const oldHours = Array.from({ length: 24 }, (_, k) => hourKey(Date.now() - (POINTS_HOURS_KEEP + 1 + k) * HOUR2));
       saves.push(["HSET", `${key}:${name}`, today, String(total2)], ["HSET", `${key}:${name}:maps`, today, snap], ["HDEL", `${key}:${name}:maps`, ...old], ["HSET", `${key}:${name}:hours`, hour, `${Date.now()}:${total2}`], ["HSET", `${key}:${name}:hourmaps`, hour, snap], ["HDEL", `${key}:${name}:hours`, ...oldHours], ["HDEL", `${key}:${name}:hourmaps`, ...oldHours], ["EXPIRE", `${key}:${name}:hours`, String(3 * 24 * 60 * 60)], ["EXPIRE", `${key}:${name}:hourmaps`, String(3 * 24 * 60 * 60)]);
     }
-    sysPoints[sys] = { total: total2, gained: pointsGained(scored, total2, history, Date.now(), mapsHistory, sys, est, dayBases[sys]), estUntil: est, snaps: Object.entries(mapsHistory).filter(([d, x]) => d >= dayKey(Date.now() - POINTS_MAPS_DAYS * DAY2) && x?.t && x.m).map(([, x]) => x).sort((a, b) => a.t - b.t), ...withHistory && !guest ? { history: historyList(savesToday ? { ...history, [today]: total2 } : history) } : {} };
+    sysPoints[sys] = { total: total2, gained: pointsGained(scored, total2, history, Date.now(), mapsHistory, sys, est, dayBases[sys]), estUntil: est, ...sys === "mm2" && placesPending ? { partial: true } : {}, snaps: Object.entries(mapsHistory).filter(([d, x]) => d >= dayKey(Date.now() - POINTS_MAPS_DAYS * DAY2) && x?.t && x.m).map(([, x]) => x).sort((a, b) => a.t - b.t), ...withHistory && !guest ? { history: historyList(savesSys(sys) ? { ...history, [today]: total2 } : history) } : {} };
   }
   if (pending && !ranked.length) for (const x of Object.values(sysPoints)) Object.assign(x, { total: null, gained: null });
   if (saves.length) await pipeline(db, saves).catch(() => {
@@ -1546,7 +1621,7 @@ async function getMomentum(env = {}, { step = false, guest = false, limit = limi
     if (g?.estimate) r.pbGainEstimate = true;
   });
   const s = user.userStats || {};
-  return { stats: user.userStats ? { level: s.level ?? null, xp: xpProgress(s.level, s.cosXP), mapsCompleted: listLate ? Math.max(known || 0, s.mapsCompleted || 0) || null : known ?? s.mapsCompleted ?? null, bonusesCompleted: tracks ? bonusCount(tracks) : null, stagesCompleted: tracks ? stageCount(tracks) : null, runsSubmitted: s.runsSubmitted ?? null, totalJumps: s.totalJumps ?? null, totalStrafes: s.totalStrafes ?? null, pbs: pbs?.totalCount ?? keptPBs?.n ?? null, playtimeHours: steam?.playtimeHours ?? null, lastPlayed: Math.max(steam?.lastPlayed || 0, lastRun || 0) || null, firstPlayed: Date.parse(user.createdAt) || null, playingNow: !!steam?.playingNow, achievements: steam?.achievements ?? null, top10: topCount(records, 10), tops: Object.fromEntries(TOP_CUTS.map((p) => [p, topCount(records, p)])) } : null, topMaps: topMaps(records), best, bestBy, places, bestFrom: ranked.length, bestOf: of, saving: !!db, pending, ...listLate ? { late: true } : {}, wrPending, points: { total, gained: sysPoints[SYSTEMS[0]].gained, partial: pending > 0 || wrPending > 0 || ranked.length < Math.max(of, newest.length), estUntil: sysPoints[SYSTEMS[0]].estUntil, of: Math.max(of, newest.length), from: ranked.length, ...sysPoints[SYSTEMS[0]].history ? { history: sysPoints[SYSTEMS[0]].history } : {}, by: Object.fromEntries(SYSTEMS.map((sys) => [sys, (({ snaps, ...rest }) => rest)(sysPoints[sys])])) }, recent, ...withStore ? { store } : {}, ...fill ? savesToday ? { filled } : { fillBlocked: guest ? "not for guests" : !db ? "no database" : notReady() } : {} };
+  return { stats: user.userStats ? { level: s.level ?? null, xp: xpProgress(s.level, s.cosXP), mapsCompleted: listLate ? Math.max(known || 0, s.mapsCompleted || 0) || null : known ?? s.mapsCompleted ?? null, bonusesCompleted: tracks ? bonusCount(tracks) : null, stagesCompleted: tracks ? stageCount(tracks) : null, runsSubmitted: s.runsSubmitted ?? null, totalJumps: s.totalJumps ?? null, totalStrafes: s.totalStrafes ?? null, pbs: pbs?.totalCount ?? keptPBs?.n ?? null, playtimeHours: steam?.playtimeHours ?? null, lastPlayed: Math.max(steam?.lastPlayed || 0, lastRun || 0) || null, firstPlayed: Date.parse(user.createdAt) || null, playingNow: !!steam?.playingNow, achievements: steam?.achievements ?? null, top10: topCount(records, 10), tops: Object.fromEntries(TOP_CUTS.map((p) => [p, topCount(records, p)])) } : null, topMaps: topMaps(records), best, bestBy, places, bestFrom: ranked.length, bestOf: of, saving: !!db, pending, ...listLate ? { late: true } : {}, wrPending, placesPending, points: { total, gained: sysPoints[SYSTEMS[0]].gained, partial: pending > 0 || wrPending > 0 || ranked.length < Math.max(of, newest.length), estUntil: sysPoints[SYSTEMS[0]].estUntil, of: Math.max(of, newest.length), from: ranked.length, ...sysPoints[SYSTEMS[0]].history ? { history: sysPoints[SYSTEMS[0]].history } : {}, by: Object.fromEntries(SYSTEMS.map((sys) => [sys, (({ snaps, ...rest }) => rest)(sysPoints[sys])])) }, recent, ...withStore ? { store } : {}, ...fill ? savesToday ? { filled } : { fillBlocked: guest ? "not for guests" : !db ? "no database" : notReady() } : {} };
 }
 var RUNS_SHOWN = 10;
 var RUNS_MAX_PAGES = 20;
@@ -1987,7 +2062,13 @@ async function mapPageOf(m, topRes, runs, at) {
   if (pb) {
     const pbS = timeSecs(pb.time);
     const wrS = wrE ? wrE.seconds : timeSecs(runs.wr?.time);
-    const rec = { map: name, tier, status, rank: pb.rank, group: pb.group, stages: runs.tracks.filter((x) => x.kind === "stage").length, bonuses: runs.tracks.filter((x) => x.kind === "bonus").map((x) => ({ num: x.num, tier: x.tier })), stageWrs: runs.tracks.filter((x) => x.kind === "stage" && x.rank === 1).length, bonusWrs: runs.tracks.filter((x) => x.kind === "bonus" && x.rank === 1).length };
+    const rec = { map: name, tier, status, rank: pb.rank, total: pb.total, group: pb.group, stages: runs.tracks.filter((x) => x.kind === "stage").length, bonuses: runs.tracks.filter((x) => x.kind === "bonus").map((x) => ({ num: x.num, tier: x.tier })), stageWrs: runs.tracks.filter((x) => x.kind === "stage" && x.rank === 1).length, bonusWrs: runs.tracks.filter((x) => x.kind === "bonus" && x.rank === 1).length, boards: runs.tracks.flatMap((x) => {
+      const type = ["main", "stage", "bonus"].indexOf(x.kind);
+      const all = type > 0 ? (m.leaderboards || []).filter((l) => l.gamemode === SURF && l.style === 0 && l.trackType === type) : [];
+      const board = all.find((l) => l.trackNum === x.num);
+      if (board?.type !== 0 || !x.rank) return [];
+      return [{ type, rank: x.rank, total: x.total, of: (type === 1 ? all : all.filter((l) => l.type === 0)).length, tier: board.tier ?? null }];
+    }) };
     const place = nextPlace(pb.rank, pb.total);
     let next = null;
     if (place) {
@@ -1995,9 +2076,9 @@ async function mapPageOf(m, topRes, runs, at) {
       const run = e ? { seconds: e.seconds, by: e.user.alias, byID: e.user.id } : await at(place.rank);
       if (run === void 0) incomplete = true;
       const beat = run && pbS != null ? toBeat(pbS, run.seconds) : null;
-      next = { rank: place.rank, label: place.label, time: run ? fmtTime(run.seconds) : null, by: run?.by || null, byID: run?.byID ?? null, gap: beat?.gap ?? null, tied: !!beat?.tied, gain: placePoints(name, place.rank, groupOf(place.rank, pb.total)) - placePoints(name, pb.rank, pb.group), gainBy: bySystem((sys) => placePoints(name, place.rank, groupOf(place.rank, pb.total), sys, pb.total) - placePoints(name, pb.rank, pb.group, sys, pb.total)) };
+      next = { rank: place.rank, label: place.label, time: run ? fmtTime(run.seconds) : null, by: run?.by || null, byID: run?.byID ?? null, gap: beat?.gap ?? null, tied: !!beat?.tied, gain: placePoints(name, place.rank, groupOf(place.rank, pb.total)) - placePoints(name, pb.rank, pb.group), gainBy: bySystem((sys) => placePoints(name, place.rank, groupOf(place.rank, pb.total), sys, pb.total, { tier, status }) - placePoints(name, pb.rank, pb.group, sys, pb.total, { tier, status })) };
     }
-    me = { ...pb, tier, points: pb.rank != null ? Math.round(recordPoints(rec)) : null, pointsParts: pb.rank != null ? pointsParts(rec) : null, ...pb.rank != null ? { pointsBy: pointsBy({ ...rec, total: pb.total }) } : {}, wrGap: pb.rank !== 1 && pbS != null && wrS != null && pbS > wrS ? fmtTime(pbS - wrS) : null, next };
+    me = { ...pb, tier, points: pb.rank != null ? Math.round(recordPoints(rec)) : null, pointsParts: pb.rank != null ? pointsParts(rec) : null, ...pb.rank != null ? { pointsBy: pointsBy(rec) } : {}, ...counts(rec, "mm2") ? { mm2Parts: pointsParts(rec, "mm2") } : {}, wrGap: pb.rank !== 1 && pbS != null && wrS != null && pbS > wrS ? fmtTime(pbS - wrS) : null, next };
   }
   const authors = (m.credits || []).filter((c) => c?.type === 0 && c.user?.alias).slice(0, 6);
   const wr = wrE ? { time: wrE.time, by: wrE.user.alias, byID: wrE.user.id, date: wrE.date, replay: runs?.wr?.time === wrE.time && runs.wr.replay || wrE.replay, mine: pb?.rank === 1 } : runs?.wr ? { time: runs.wr.time, by: runs.wr.by, byID: runs.wr.byID ?? null, date: null, replay: runs.wr.replay, mine: runs.wr.mine } : null;
@@ -2561,7 +2642,9 @@ async function getMomentumAll(env = {}, { guest = false } = {}) {
   } catch {
   }
   tracks ||= trackCounts(runs);
-  const wrs = trackWrCounts(parseTrackWrs(kept?.[2]));
+  const trackWr = parseTrackWrs(kept?.[2]);
+  const wrs = trackWrCounts(trackWr);
+  const boards2 = trackBoards(trackWr);
   const names = /* @__PURE__ */ new Map();
   const tierless = (r) => store.get(r.mapID)?.bonusTiers?.[r.trackNum] === void 0;
   const needTiers = [...bonusRuns.values()].some(tierless);
@@ -2594,10 +2677,11 @@ async function getMomentumAll(env = {}, { guest = false } = {}) {
     const saved = store.get(r.mapID);
     if (saved && saved.time === r.time) {
       const rec = toRecord(saved.image ? saved : { ...saved, image: names.get(r.mapID)?.image });
-      const scored = withTracks(rec, store, tracks, wrs);
+      const scored = withTracks(rec, store, tracks, wrs, boards2);
       rec.points = counts(rec) ? Math.round(recordPoints(scored)) : null;
       rec.pointsParts = counts(rec) ? pointsParts(scored) : null;
       if (counts(rec)) rec.pointsBy = pointsBy(scored);
+      if (counts(rec, "mm2")) rec.mm2Parts = pointsParts(scored, "mm2");
       return rec;
     }
     const n = names.get(r.mapID) || (saved?.name ? saved : null);
@@ -2778,8 +2862,10 @@ function mySummary(user, saved, runs = null) {
   const ranked = records.length > 0;
   const checked = [...store.values()].filter((e) => e.checked).length;
   return { stats: { level: s.level ?? null, mapsCompleted: known ?? s.mapsCompleted ?? null, bonusesCompleted: tracks ? bonusCount(tracks) : null, stagesCompleted: tracks ? stageCount(tracks) : null, tops: ranked ? Object.fromEntries(TOP_CUTS.map((p) => [p, topCount(records, p)])) : null }, places: ranked ? placeCounts(records) : null, points: ranked ? (() => {
-    const wrs = trackWrCounts(parseTrackWrs(saved?.[3]));
-    const scored = records.map((r) => withTracks(r, store, tracks, wrs));
+    const trackWr = parseTrackWrs(saved?.[3]);
+    const wrs = trackWrCounts(trackWr);
+    const boards2 = trackBoards(trackWr);
+    const scored = records.map((r) => withTracks(r, store, tracks, wrs, boards2));
     const by = Object.fromEntries(SYSTEMS.map((sys) => [sys, { total: totalPoints(scored, sys) }]));
     return { total: by[SYSTEMS[0]].total, partial: !!known && checked < known, by };
   })() : null };
@@ -2980,8 +3066,9 @@ function unfinishedCard(m, done) {
   const rank = Math.min(board, Math.max(11, Math.round(share2 * board)));
   const group = groupOf(rank, board);
   const place = placePoints(m.map, rank, group);
-  const placeBy = bySystem((sys) => placePoints(m.map, rank, group, sys, board));
-  const finishBy = bySystem((sys) => finishPoints(m.tier, sys));
+  const status = m.beta ? "beta" : null;
+  const placeBy = bySystem((sys) => placePoints(m.map, rank, group, sys, board, { tier: m.tier, status }));
+  const finishBy = bySystem((sys) => finishPoints(m.tier, sys, { status }));
   return { mapID: m.id, map: m.map, image: m.image, url: m.url, tier: m.tier, finishers: m.finishers, finish: finishPoints(m.tier), finishBy, likely: { group, rank, total: board, top: Math.round(share2 * 1e3) / 10, points: place, pointsBy: placeBy }, points: finishPoints(m.tier) + place, pointsBy: bySystem((sys) => finishBy[sys] + placeBy[sys]) };
 }
 var REC_SHOWN = 8;
@@ -3018,7 +3105,7 @@ async function improvements(store, pbs, limit, max = IMPROVE_LOOKED) {
     if (!next) continue;
     const name = e.name || `map ${e.mapID}`;
     const gain = placePoints(name, next.rank, groupOf(next.rank, e.total)) - placePoints(name, e.rank, groupOf(e.rank, e.total));
-    const gainBy = bySystem((sys) => placePoints(name, next.rank, groupOf(next.rank, e.total), sys, e.total) - placePoints(name, e.rank, groupOf(e.rank, e.total), sys, e.total));
+    const gainBy = bySystem((sys) => placePoints(name, next.rank, groupOf(next.rank, e.total), sys, e.total, { tier: e.tier }) - placePoints(name, e.rank, groupOf(e.rank, e.total), sys, e.total, { tier: e.tier }));
     cands.push({ e, next, gain, gainBy, climb: (e.rank - next.rank) / e.rank });
   }
   const seen = /* @__PURE__ */ new Set();
@@ -3081,14 +3168,15 @@ async function getRecommend(env = {}, raw, { step = false } = {}) {
   const mmNew = mmUnfinished(maps, doneIDs, done, skill);
   const betaMaps = betaRecMaps(betas);
   mmNew.beta = mmBeta(await countedNow(betaMaps, mmBeta(betaMaps, doneIDs, done, skill), limit), doneIDs, done, skill);
-  return { user: publicUser(them), self, skill, improve: improve.slice(0, 12), next: pickUnfinished(maps, new Set(pbs.keys()), done, skill), mmNew, pending: m.pending || 0, ranked: m.bestFrom ?? null, of: m.bestOf ?? null };
+  const mm2New = mmUnfinished(maps, doneIDs, done, skill, "mm2");
+  return { user: publicUser(them), self, skill, improve: improve.slice(0, 12), next: pickUnfinished(maps, new Set(pbs.keys()), done, skill), mmNew, mm2New, pending: m.pending || 0, ranked: m.bestFrom ?? null, of: m.bestOf ?? null };
 }
-var mmAt = (map, rank, total) => placePoints(map, rank, groupOf(rank, total), "mm", total);
+var mmAt = (map, rank, total, sys = "mm", of = {}) => placePoints(map, rank, groupOf(rank, total), sys, total, of);
 var MM_NEW_KEPT = 30;
-function mmUnfinished(maps, doneIDs, done, skill) {
+function mmUnfinished(maps, doneIDs, done, skill, sys = "mm") {
   const level = skill.level ?? 1;
   const up = level + (skill.strong ? 2 : 1);
-  const pick = (test) => maps.filter((m) => !doneIDs.has(m.id) && test(m.tier)).map((m) => unfinishedCard(m, done)).sort((a, b) => b.pointsBy.mm - a.pointsBy.mm || a.tier - b.tier).slice(0, MM_NEW_KEPT);
+  const pick = (test) => maps.filter((m) => !doneIDs.has(m.id) && test(m.tier)).map((m) => unfinishedCard(m, done)).sort((a, b) => b.pointsBy[sys] - a.pointsBy[sys] || a.tier - b.tier).slice(0, MM_NEW_KEPT);
   return { level: pick((t) => t <= level), harder: pick((t) => t > level && t <= up) };
 }
 function betaRecMaps(betas) {
@@ -3131,48 +3219,49 @@ async function runsAbove(mapID, rank, limit) {
   return runs;
 }
 var CLIMB_CUTS = [0.5, 1, 2, 5];
-function climbSteps(map, time, rank, total, runs) {
-  const now = mmAt(map, rank, total);
+function climbSteps(map, time, rank, total, runs, sys = "mm", of = {}) {
+  const now = mmAt(map, rank, total, sys, of);
   return CLIMB_CUTS.map((cut) => {
     const most = time * cut / 100;
     const run = runs.find((r) => r.rank < rank && toBeat(time, r.time) && toBeat(time, r.time).gap <= most);
     if (!run) return null;
     const beat = toBeat(time, run.time);
     const more = run === runs[0] && run.rank > 1;
-    return { cut, rank: run.rank, gap: beat.gap, gain: mmAt(map, run.rank, total) - now, more, time: fmtTime(run.time), by: run.by, byID: run.byID };
+    return { cut, rank: run.rank, gap: beat.gap, gain: mmAt(map, run.rank, total, sys, of) - now, more, time: fmtTime(run.time), by: run.by, byID: run.byID };
   });
 }
 var CLIMB_LOOKED = 30;
 var climbMem = /* @__PURE__ */ new Map();
-async function getMomentumClimb(env = {}, raw) {
-  if (env.DEMO === "1") return demoClimb();
+async function getMomentumClimb(env = {}, raw, sys = "mm") {
+  if (env.DEMO === "1") return demoClimb(sys);
   const limit = limiter(5);
   const b = await recommendBase(env, raw, { limit });
   if (b.matches) return b;
   const { them, m, store, pbs } = b;
-  const hit = climbMem.get(them.id);
+  const hit = climbMem.get(`${sys}:${them.id}`);
   if (hit && hit.until > Date.now() && !(m.pending > 0)) return hit.out;
   const cands = [];
   for (const e of store.values()) {
     const pb = pbs.get(e.mapID);
     if (!pb || !e.rank || !e.total || e.rank === 1 || e.time !== pb.time) continue;
     const name = e.name || `map ${e.mapID}`;
+    const of = { tier: e.tier ?? null, status: boardOf(e) };
     const reach = Math.max(1, Math.min(e.rank - 10, Math.floor(e.rank * 0.7)));
-    cands.push({ e, name, potential: mmAt(name, reach, e.total) - mmAt(name, e.rank, e.total) });
+    cands.push({ e, name, of, potential: mmAt(name, reach, e.total, sys, of) - mmAt(name, e.rank, e.total, sys, of) });
   }
-  const picked = cands.sort((a, b2) => b2.potential - a.potential).slice(0, CLIMB_LOOKED);
+  const picked = cands.filter((c) => c.potential > 0).sort((a, b2) => b2.potential - a.potential).slice(0, CLIMB_LOOKED);
   const windows = await Promise.all(picked.map((c) => runsAbove(c.e.mapID, c.e.rank, limit).catch(() => null)));
   const climb = [];
-  picked.forEach(({ e, name }, i) => {
+  picked.forEach(({ e, name, of }, i) => {
     if (!windows[i]) return;
-    const steps = climbSteps(name, e.time, e.rank, e.total, windows[i]);
+    const steps = climbSteps(name, e.time, e.rank, e.total, windows[i], sys, of);
     if (!steps.some((x) => x && x.gain > 0)) return;
-    climb.push({ mapID: e.mapID, map: name, image: e.image || null, url: e.name ? `${MOMENTUM_SITE}/maps/${encodeURIComponent(e.name)}` : null, tier: e.tier ?? null, status: e.lbType === 1 ? "unranked" : e.beta ? "beta" : null, time: fmtTime(e.time), rank: e.rank, total: e.total, points: mmAt(name, e.rank, e.total), steps });
+    climb.push({ mapID: e.mapID, map: name, image: e.image || null, url: e.name ? `${MOMENTUM_SITE}/maps/${encodeURIComponent(e.name)}` : null, tier: e.tier ?? null, status: e.lbType === 1 ? "unranked" : e.beta ? "beta" : null, time: fmtTime(e.time), rank: e.rank, total: e.total, points: mmAt(name, e.rank, e.total, sys, of), steps });
   });
   const out = { user: publicUser(them), cuts: CLIMB_CUTS, climb, looked: picked.length, pending: m.pending || 0 };
   if (!(m.pending > 0)) {
     if (climbMem.size > 200) climbMem.clear();
-    climbMem.set(them.id, { out, until: Date.now() + 10 * 60 * 1e3 });
+    climbMem.set(`${sys}:${them.id}`, { out, until: Date.now() + 10 * 60 * 1e3 });
   }
   return out;
 }
@@ -3279,8 +3368,8 @@ async function goalOf(place, info, pb, total, wrS, at) {
   const done = !!pb && pb.rank <= rank;
   const run = done ? null : rank === 1 && wrS != null ? { time: wrS, by: null } : await at(rank);
   const now = pb ? placePoints(info.name, pb.rank, groupOf(pb.rank, total)) : -finishPoints(info.tier);
-  const nowBy = bySystem((sys) => pb ? placePoints(info.name, pb.rank, groupOf(pb.rank, total), sys, total) : -finishPoints(info.tier, sys));
-  return { ...out, target: { place, label: goalLabel(place), rank, time: run ? fmtTime(run.time) : null, secs: run ? round(run.time, 3) : null, by: run?.by || null }, done, gain: Math.max(0, placePoints(info.name, rank, groupOf(rank, total)) - now), gainBy: bySystem((sys) => Math.max(0, placePoints(info.name, rank, groupOf(rank, total), sys, total) - nowBy[sys])) };
+  const nowBy = bySystem((sys) => pb ? placePoints(info.name, pb.rank, groupOf(pb.rank, total), sys, total, info) : -finishPoints(info.tier, sys, info));
+  return { ...out, target: { place, label: goalLabel(place), rank, time: run ? fmtTime(run.time) : null, secs: run ? round(run.time, 3) : null, by: run?.by || null }, done, gain: Math.max(0, placePoints(info.name, rank, groupOf(rank, total)) - now), gainBy: bySystem((sys) => Math.max(0, placePoints(info.name, rank, groupOf(rank, total), sys, total, info) - nowBy[sys])) };
 }
 async function getGoals(env = {}, raw, { user = null } = {}) {
   if (user && !/^\d{1,9}$/.test(String(user))) throw new Error("Bad user id.");
@@ -3297,7 +3386,7 @@ async function getGoals(env = {}, raw, { user = null } = {}) {
   const findMap = async (n) => {
     try {
       const m = await limit(() => get(`${MOMENTUM_API}/maps/${encodeURIComponent(n)}?expand=leaderboards`));
-      return m?.id && m.name && (m.leaderboards || []).some((l) => l.gamemode === SURF) ? { id: m.id, name: m.name, tier: trackTier(m, SURF, 0, 1).tier } : null;
+      return m?.id && m.name && (m.leaderboards || []).some((l) => l.gamemode === SURF) ? { id: m.id, name: m.name, tier: trackTier(m, SURF, 0, 1).tier, status: boardOf({ beta: m.status != null && m.status !== 0, lbType: m.leaderboards.find((l) => l.gamemode === SURF && l.trackType === 0 && l.trackNum === 1 && l.style === 0)?.type }) } : null;
     } catch (err) {
       if (err?.status === 404) return null;
       throw err;
@@ -3322,7 +3411,7 @@ async function getGoals(env = {}, raw, { user = null } = {}) {
       perMap.set(info.id, (async () => {
         const e = saved.get(info.id);
         const board = e && e.total && e.checked && Date.now() - e.checked < RANK_STALE_MS ? { total: e.total, wr: e.wr ?? null } : null;
-        const [m, mine, top] = await Promise.all([info.name ? info : e?.name ? { id: info.id, name: e.name, tier: e.tier ?? null } : findMap(String(info.id)), limit(() => get(`${lb(info.id)}&userIDs=${uid}`)).then((d) => d?.data?.[0] || null), board || limit(() => get(`${lb(info.id)}&take=1`)).then((d) => ({ total: d?.totalCount ?? null, wr: d?.data?.[0]?.time ?? null }))]);
+        const [m, mine, top] = await Promise.all([info.name ? info : e?.name ? { id: info.id, name: e.name, tier: e.tier ?? null, status: boardOf(e) } : findMap(String(info.id)), limit(() => get(`${lb(info.id)}&userIDs=${uid}`)).then((d) => d?.data?.[0] || null), board || limit(() => get(`${lb(info.id)}&take=1`)).then((d) => ({ total: d?.totalCount ?? null, wr: d?.data?.[0]?.time ?? null }))]);
         if (!m) return null;
         const pb = mine && typeof mine.time === "number" && mine.rank ? { secs: mine.time, rank: mine.rank } : null;
         return { info: m, pb, total: Math.max(top.total || 0, pb?.rank || 0) || null, wr: top.wr };
@@ -3579,23 +3668,23 @@ function demoRecommend() {
     const range = groupRange(groupOf(rank, total), total);
     const trank = range ? range[0] - 1 : rank - 1;
     const label = groupOf(trank, total);
-    const gainBy = bySystem((sys) => Math.max(0, placePoints(map, trank, groupOf(trank, total), sys, total) - placePoints(map, rank, groupOf(rank, total), sys, total)));
+    const gainBy = bySystem((sys) => Math.max(0, placePoints(map, trank, groupOf(trank, total), sys, total, { tier }) - placePoints(map, rank, groupOf(rank, total), sys, total, { tier })));
     return { mapID: map.length, map, image: pic, url: u(map), tier, time: "1:02.345", rank, total, top: topShare(rank, total), group: groupOf(rank, total), groupRange: groupRange(groupOf(rank, total), total), target: { rank: trank, label, time: "1:01.900", by: "someone", byID: 1 }, gap, gapPct: Math.round(gap / 62.345 * 1e4) / 100, ease: Math.round(gap * 100) / 1e3, effort: effortOf(gap, 62.345, rank, total), gain: gainBy[SYSTEMS[0]], gainBy };
   };
-  const card = (map, tier, finishers, group, top) => {
+  const card = (map, tier, finishers, group, top, status = null) => {
     const board = finishers + 1;
     const rank = Math.max(11, Math.round(top / 100 * board));
-    const placeBy = bySystem((sys) => placePoints(map, rank, group, sys, board));
-    const finishBy = bySystem((sys) => finishPoints(tier, sys));
+    const placeBy = bySystem((sys) => placePoints(map, rank, group, sys, board, { tier, status }));
+    const finishBy = bySystem((sys) => finishPoints(tier, sys, { status }));
     const pointsBy2 = bySystem((sys) => finishBy[sys] + placeBy[sys]);
     return { mapID: map.length + 100, map, image: pic, url: u(map), tier, finishers, finish: finishBy[SYSTEMS[0]], finishBy, likely: { group, rank, total: board, top, points: placeBy[SYSTEMS[0]], pointsBy: placeBy }, points: pointsBy2[SYSTEMS[0]], pointsBy: pointsBy2 };
   };
-  return { user: { id: 0, alias: "demo friend", avatar: null, country: null, url: null }, self: false, skill: { level: 4, hardest: 6, completed: 148, byTier: { 1: 30, 2: 52, 3: 40, 4: 18, 5: 6, 6: 2 }, form: 31.5, strong: false }, improve: [imp("surf_utopia", 1, 412, 3100, 0.012), imp("surf_mesa_revo", 2, 150, 1200, 0.081), imp("surf_kitsune", 3, 23, 610, 0.214), imp("surf_aircontrol_nbv", 4, 11, 300, 0.41)], next: { level: [card("surf_ethereal", 4, 820, "g4", 30), card("surf_classics", 3, 1530, "g4", 28)], easier: [card("surf_beginner", 1, 4200, "g5", 40)], harder: [card("surf_sandtrap", 5, 260, "g3", 33)], left: 210 }, mmNew: { level: [card("surf_tiny_board", 3, 24, "g1", 45), card("surf_ethereal", 4, 820, "g4", 30), card("surf_beginner", 1, 4200, "g5", 40)], harder: [card("surf_sandtrap", 5, 260, "g3", 33)], beta: [card("surf_prism", 2, 31, "g2", 45), card("surf_lantern", 3, 58, "g3", 40), card("surf_tidepool", 4, 120, "g4", 35)].map((c) => ({ ...c, status: "beta" })) }, pending: 0, ranked: 148, of: 148 };
+  return { user: { id: 0, alias: "demo friend", avatar: null, country: null, url: null }, self: false, skill: { level: 4, hardest: 6, completed: 148, byTier: { 1: 30, 2: 52, 3: 40, 4: 18, 5: 6, 6: 2 }, form: 31.5, strong: false }, improve: [imp("surf_utopia", 1, 412, 3100, 0.012), imp("surf_mesa_revo", 2, 150, 1200, 0.081), imp("surf_kitsune", 3, 23, 610, 0.214), imp("surf_aircontrol_nbv", 4, 11, 300, 0.41)], next: { level: [card("surf_ethereal", 4, 820, "g4", 30), card("surf_classics", 3, 1530, "g4", 28)], easier: [card("surf_beginner", 1, 4200, "g5", 40)], harder: [card("surf_sandtrap", 5, 260, "g3", 33)], left: 210 }, mmNew: { level: [card("surf_tiny_board", 3, 24, "g1", 45), card("surf_ethereal", 4, 820, "g4", 30), card("surf_beginner", 1, 4200, "g5", 40)], harder: [card("surf_sandtrap", 5, 260, "g3", 33)], beta: [card("surf_prism", 2, 31, "g2", 45, "beta"), card("surf_lantern", 3, 58, "g3", 40, "beta"), card("surf_tidepool", 4, 120, "g4", 35, "beta")].map((c) => ({ ...c, status: "beta" })) }, mm2New: { level: [card("surf_ethereal", 4, 820, "g4", 30), card("surf_classics", 3, 1530, "g4", 28), card("surf_beginner", 1, 4200, "g5", 40)], harder: [card("surf_sandtrap", 5, 260, "g3", 33)] }, pending: 0, ranked: 148, of: 148 };
 }
-function demoClimb() {
+function demoClimb(sys = "mm") {
   const map = (name, tier, rank, total, secs) => {
     const runs = Array.from({ length: Math.min(100, rank - 1) }, (_, i) => ({ rank: rank - 1 - i, time: secs - 0.04 * (i + 1), by: `player ${rank - 1 - i}`, byID: 1 }));
-    return { mapID: name.length, map: name, image: null, url: `${MOMENTUM_SITE}/maps/${name}`, tier, status: null, time: fmtTime(secs), rank, total, points: mmAt(name, rank, total), steps: climbSteps(name, secs, rank, total, runs.reverse()) };
+    return { mapID: name.length, map: name, image: null, url: `${MOMENTUM_SITE}/maps/${name}`, tier, status: null, time: fmtTime(secs), rank, total, points: mmAt(name, rank, total, sys, { tier }), steps: climbSteps(name, secs, rank, total, runs.reverse(), sys, { tier }) };
   };
   return { user: { id: 0, alias: "demo friend", avatar: null, country: null, url: null }, cuts: CLIMB_CUTS, climb: [map("surf_rainbow", 2, 16, 35, 98.565), map("surf_pique", 2, 60, 92, 54.825), map("surf_kitsune", 3, 23, 610, 41.2), map("surf_utopia", 1, 412, 3100, 62.345)], looked: 4, pending: 0 };
 }
@@ -3665,11 +3754,12 @@ function demoBest(now) {
   const rows = [["surf_4am", 81, 3792, 114.09], ["surf_surreal", 185, 3634, 58.14], ["surf_mesa_revo", 686, 12024, 51.465], ["surf_hourglass", 315, 5271, 40.8], ["surf_sofia", 549, 8880, 42.525], ["surf_hotwheels", 22, 342, 60.285], ["surf_utopia", 1120, 16751, 56.61], ["surf_spaceracer", 252, 3772, 74.46], ["surf_aweles", 65, 262, 53.895], ["surf_mesa", 196, 2118, 52.785], ["surf_derpis", 211, 1048, 83.115], ["surf_minimal", 7, 401, 31.2], ["surf_trance", 496, 2693, 52.59], ["surf_calycate2", 1109, 3578, 56.895], ["surf_colin_blaster_69000", 303, 5074, 100.485]];
   const records = rows.map(([name, rank, total2, time], i) => {
     const r = toRecord({ mapID: i, name, tier: 1 + i % 5, time, rank, total: total2, wr: time - 3, date: now - (i + 2) * DAY2 });
-    if (name === "surf_minimal") Object.assign(r, { stages: 4, stageWrs: 2 });
-    if (name === "surf_hotwheels") Object.assign(r, { bonuses: [{ num: 1, tier: 3 }], bonusWrs: 1 });
+    if (name === "surf_minimal") Object.assign(r, { stages: 4, stageWrs: 2, boards: [1, 1, 9, 30].map((rank2) => ({ type: 1, rank: rank2, total: 620, of: 4 })) });
+    if (name === "surf_hotwheels") Object.assign(r, { bonuses: [{ num: 1, tier: 3 }], bonusWrs: 1, boards: [{ type: 2, rank: 1, total: 140, of: 2, tier: 3 }] });
     r.points = Math.round(recordPoints(r));
     r.pointsParts = pointsParts(r);
     r.pointsBy = pointsBy(r);
+    r.mm2Parts = pointsParts(r, "mm2");
     return r;
   });
   const pick = (order) => [...records].sort(order).slice(0, MOMENTUM_SHOWN);
@@ -3720,6 +3810,7 @@ function demo() {
     r.pointsBy = pointsBy(r);
     r.points = r.pointsBy[SYSTEMS[0]];
     r.pointsParts = pointsParts(r);
+    r.mm2Parts = pointsParts(r, "mm2");
     r.pbGainBy = Object.fromEntries(SYSTEMS.map((sys) => [sys, { gain: prev ? r.pointsBy[sys] - Math.round(recordPoints({ ...r, ...prev }, sys)) : 0, estimate: !!prev }]));
     r.pbGain = r.pbGainBy[SYSTEMS[0]].gain;
     if (prev) r.pbGainEstimate = true;

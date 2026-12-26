@@ -21,5 +21,6 @@ export function arrival(history, total, value, now = Date.now()) {
 // my points in one of Momentum's systems: { total, history }
 export const pointsIn = (mine, sys) => {
   const p = mine?.momentum?.points;
-  return p?.partial ? null : (sys === "ksf" ? p : p?.by?.[sys]) || null;
+  const own = sys === "ksf" ? p : p?.by?.[sys];
+  return p?.partial || own?.partial ? null : own || null; // (momentum v2's can still be missing stages when the rest is in)
 };

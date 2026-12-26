@@ -175,6 +175,14 @@ test("the points chart's days: the site's with where they're estimated, this com
   assert.deepEqual(days.ksf.points, { total: 120, history: [["d1", 10], ["d2", 90], ["d3", 120]], estUntil: "d1" });
 });
 
+test("a points system the site doesn't have yet, or not all of, stays as it's worked out here", () => {
+  const p = (total, more) => ({ total, ...more }), here = () => ({ momentum: { points: { total: 9, by: { mm: p(5), mm2: p(7) } } } });
+  const by = (site) => withSitePoints(here(), { momentum: { points: { total: 9, history: [], by: site } } }).momentum.points.by;
+  assert.deepEqual(by({ mm: p(6) }), { mm: p(6), mm2: p(7) });
+  assert.deepEqual(by({ mm: p(6), mm2: p(3, { partial: true }) }).mm2, p(7));
+  assert.deepEqual(by({ mm: p(6), mm2: p(8) }).mm2, p(8));
+});
+
 test("points gained: what's only estimated here goes by the site's days, what's measured here stays", () => {
   const mine = { total: 40048, history: [["d1", 45163], ["d2", 40048]], estUntil: "d1", gained: { day: { points: 1737, estimate: false }, week: { points: -5115, estimate: true }, year: { points: 40048, estimate: true } } };
   const site = { total: 40044, history: [["d1", 35795], ["d2", 40044]], estUntil: null, gained: { day: { points: 1727 }, week: { points: 4249, estimate: false, mine: 4790, others: -541 }, year: { points: null } } };

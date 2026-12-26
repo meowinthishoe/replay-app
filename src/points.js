@@ -23,11 +23,11 @@ export function goodPlace(pbs, tier, { rank, total }, best) {
   }
   return rank;
 }
-// every way to more points on Momentum. rec: ?recommend= · climb: ?recommend=&mm=1 (momentum's own points only)
+// every way to more points on Momentum. rec: ?recommend= · climb: ?recommend=&mm=1, or &mm=2 for momentum v2 (momentum's own points only)
 // pbs: my maps there (?all=1) · sys: the points system → [{ key, map, tier, gain, hard: how hard (percent off my pb, or about that), kind, why, see }]
 export function onMomentum(rec, climb, sys, effort, pbs = []) {
   const { cut, up, best } = EFFORTS[effort], out = [], level = rec?.skill?.level ?? 1;
-  if (sys === "mm") {
+  if (/^mm/.test(sys)) {
     for (const m of climb?.climb || []) {
       // (the most it gives within the effort)
       const s = (m.steps || []).filter((x) => x && x.cut <= cut && x.gain > 0).sort((a, b) => b.gain - a.gain || a.cut - b.cut)[0];
@@ -39,11 +39,11 @@ export function onMomentum(rec, climb, sys, effort, pbs = []) {
       if (gain > 0 && m.gapPct != null && m.gapPct <= cut) out.push({ map: m.map, tier: m.tier, gain, hard: m.gapPct, kind: "climb", why: `${secs(m.gap)} faster is ${m.target?.label || "a better place"}`, see: m.target?.byID == null ? null : { name: m.target.label, user: m.target.byID } });
     }
   }
-  const fresh = [...(rec?.mmNew?.level || []), ...(rec?.mmNew?.harder || []), ...(rec?.mmNew?.beta || []), ...(rec?.next?.level || []), ...(rec?.next?.easier || []), ...(rec?.next?.harder || [])];
+  const fresh = [...(rec?.mmNew?.level || []), ...(rec?.mmNew?.harder || []), ...(rec?.mmNew?.beta || []), ...(rec?.mm2New?.level || []), ...(rec?.mm2New?.harder || []), ...(rec?.next?.level || []), ...(rec?.next?.easier || []), ...(rec?.next?.harder || [])];
   for (const m of fresh) {
     const over = Math.max(0, m.tier - level), usual = m.likely?.rank, total = m.likely?.total, rank = usual && total ? goodPlace(pbs, m.tier, m.likely, best) : usual;
-    const gain = Math.round((m.pointsBy?.[sys] ?? 0) + (rank < usual ? Math.max(0, pointsAt(rank, total, sys) - pointsAt(usual, total, sys)) : 0));
-    // (Momentum's own points don't go by the tier: a map under my level is less work for the same)
+    const gain = Math.round((m.pointsBy?.[sys] ?? 0) + (rank < usual ? Math.max(0, pointsAt(rank, total, sys, m) - pointsAt(usual, total, sys, m)) : 0));
+    // (momentum v1's points don't go by the tier: a map under my level is less work for the same)
     if (gain > 0 && over <= up) out.push({ map: m.map, tier: m.tier, gain, about: true, hard: 0.8 + over * 3 - Math.min(0.4, 0.2 * Math.max(0, level - m.tier)), kind: "new", why: `not finished yet${rank ? `, ${RUN[effort]} be around #${rank.toLocaleString("en-US")}` : ""}${m.status === "beta" ? " (beta map)" : ""}`, see: { name: "wr", wr: true } });
   }
   return only(out);

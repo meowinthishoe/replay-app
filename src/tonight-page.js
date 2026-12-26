@@ -43,7 +43,7 @@ const goalsOf = () => {
 };
 const faster = (gap, to, tier, about) => `${gap < 0.0015 ? "a hair" : `${about ? "about " : ""}${gap.toFixed(about ? 1 : 3).replace(/^0\.0$/, "0.1")} s`} faster is ${to} · t${tier}`;
 // where the other game has my better time
-const both = (game) => ask("/__app/both", { game }).catch(() => ({ rows: [] }));
+const both = (game) => ask("/__app/both", { game, sys: SYS }).catch(() => ({ rows: [] }));
 const others = (list, game) => list.filter((x) => x.gain > 0).slice(0, 20).map((x) => ({ map: x.map, game, why: `${x.why}${x.tier == null ? "" : ` · t${x.tier}`}` }));
 const FROM = {
   async momentum() {
