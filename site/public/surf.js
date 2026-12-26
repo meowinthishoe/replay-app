@@ -490,15 +490,17 @@
       return "all";
     }
   })();
-  async function fillCompletionBars(box, id) {
+  async function fillCompletionBars(box, id, tries = 4) {
     const theirs = id != null;
     let d;
     try {
       d = await fetch(`/api/surf?completion=${id == null ? "" : encodeURIComponent(String(id))}`).then((r) => r.json());
     } catch {
+    }
+    if (!Array.isArray(d?.maps) || d.error) {
+      if (tries > 0) setTimeout(() => (!theirs || box.isConnected) && fillCompletionBars(box, id, tries - 1), 35e3);
       return;
     }
-    if (!Array.isArray(d?.maps) || d.error) return;
     const by = [0, 1, 2].map(() => ({ maps: [0, 0], stages: [0, 0], bonuses: [0, 0] }));
     const add = (name, kind, done) => {
       const o = by[kind]?.[name];
@@ -2651,6 +2653,7 @@ worth ${fmt(pts)}: ${p.title}`;
     if (!Array.isArray(d?.momentum?.bonuses)) allData = null;
     return d?.momentum;
   });
+  const lateNote = (who) => el("p", "surf-all-note mm-late", `momentum mod is too busy to send all of ${W(who).my} maps right now. trying again by itself (keep this open)…`);
   function renderMomentum(m) {
     setSummary("momentum", m && !m.error ? momentumSummary(m) : null);
     if (!m || m.error) {
@@ -2672,6 +2675,8 @@ worth ${fmt(pts)}: ${p.title}`;
       $("momentum-stats").hidden = false;
       loadMomentumBars();
     }
+    document.querySelector("#momentum .mm-late")?.remove();
+    if (m.late) $("momentum-stats").after(lateNote(null));
     lastMomentum = m;
     drawMomentumPoints();
     keepFilling(m);
@@ -3019,7 +3024,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const places = el("div", "mm-places");
     card.append(nums, theirBars(ctx, u.id), tops, ...ctx.bonuses ? [ctx.bonuses.box] : [], places);
     renderPlaces(m.places, places, m.points, ctx.loadAll && (() => ctx.loadAll().then((x) => x.maps)), false, who);
-    const nodes = [...ctx.you ? [] : [el("h3", "surf-sub", `${u.alias}'s stats`)], card];
+    const nodes = [...ctx.you ? [] : [el("h3", "surf-sub", `${u.alias}'s stats`)], card, ...m.late ? [lateNote(who)] : []];
     if ((m.bestBy?.top || m.best || []).length) {
       const note = el("p", "surf-all-note");
       const list = el("ol", "surf-list");
