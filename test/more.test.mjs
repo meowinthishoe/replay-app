@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Alerts } from "../src/alerts.js";
 import { Weekly, backup, readBackup } from "../src/backup.js";
 import { csv, stamp } from "../src/csv.js";
-import { dayKey, daysBefore, mapOfDay, nextDay, randomMap } from "../src/day.js";
+import { ZONES, dayKey, daysBefore, isZone, mapOfDay, nextDay, randomMap } from "../src/day.js";
 import { Following } from "../src/following.js";
 import { byMap, monday, over, pieces, sum } from "../src/hours.js";
 import { needsMe } from "../src/links.js";
@@ -35,6 +35,19 @@ test("map of the day: the same for everybody, another one tomorrow, and a new ma
   // (not ranked, or only there since today)
   assert.equal(mapOfDay([{ map: "a", ranked: false }, { map: "b", ranked: true, added: T }], day), null);
   assert.equal(mapOfDay(null, day), null);
+});
+
+test("map of the day: a day starts at midnight in the time zone that's picked, also when the clocks change", () => {
+  const at = Date.parse("2026-12-26T04:59:00Z"), ny = "America/New_York";
+  assert.deepEqual([dayKey(at), dayKey(at, ny), dayKey(at + 60000, ny)], ["2026-12-26", "2026-12-25", "2026-12-26"]);
+  assert.equal(nextDay(at, ny), Date.parse("2026-12-26T05:00:00Z"));
+  // (25 and 23 hours long)
+  assert.equal(nextDay(Date.parse("2026-11-01T04:00:00Z"), ny), Date.parse("2026-11-02T05:00:00Z"));
+  assert.equal(nextDay(Date.parse("2026-03-08T05:00:00Z"), ny), Date.parse("2026-03-09T04:00:00Z"));
+  for (const [zone] of ZONES) assert.match(dayKey(at, zone), /^2026-12-2[56]$/, zone);
+  assert.deepEqual([isZone("UTC"), isZone("here"), isZone("Mars/Base"), isZone(undefined)], [true, true, false, false]);
+  // a map added when the date has started somewhere already doesn't change it
+  assert.equal(mapOfDay([{ map: "b", ranked: true, added: Date.parse("2026-12-24T12:00:00Z") }], "2026-12-25"), null);
 });
 
 test("a random map: by tier, finished or not, from a list, and not the same twice", () => {

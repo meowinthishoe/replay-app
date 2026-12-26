@@ -11,6 +11,7 @@ import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
 import { Before } from "./before.js";
 import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
+import { isZone } from "./day.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
 import { Files } from "./files.js";
 import { Following, keyOf } from "./following.js";
@@ -655,7 +656,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10 }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10, day: () => ({ zone: dayZone() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
@@ -1059,6 +1060,7 @@ on("forget", (path) => {
   settings.set({ recent: path == null ? [] : settings.get("recent").filter((r) => r.path !== path) });
   tellShell();
 });
+const dayZone = () => (isZone(settings.get("dayZone")) ? settings.get("dayZone") : "UTC");
 on("find-me", findMe);
 on("set-me", setMe);
 on("settings", async () => ({
@@ -1066,7 +1068,7 @@ on("settings", async () => ({
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error }, obs: cleanLook(settings.get("obs")),
-  quiet: settings.get("quiet"), streak: settings.get("streak"), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), reports: settings.get("reports"), backups: await weekly.list(),
+  quiet: settings.get("quiet"), streak: settings.get("streak"), dayZone: dayZone(), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), reports: settings.get("reports"), backups: await weekly.list(),
 }));
 on("show-backups", () => shell.openPath(weekly.dir));
 on("used", () => files.size());
@@ -1100,6 +1102,7 @@ on("set", async (changes) => {
     settings.set({ quiet: { on: yes(q.on, was.on), from: time(q.from, was.from), to: time(q.to, was.to), game: yes(q.game, was.game) } });
   }
   if (changes?.streak) settings.set({ streak: { on: yes(changes.streak.on, settings.get("streak").on), at: time(changes.streak.at, settings.get("streak").at) } });
+  if (isZone(changes?.dayZone)) (settings.set({ dayZone: changes.dayZone }), page?.webContents.send("day"));
   if (typeof changes?.autoBackup === "boolean") settings.set({ autoBackup: changes.autoBackup });
   if (typeof changes?.reports === "boolean") (settings.set({ reports: changes.reports }), changes.reports && reports.dismiss());
   if (typeof changes?.startSince === "boolean") settings.set({ startSince: changes.startSince });
