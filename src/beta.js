@@ -25,3 +25,31 @@ export function seedBeta(store, { now = Date.now, read = () => readFileSync(new 
     return false;
   }
 }
+
+// The maps that recommendations (?recommend=) say I haven't finished. The site's code finds my runs on beta maps in the
+// background, which can take minutes, and keeps what it found for half an hour: until then, maps I've finished are
+// among them. So each beta map it comes with is looked up on its own leaderboard first.
+const NOT_YET = 2 * 60000; // ms: how long a map without a time of mine isn't asked about again
+export class Unfinished {
+  // mine(id): my runs on a map's leaderboard, straight from Momentum
+  constructor({ mine, now = Date.now }) {
+    Object.assign(this, { mine, now, done: new Set(), none: new Map() });
+  }
+  // (again: also the ones that were looked up just now)
+  async #is(id, again) {
+    if (this.done.has(id)) return false;
+    if (!again && this.now() - this.none.get(id) < NOT_YET) return true;
+    // (one that can't be looked up is left out: better a map less than one that's finished)
+    const runs = await this.mine(id).catch(() => null);
+    if (runs?.length) this.done.add(id);
+    else if (runs) this.none.set(id, this.now());
+    return !!runs && !runs.length;
+  }
+  // d: the answer to ?recommend=, about me → the same without beta maps I've finished
+  async only(d, { again = false } = {}) {
+    const beta = d?.mmNew?.beta;
+    if (!Array.isArray(beta) || !beta.length) return d;
+    const open = await Promise.all(beta.map((m) => this.#is(m.mapID, again)));
+    return { ...d, mmNew: { ...d.mmNew, beta: beta.filter((_m, i) => open[i]) } };
+  }
+}

@@ -32,7 +32,7 @@ export function isMine(q) {
 }
 // the same question whatever the order it's asked in, without the parts that only get past a shared copy
 export function answerKey(q) {
-  const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v", "now"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
+  const p = [...q].filter(([k]) => !["t", "fresh", "retry", "v", "now", "again"].includes(k)).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1));
   return `/api/surf?${new URLSearchParams(p)}`;
 }
 const SLOW_MS = 4000; // then the last answer is shown, if there is one
@@ -127,9 +127,11 @@ export function withSteam(data, steam) {
 }
 
 // store: src/store.js · local(path): the site's code here → { status, headers, body } · quiet(path): the same with
-// nobody waiting for it · soon(path): the same for my first ranks, which are waited for · site(path): the same from the site · standIn(path): my stats from the site, while the ranks
-// aren't in · owner: whether "me" is the site owner · me: my Momentum ID (or null)
-export function answers({ store, local, quiet = local, soon = local, site, standIn = site, owner = false, me = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
+// nobody waiting for it · soon(path): the same for my first ranks, which are waited for · site(path): the same from the
+// site · standIn(path): my stats from the site, while the ranks aren't in · owner: whether "me" is the site owner ·
+// me: my Momentum ID (or null) · check(q, data): the last look at a good answer, wherever it came from (src/beta.js) →
+// what's kept and shown
+export function answers({ store, local, quiet = local, soon = local, site, standIn = site, owner = false, me = null, check = null, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms).unref?.()) }) {
   const busy = new Map();
   // "reload" pressed: answers from before then are asked for again (kept: this process can be let go in between)
   const renewedKey = "app:renewed";
@@ -207,6 +209,7 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
   async function work(asked, here = false, had = false) {
     const q = new URLSearchParams(asked);
     q.delete("now");
+    q.delete("again");
     const path = `/api/surf?${q}`, base = isBase(q), mine = isMine(q);
     if (mine && me == null) {
       // (/surf still has ksf's tools under it)
@@ -294,7 +297,7 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
   function renew(key, q, here = false) {
     const as = here ? `${key} here` : key;
     if (!busy.has(as)) {
-      const job = work(q, here, !!store.answer(key)).then((a) => {
+      const job = work(q, here, !!store.answer(key)).then(async (a) => (a.ok && check ? { ...a, data: await check(q, a.data) } : a)).then((a) => {
         const cache = a.headers["cache-control"], body = Buffer.from(JSON.stringify(a.data));
         const fresh = seconds(cache, "s-maxage") || seconds(cache, "max-age");
         // (my stats without the site's part of them, its points history, aren't kept in place of the ones with it)
@@ -317,7 +320,9 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
       // (the next batch of ranks: never an old answer)
       if (q.get("step") === "1") return reply(await renew(key, q, here));
       const row = store.answer(key), age = row ? Math.max(0, (now() - row.at) / 1000) : Infinity;
-      if (row && row.at >= renewed) {
+      // (again: somebody asked for a new one, so not even one from just now)
+      const again = q.has("again");
+      if (row && row.at >= renewed && !again) {
         if (age < row.fresh) return savedReply(row, age);
         // (now: src/following.js looks for something new, so an old answer is no use while there's a connection)
         if (age < row.fresh + row.stale && !q.has("now")) {
@@ -332,7 +337,7 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
       }
       // (slow: the old one now, and the new one the next time. After "reload", which is for the newest,
       // that waits longer for it, but not for minutes)
-      const job = renew(key, q, here), old = row && !q.has("now");
+      const job = renew(key, q, here), old = row && !q.has("now") && !again;
       const a = await (old ? Promise.race([job, wait(patient ? PATIENT_MS : row.at >= renewed ? SLOW_MS : PLAYER_MS)]) : job);
       if (!a) job.catch(() => {});
       if (a?.ok || !row) return reply(a);

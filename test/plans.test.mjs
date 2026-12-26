@@ -18,7 +18,7 @@ import { Lists, mapName } from "../src/lists.js";
 import { Mine } from "../src/mine.js";
 import { Moments } from "../src/moments.js";
 import { around, betterOn, fromKsf, fromMomentum, groupAt, ksfPlace, pairs, placeFor, pointsAt, roomIn, roughPlace } from "../src/both.js";
-import { onKsf, onMomentum, plan, usualGroup, withOther } from "../src/points.js";
+import { goodPlace, onKsf, onMomentum, plan, usualGroup, withOther } from "../src/points.js";
 import { Practice } from "../src/practice.js";
 import { starts } from "../src/recap.js";
 import { onKsfToo, onMomentum as onMm, typed } from "../src/whatif.js";
@@ -78,16 +78,30 @@ test("more points on momentum: places to climb within the effort, and new maps a
   assert.deepEqual(onMomentum(null, null, "mm", "push"), []);
 });
 
+test("the three kinds of plan aren't the same one: new maps go by my usual, my good or my best runs", () => {
+  const pbs = Array.from({ length: 20 }, (_, i) => ({ map: `surf_${i}`, tier: 2, rank: (i + 1) * 20, total: 1000 })), at = (best, likely = { rank: 210, total: 1000 }, tier = 2, list = pbs) => goodPlace(list, tier, likely, best);
+  assert.deepEqual([at(0.5), at(0.25), at(0.1)], [210, 120, 60]);
+  assert.deepEqual([at(0.1, { rank: 25, total: 60 }), at(0.1, { rank: 7, total: 7 }), at(0.25, { rank: 50, total: 1000 })], [11, 7, 50]); // (not the top 10, and never worse than usual)
+  assert.deepEqual([at(0.1, undefined, 6), at(0.1, undefined, 2, pbs.slice(0, 4))], [210, 210]); // (too little to go by)
+  const m = (map, rank) => ({ map, tier: 2, status: "beta", likely: { rank, total: 1000 }, pointsBy: { mm: 300 } }), rec = { skill: { level: 2 }, mmNew: { beta: [m("surf_x", 210), m("surf_y", 220), m("surf_z", 230)] } };
+  const all = ["easy", "normal", "push"].map((e) => onMomentum(rec, null, "mm", e, pbs)), [easy, normal, push] = all.map((x) => x[0]);
+  assert.ok(easy.gain === 300 && normal.gain > easy.gain && push.gain > normal.gain);
+  assert.deepEqual([easy.why, normal.why, push.why], ["not finished yet, you'd likely be around #210 (beta map)", "not finished yet, with a good run you'd be around #120 (beta map)", "not finished yet, with a great run you'd be around #60 (beta map)"]);
+  assert.deepEqual(all.map((x) => plan(x, 900).items.length), [3, 3, 2]);
+});
+
 test("more points on ksf: the next group, maps to finish with the group I usually get, and bonuses", async () => {
   const site = await ksfSite(), m = (map, tier, time, label, more) => ({ map, tier, time, label, points: null, stages: [], bonus: [], fin: 1000, wr: 40, r10: 42, ...more });
   const maps = [m("surf_a", 1, "50.000", "g5"), m("surf_b", 1, "51.000", "g5"), m("surf_c", 1, "45.000", "g4"), m("surf_top", 1, "42.200", "g1"), m("surf_new", 1, null, null), m("surf_half", 1, null, null, { stages: [1, 1, 0] }), m("surf_hard", 2, null, null), m("surf_bonus", 1, "48.000", "g5", { bonus: [[1, 1, 0, "E"], [2, 1, 1, "D"], [3, 6, 0, "A"]] })];
-  const d = { maps, finish: { 1: 11, 2: 30 } }, got = Object.fromEntries(onKsf(d, "normal", site).map((x) => [x.key, x]));
-  assert.equal(usualGroup(maps, 1), 5);
+  const d = { maps, finish: { 1: 11, 2: 30 } }, got = Object.fromEntries(onKsf(d, "easy", site).map((x) => [x.key, x])), fresh = (e) => onKsf(d, e, site).find((x) => x.key === "surf_new");
+  assert.deepEqual([usualGroup(maps, 1), usualGroup(maps, 1, 0.25), usualGroup(maps, 1, 0.1)], [5, 4, 1]);
+  assert.deepEqual(["easy", "normal", "push"].map((e) => fresh(e).gain), [31, 51, 261]);
+  assert.match(fresh("normal").why, /, with a good run you'd get g4$/);
   assert.deepEqual([got.surf_new.gain, got.surf_half.gain, got["surf_bonus b1"].gain], [31, 31, 5]);
   assert.match(got.surf_half.why, /^almost finished, 1 stage left, you'd likely get g5$/);
   assert.equal(got.surf_top.gain, 750); // the top 10 is 1,000 where g1 is 250
   assert.deepEqual([got.surf_hard, got["surf_bonus b2"], got["surf_bonus b3"]], [undefined, undefined, undefined]);
-  assert.equal(onKsf(d, "push", site).find((x) => x.key === "surf_hard").gain, 50);
+  assert.equal(onKsf(d, "push", site).find((x) => x.key === "surf_hard").gain, 280);
 });
 
 test("both games: the maps I have a time on in one of them, under each one's name, and only when it's the same map", () => {
@@ -101,12 +115,20 @@ test("both games: the maps I have a time on in one of them, under each one's nam
   assert.deepEqual(got.map((x) => [betterOn(x, "momentum"), betterOn(x, "ksf")]), [[false, true], [true, false], [true, false]]);
 });
 
+test("both games: a map that's finished here, without its time yet, isn't one I've only finished on ksf", () => {
+  const k = [{ map: "surf_a", time: "45.000", wr: 40, label: "g5" }], there = (done) => [{ id: 7, map: "surf_a", tier: 1, ...(done && { done }) }];
+  assert.deepEqual([pairs([], there(false), k).length, pairs([], there(true), k).length], [1, 0]);
+});
+
 test("a guess of my time on the game I haven't finished a map on: by how my times on both usually compare", () => {
   const mine = (n, secs) => ({ map: `surf_${n}`, time: `${secs}.000`, mapID: n }), k = (n, secs, wr = 20) => ({ map: `surf_${n}`, time: secs && `${secs}.000`, wr, label: null });
   const both = [50, 40, 30, 50, 40], there = [55, 44, 33, 55, 59], rows = (n) => pairs([...both.slice(0, n).map((s, i) => mine(i, s)), mine(8, 50)], [{ id: 9, map: "surf_9", tier: 1 }], [...there.slice(0, n).map((s, i) => k(i, s)), k(8, null), k(9, 44)]);
   const guess = (n) => rows(n).filter((r) => r.guess).map((r) => [r.map, +r.guess.toFixed(3)]);
   assert.deepEqual(guess(5), [["surf_9", 40], ["surf_8", 55]]);
   assert.deepEqual(guess(4), [["surf_9", 44], ["surf_8", 50]]); // (too few to go by)
+  // (on ksf also with a good and a great run, by the maps where I was the closest to my time on momentum)
+  const some = [1.05, 1.1, 1.15, 1.2, 1.25].map((x, i) => [i, 40, 40 * x]), fresh = pairs([...some.map(([i, s]) => mine(i, s)), mine(8, 50)], [], [...some.map(([i, , s]) => k(i, s)), k(8, null)]).find((r) => r.map === "surf_8");
+  assert.deepEqual([fresh.guess, fresh.good.normal, fresh.good.push].map((s) => +s.toFixed(2)), [57.5, 55, 52.5]);
   assert.equal(around(59.97), "1:00.0");
   assert.deepEqual([around(64.56), around(119.97), around(48.123)], ["1:04.6", "2:00.0", "48.1"]);
 });
