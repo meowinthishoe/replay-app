@@ -57,6 +57,22 @@ test("reload asks again even while an answer is fresh", async () => {
   assert.equal(body(await a.get(q("boards=1"))).n, 2);
 });
 
+test("again: a new answer even while the last one is fresh, waited for, and kept in its place", async () => {
+  let n = 0;
+  const { a, seen } = rig({ local: () => good({ n: ++n }), site: down });
+  await a.get(q("recommend=bob"));
+  assert.equal(body(await a.get(q("recommend=bob&again=1"))).n, 2);
+  assert.equal(body(await a.get(q("recommend=bob"))).n, 2);
+  assert.deepEqual(seen.local, ["/api/surf?recommend=bob", "/api/surf?recommend=bob"]);
+});
+
+test("the last look at an answer: at the site's too, and not at one that failed", async () => {
+  const check = async (asked, d) => ({ ...d, looked: asked.get("recommend") });
+  const { a } = rig({ local: down, site: () => good({ n: 1 }), check });
+  assert.deepEqual(body(await a.get(q("recommend=bob"))), { n: 1, looked: "bob" });
+  assert.equal("looked" in body(await rig({ local: down, site: down, check }).a.get(q("recommend=bob"))), false);
+});
+
 test("reload counts after the process was let go in between", async () => {
   let n = 0;
   const { a, store, later } = rig({ local: () => good({ n: ++n }), site: down });

@@ -494,7 +494,7 @@ async function kept10({ make, update, remove, read, folder }) {
   return { list: await before.list(), made, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
 }
 // my times on both games, for the one that's to be played (src/both.js)
-const onBoth = ({ game, map }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", ...(typeof map === "string" && { map: map.toLowerCase() }) });
+const onBoth = ({ game, map, again }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", again: !!again, ...(typeof map === "string" && { map: map.toLowerCase() }) });
 // what a time would get on a map of Momentum's (src/whatif-page.js)
 const placeOf = ({ map, secs }) => (/^[\w.-]{1,64}$/.test(map) && secs > 0 && secs < 36000 ? backend.job("place", { map: map.toLowerCase(), secs }) : { error: "that isn't a time on a map" });
 // the time I'd likely get on a map (src/predict-page.js)
