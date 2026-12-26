@@ -57,6 +57,22 @@ test("reload asks again even while an answer is fresh", async () => {
   assert.equal(body(await a.get(q("boards=1"))).n, 2);
 });
 
+test("again: a new answer even while the last one is fresh, waited for, and kept in its place", async () => {
+  let n = 0;
+  const { a, seen } = rig({ local: () => good({ n: ++n }), site: down });
+  await a.get(q("recommend=bob"));
+  assert.equal(body(await a.get(q("recommend=bob&again=1"))).n, 2);
+  assert.equal(body(await a.get(q("recommend=bob"))).n, 2);
+  assert.deepEqual(seen.local, ["/api/surf?recommend=bob", "/api/surf?recommend=bob"]);
+});
+
+test("the last look at an answer: at the site's too, and not at one that failed", async () => {
+  const check = async (asked, d) => ({ ...d, looked: asked.get("recommend") });
+  const { a } = rig({ local: down, site: () => good({ n: 1 }), check });
+  assert.deepEqual(body(await a.get(q("recommend=bob"))), { n: 1, looked: "bob" });
+  assert.equal("looked" in body(await rig({ local: down, site: down, check }).a.get(q("recommend=bob"))), false);
+});
+
 test("reload counts after the process was let go in between", async () => {
   let n = 0;
   const { a, store, later } = rig({ local: () => good({ n: ++n }), site: down });
@@ -235,6 +251,28 @@ test("someone else's stats: from the site's look-up of them until their ranks ar
   later(1);
   a.renewAll();
   assert.equal(body(await a.get(q(""))).momentum.n, "here");
+  assert.equal(seen.site.length, 0);
+});
+
+test("the first time: the ranks from here as soon as there are more than on the site, and a pause only when nothing new comes in", async () => {
+  let ranked = 5, release;
+  const waits = [], stats = (hours) => ({ playtimeHours: hours });
+  const { a, seen } = rig({
+    owner: false, site: down, standIn: () => good({ ksf: { n: "ksf" }, momentum: { n: "site", bestFrom: 18, pending: 75, stats: stats(900) } }),
+    wait: (ms) => new Promise((r) => (waits.push(ms), (release = r))),
+    local: () => good({ ksf: {}, momentum: { n: "here", bestFrom: ranked, pending: 93 - ranked, wrPending: 360, stats: stats(null) } }),
+  });
+  const next = async () => { release(); await new Promise((r) => setTimeout(r, 5)); };
+  assert.equal(body(await a.get(q("step=1"))).momentum.n, "site");
+  ranked = 58;
+  await next();
+  const step = body(await a.get(q("step=1")));
+  assert.deepEqual([step.momentum.n, step.momentum.bestFrom, step.momentum.stats.playtimeHours, "ksf" in step], ["here", 58, 900, false]);
+  const page = body(await a.get(q("")));
+  assert.deepEqual([page.momentum.n, page.ksf.n], ["here", "ksf"]);
+  assert.equal(a.filled, false);
+  await next();
+  assert.deepEqual(waits.filter((ms) => ms <= 10000).slice(-3), [4500, 4500, 10000]);
   assert.equal(seen.site.length, 0);
 });
 

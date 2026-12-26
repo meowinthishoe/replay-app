@@ -1643,7 +1643,7 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
       if (FLIPS[b.dataset.sort]) b.hidden = !m.bestBy?.[FLIPS[b.dataset.sort].high];
     });
     const what = m.bestBy?.[bestKey(bestSort)] ? SORTS[bestSort] : SORTS.top;
-    $("momentum-best-note").textContent = m.pending > 0 ? `my ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (about ${Math.max(1, Math.ceil(m.pending / 30))} min, keep this page open)…` : m.saving ? `my ${what} across all ${m.bestFrom} surf maps i've completed` : `my ${what} out of the last ${m.bestFrom} surf maps i got a pb on`;
+    $("momentum-best-note").textContent = m.pending > 0 ? `my ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (${rankEta(m)}, keep this page open)…` : m.saving ? `my ${what} across all ${m.bestFrom} surf maps i've completed` : `my ${what} out of the last ${m.bestFrom} surf maps i got a pb on`;
   }
   document.querySelectorAll("#momentum-best-sort [data-sort]").forEach((b) => b.addEventListener("click", () => {
     bestSort = nextSort(b.dataset.sort, bestSort);
@@ -2017,9 +2017,11 @@ worth ${fmt(pts)}: ${p.title}`;
     }
     if (d.wr && !d.wr.mine) {
       const item = el("li", "mm-time wr");
-      const by = el("span", "mm-time-date", `wr${d.wr.by ? ` · ${d.wr.by}` : ""}`);
+      const by = el("span", "mm-time-date", d.wr.by ? "wr · " : "wr");
       by.title = d.wr.by ? `world record by ${d.wr.by}` : "world record";
-      const time = el("span", "mm-time-time", d.wr.time);
+      if (d.wr.by) by.append(whoLink(d.wr.byID, d.wr.by));
+      const time = el("span", "mm-time-time");
+      time.append(whoLink(d.wr.byID, d.wr.by, d.wr.time));
       if (d.wr.replay) time.prepend(replayLink(d.wr.replay, "", { map: r.map, title: `world record${d.wr.by ? ` by ${d.wr.by}` : ""}`, share: shareLink(r.map, "wr"), user: { id: d.wr.byID, alias: d.wr.by } }), " ");
       item.append(by, el("span", "mm-time-gap"), time);
       list.append(item);
@@ -2696,6 +2698,7 @@ worth ${fmt(pts)}: ${p.title}`;
     $("momentum-recent").replaceChildren(...recent.length ? recent : [el("li", "surf-none", "nothing yet")]);
     $("momentum-recent-note").textContent = `the last ${recent.length} maps i got a new pb on${activityNote(m.recent)}`;
   }
+  const FILL_MS = 5e3;
   let fillTimer = null;
   let lastKsf = null;
   function refreshStats({ ksf, momentum: m }) {
@@ -2721,13 +2724,13 @@ worth ${fmt(pts)}: ${p.title}`;
     fillTimer = setTimeout(async () => {
       if (document.hidden) return keepFilling(m);
       try {
-        const d = await fetch(`/api/surf?step=1&t=${Math.floor(Date.now() / 2e4)}`).then((r) => r.json());
+        const d = await fetch(`/api/surf?step=1&t=${Math.floor(Date.now() / FILL_MS)}`).then((r) => r.json());
         if (d.momentum && !d.momentum.error) renderMomentum(d.momentum);
         else keepFilling(m);
       } catch {
         keepFilling(m);
       }
-    }, 2e4);
+    }, FILL_MS);
   }
   const vsOut = $("mm-vs-out");
   const vsInput = $("mm-vs-input");
@@ -2994,8 +2997,11 @@ worth ${fmt(pts)}: ${p.title}`;
     return wrap;
   }
   const vsCtx = { sort: "top", req: () => vsReq, timer: null, you: false, side: null, sideRows: null };
-  const etaMins = (m) => (m?.pending || 0) / 40 + (m?.wrPending || 0) / 80;
+  const etaMins = (m) => (m?.pending || 0) / 75 + (m?.wrPending || 0) / 130;
   const fillEta = (m) => `about ${Math.max(1, Math.ceil(etaMins(m)))} min`;
+  function rankEta(m) {
+    return fillEta({ pending: m?.pending });
+  }
   function fillThem(box, m, u, ctx = vsCtx) {
     const who = { id: u.id, alias: u.alias, you: ctx.you };
     const w = W(who);
@@ -3025,7 +3031,7 @@ worth ${fmt(pts)}: ${p.title}`;
         list.replaceChildren(...(m.bestBy?.[bestKey(sort)] || m.best || []).map((r) => momentumRow(r, who)));
         sorts.querySelectorAll("button").forEach((b) => sortButton(b, sort));
         const what = SORTS[sort];
-        note.textContent = m.pending > 0 ? `${w.my} ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (${fillEta(m)}, keep this open)…` : m.saving ? `${w.my} ${what} across all ${m.bestFrom} surf maps ${w.ive} completed` : `${w.my} ${what} out of the last ${m.bestFrom} surf maps ${w.i} got a pb on`;
+        note.textContent = m.pending > 0 ? `${w.my} ${what} so far: ${m.bestFrom} of ${m.bestOf} surf maps ranked, ${m.bestFrom < m.bestOf ? "the rest are being filled in" : "still checking the last ones"} (${rankEta(m)}, keep this open)…` : m.saving ? `${w.my} ${what} across all ${m.bestFrom} surf maps ${w.ive} completed` : `${w.my} ${what} out of the last ${m.bestFrom} surf maps ${w.i} got a pb on`;
       };
       for (const [k, label] of Object.entries({ top: "top %", group: "best group", rank: "best rank", tier: "highest tier", points: "highest points" })) {
         if (!m.bestBy?.[FLIPS[k]?.high || k] && k !== "top") continue;
@@ -3055,25 +3061,26 @@ worth ${fmt(pts)}: ${p.title}`;
       const req = ctx.req();
       ctx.timer = setTimeout(async function step() {
         if (req !== ctx.req()) return;
-        if (document.hidden) return ctx.timer = setTimeout(step, 2e4);
+        if (document.hidden) return ctx.timer = setTimeout(step, FILL_MS);
         try {
-          const s = await fetch(`/api/surf?compare=${encodeURIComponent(String(u.id))}&step=1&t=${Math.floor(Date.now() / 2e4)}`).then((r) => r.json());
+          const s = await fetch(`/api/surf?compare=${encodeURIComponent(String(u.id))}&step=1&t=${Math.floor(Date.now() / FILL_MS)}`).then((r) => r.json());
           if (req !== ctx.req()) return;
           if (s.momentum && !s.momentum.error) return fillThem(box, s.momentum, u, ctx);
         } catch {
         }
-        ctx.timer = setTimeout(step, 1e4);
-      }, 1e4 + (ctx.offset || 0));
+        ctx.timer = setTimeout(step, FILL_MS);
+      }, (ctx.filling === u.id ? FILL_MS : 500) + (ctx.offset || 0));
       ctx.offset = 0;
+      ctx.filling = u.id;
     }
   }
-  const vsCtx2 = { sort: "top", req: () => vsReq, timer: null, you: false, named: true, offset: 1e4 };
+  const vsCtx2 = { sort: "top", req: () => vsReq, timer: null, you: false, named: true, offset: FILL_MS / 2 };
   async function fillSecond(box, p, base, side) {
     const req = vsReq;
     side?.loading(true);
     box.replaceChildren(el("h3", "surf-sub", `${p.alias}'s stats`), el("p", "surf-all-note", `loading ${p.alias}'s stats…`));
     vsCtx2.sort = "top";
-    vsCtx2.offset = 1e4;
+    vsCtx2.offset = FILL_MS / 2;
     vsCtx2.bonuses = null;
     vsCtx2.loadAll = allLoader(p);
     vsCtx2.side = (m2) => {
@@ -3800,6 +3807,14 @@ worth ${fmt(pts)}: ${p.title}`;
     pbGoalsShow();
   }
   const statsPage = (id) => `/surf?stats=${encodeURIComponent(String(id))}&alone`;
+  function whoLink(id, name, what = name) {
+    if (id == null || !name) return what;
+    const a = el("a", "who-link");
+    a.append(what);
+    a.href = statsPage(id);
+    a.title = `${name}'s stats: level, ranks, pbs and every map they've done`;
+    return a;
+  }
   let pbShownId = null;
   let pbPageTitle = null;
   function pbMore(u) {
@@ -4354,13 +4369,13 @@ worth ${fmt(pts)}: ${p.title}`;
     }
     let d;
     try {
-      d = await fetch(`/api/surf?recommend=${encodeURIComponent(q)}${step ? `&step=1&t=${Math.floor(Date.now() / 2e4)}` : ""}`).then((r) => r.json());
+      d = await fetch(`/api/surf?recommend=${encodeURIComponent(q)}${step ? `&step=1&t=${Math.floor(Date.now() / FILL_MS)}` : ""}`).then((r) => r.json());
     } catch {
       d = { error: "couldn't reach the server, try again" };
     }
     if (req !== recReq) return;
     if (!d || d.error) {
-      if (step) return void (recTimer = setTimeout(() => runRec(q, { step: true }), 2e4));
+      if (step) return void (recTimer = setTimeout(() => runRec(q, { step: true }), FILL_MS));
       const busy = /\b429\b/.test(d?.error || "");
       recOut.replaceChildren(el("p", "surf-error", busy ? "momentum mod is busy right now :( try again in a minute" : `couldn't find you :( ${d?.error || ""}`));
       return;
@@ -4372,10 +4387,10 @@ worth ${fmt(pts)}: ${p.title}`;
     if (d.pending > 0) {
       const next = () => {
         if (req !== recReq) return;
-        if (document.hidden) return void (recTimer = setTimeout(next, 2e4));
+        if (document.hidden) return void (recTimer = setTimeout(next, FILL_MS));
         runRec(recWho, { step: true });
       };
-      recTimer = setTimeout(next, 2e4);
+      recTimer = setTimeout(next, FILL_MS);
     }
   }
   function openInFinder(map, player = "", track2 = "main") {
@@ -5282,11 +5297,15 @@ worth ${fmt(pts)}: ${p.title}`;
       chips.append(s);
     }
     info.append(chips);
-    if (d.authors?.length) info.append(el("p", "mp-by", `by ${d.authors.join(", ")}`));
+    if (d.authors?.length) {
+      const by = el("p", "mp-by", "by ");
+      d.authors.forEach((name, i) => by.append(i ? ", " : "", whoLink(d.authorIDs?.[i], name)));
+      info.append(by);
+    }
     if (d.wr) {
       const wr = el("div", "mp-wr");
-      wr.append(el("span", "mp-wr-label", "world record"), el("span", "mp-wr-time", d.wr.time));
-      if (d.wr.by) wr.append(el("span", "mp-wr-by", d.wr.mine ? `${d.wr.by} (${them ? "them" : "me :3"})` : d.wr.by));
+      wr.append(el("span", "mp-wr-label", "world record"), whoLink(d.wr.byID, d.wr.by, el("span", "mp-wr-time", d.wr.time)));
+      if (d.wr.by) wr.append(whoLink(d.wr.byID, d.wr.by, el("span", "mp-wr-by", d.wr.mine ? `${d.wr.by} (${them ? "them" : "me :3"})` : d.wr.by)));
       if (d.wr.date) {
         const when = el("span", "mp-wr-date", rowDate(d.wr.date));
         when.title = `${shortDate(d.wr.date)} · ${ago(d.wr.date)}`;

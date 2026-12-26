@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { net } from "electron";
-import { KEY as BETAS, seedBeta } from "./beta.js";
+import { KEY as BETAS, Unfinished, seedBeta } from "./beta.js";
 import { Files } from "./files.js";
 import { API, background, call as asking, gate } from "./gate.js";
 import { HASH, SITE, STORE_URL, call, install, replayFiles, sha1 } from "./net.js";
@@ -99,7 +99,7 @@ if (role === "maps") {
     if (error || !momentum || momentum.error) throw new Error(error || momentum?.error || "no stats on the site");
     return { status: 200, headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=21600" }, body: Buffer.from(JSON.stringify({ ksf, momentum })) };
   };
-  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id });
+  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), soon: (path) => background.run(false, () => asking.run(new Map(), () => local(path))), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : d) });
   working = () => all.working;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 
@@ -109,6 +109,7 @@ if (role === "maps") {
     return res.json();
   };
   const worth = new Worth({ get, me: me.id });
+  const unfinished = new Unfinished({ mine: async (id) => (await get(`https://api.momentum-mod.org/v1/maps/${id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&userIDs=${me.id}`)).data });
   // → (map) → its id: from my own ranks, else asked for by name (null: not on Momentum)
   const mapIds = () => {
     const saved = me.id == null ? [] : store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], ids = new Map();
@@ -295,15 +296,17 @@ if (role === "maps") {
     },
     // my times on both games next to each other (src/both.js). game: the one that's to be played. For Momentum it's looked up
     // which place my ksf times would get, on the maps where that's likely to give the most (kept for a day)
-    // map: only this one
-    async both({ game, map = null }) {
+    // map: only this one · again: with my times as they are now
+    async both({ game, map = null, again = false }) {
       if (me.id == null || !me.steam) return { rows: [] };
+      // (while my ranks are still being worked out a new answer can take minutes: what's here will do)
+      if (!all.filled) again = false;
       const mine = async (q) => {
         const d = JSON.parse((await all.get(new URLSearchParams(q), { here: true })).body.toString());
         if (d.error || d.momentum?.error) throw new Error(d.error || d.momentum.error);
         return d;
       };
-      const [there, maps, ksf] = await Promise.all([mine("all=1"), mine("maps=1").catch(() => null), mine("ksf-records=").catch((err) => {
+      const [there, maps, ksf] = await Promise.all([mine(`all=1${again ? "&again=1" : ""}`), mine("maps=1").catch(() => null), mine(`ksf-records=${again ? "&again=1" : ""}`).catch((err) => {
         // (never played there: nothing to compare)
         if (/played on ksf/.test(err.message)) return null;
         throw err;

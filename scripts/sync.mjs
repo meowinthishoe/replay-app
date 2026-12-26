@@ -79,9 +79,8 @@ const EDITS = {
     // following: src/following.js keeps the list, for ksf too, and shows it in its own place
     [/const FOLLOW_MAX = 10;/, "const FOLLOW_MAX = 30;"],
     [/`you follow \$\{name\} in this browser: [^`]*`/, "`you follow ${name}: their new pbs show up under “following”. press again to unfollow`"],
-    // the ranks of a player that's looked up: the next batch 10 s after the last one instead of 20 (about 40 a minute), as the app doesn't share its server
-    [/(ctx\.timer = setTimeout\(step, )20000(\);\n *\}, )20000( \+ \(ctx\.offset)/, "$110000$210000$3"],
-    [/const etaMins = \(m\) => \(m\?\.pending \|\| 0\) \/ 30 \+ \(m\?\.wrPending \|\| 0\) \/ 60;/, "const etaMins = (m) => (m?.pending || 0) / 40 + (m?.wrPending || 0) / 80;"],
+    // the next batch of ranks 5 s after the last one instead of 10, as the app doesn't share its server
+    [/const FILL_MS = 10000;/, "const FILL_MS = 5000;"],
     [/`follow \$\{name\} \(in this browser only\): [^`]*`/, "`follow ${name}: their new pbs, on momentum mod and ksf, show up under “following”`"],
   ],
 };

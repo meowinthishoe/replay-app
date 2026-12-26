@@ -321,6 +321,10 @@ try {
       if (/NaN|undefined|null|couldn't/.test(other)) throw new Error(other);
       await shoot(`points-${game ? "ksf" : "momentum"}`);
     }
+    // (pressed again with the same number: it looks again)
+    await page(`document.getElementById("plan-form").requestSubmit()`);
+    await until("it looks again", () => page(`document.querySelector("#plan-form button").textContent === "looking again…"`), 5000);
+    await until("the new plan", () => page(`document.querySelector("#plan-form button").textContent === "make a plan" && !/couldn't look/.test(document.getElementById("plan-note").textContent)`), 120000);
     await nav("risk");
     await until("who's behind me", () => page(`document.getElementById("risk-note").textContent !== "" && !/^looking/.test(document.getElementById("risk-note").textContent)`), 120000);
     if (/couldn't look/.test(await page(`document.getElementById("risk-note").textContent`))) throw new Error("places at risk didn't work");
