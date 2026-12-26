@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.22.0",
+    "date": "2026-12-26",
+    "changes": [
+      "new points system: momentum v2, the rank points momentum mod is working on. tap \"points\" on your stats to switch to it. it goes by a map's tier, how many have finished it, and your place on the map, its stages and its ranked bonuses. beta and unranked maps give nothing. it isn't in the game yet, so the numbers can still change.",
+      "the points plan, what if, places at risk, best possible times and the rest go by momentum v2 too when it's picked. its total takes a while the first time: your place on every stage and bonus is looked up once.",
+      "the chrome extension can show a profile's points in momentum v2, once the website has it."
+    ]
+  },
+  {
     "version": "1.21.0",
     "date": "2026-12-26",
     "changes": [

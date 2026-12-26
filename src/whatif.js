@@ -1,7 +1,7 @@
 // What a time I haven't done would get on a map: its place, and the points on top of what I have there. For the "what if" on
 // a map's page (whatif-page.js).
 import { secsOf } from "../site/public/surf-depth.js";
-import { groupAt, ksfPlace, ksfPoints, pointsAt } from "./both.js";
+import { finishOnTop, groupAt, ksfPlace, ksfPoints, pointsAt } from "./both.js";
 
 export const SAME = 5e-4;
 // "1:23.456", "83.4", "83,4" → seconds, or null
@@ -11,10 +11,10 @@ export function typed(text) {
   return secs > 0 && secs < 36000 && !(m[2] != null && Number(m[3]) >= 60) ? secs : null;
 }
 
-// d: { rank, total, wr, mine }, from src/worth.js · finish: what finishing a map of its tier gives, in ksf's points
+// d: { rank, total, wr, mine }, from src/worth.js, with the map's tier and status · finish: what finishing a map of its tier gives, in ksf's points
 export function onMomentum(secs, d, sys, finish = 0) {
-  const { rank, total, wr, mine } = d, now = mine ? pointsAt(mine.rank, total, sys) : 0;
-  const gain = mine && secs >= mine.time - SAME ? 0 : pointsAt(rank, total, sys) - now + (mine || sys === "mm" ? 0 : finish);
+  const { rank, total, wr, mine } = d, now = mine ? pointsAt(mine.rank, total, sys, d) : 0;
+  const gain = mine && secs >= mine.time - SAME ? 0 : pointsAt(rank, total, sys, d) - now + (mine || !finishOnTop(sys) ? 0 : finish);
   return { record: !(wr <= secs), rank, total, group: groupAt(rank, total), gain: Math.max(0, gain), from: mine && mine.rank > rank ? { rank: mine.rank, group: groupAt(mine.rank, total) } : null };
 }
 // m: the map as ?ksf-records= has it (or only its record and rank 10, for somebody without a time on ksf) · site: surf-ksf.js

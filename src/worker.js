@@ -122,6 +122,13 @@ if (role === "maps") {
     return async (map) => ids.get(map) ?? worth.idOf(map).catch((err) => (err.status === 404 ? null : Promise.reject(err)));
   };
   // something for each of these maps, kept for a while. what: its name in the store · of(id, m): asked for when it isn't there
+  // every map on Momentum (null: couldn't be read), and what points go by of one of them
+  const mapList = () => all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps || null, () => null);
+  const about = (list, is) => {
+    const m = list?.find(is);
+    return { tier: m?.tier ?? null, status: m?.beta ? "beta" : m?.ranked === false ? "unranked" : null };
+  };
+  const statusOf = (e) => (e.lbType === 1 ? "unranked" : e.beta ? "beta" : null);
   const forMaps = async (what, maps, keep, sign, of) => {
     const key = `app:${what}:${me.id ?? "nobody"}`, now = Date.now(), read = () => Object.fromEntries(Object.entries(JSON.parse(store.run([["GET", key]])[0].result || "{}")).filter(([, x]) => now - x.at < keep));
     const had = read(), idOf = mapIds(), out = {}, found = {};
@@ -289,7 +296,7 @@ if (role === "maps") {
         const saved = ranks(), groups = [];
         for (let i = 1; i < saved.length; i += 2) {
           const e = JSON.parse(saved[i]), left = e.name && roomIn(e.rank, e.total);
-          if (left) groups.push({ map: e.name, tier: e.tier, rank: e.rank, total: e.total, time: e.time, ...left });
+          if (left) groups.push({ map: e.name, tier: e.tier, status: statusOf(e), rank: e.rank, total: e.total, time: e.time, ...left });
           if (inTop(e) && e.name) maps.push({ id: Number(saved[i - 1]), map: e.name, tier: e.tier });
         }
         const { rows, failed } = await behindMe(maps, { get, me: me.id });
@@ -303,7 +310,7 @@ if (role === "maps") {
     // my times on both games next to each other (src/both.js). game: the one that's to be played. For Momentum it's looked up
     // which place my ksf times would get, on the maps where that's likely to give the most (kept for a day)
     // map: only this one · again: with my times as they are now
-    async both({ game, map = null, again = false }) {
+    async both({ game, map = null, again = false, sys = "mm" }) {
       if (me.id == null || !me.steam) return { rows: [] };
       // (while my ranks are still being worked out a new answer can take minutes: what's here will do)
       if (!all.filled) again = false;
@@ -323,7 +330,7 @@ if (role === "maps") {
       const key = `app:both:${me.id}`, now = Date.now(), kept = Object.fromEntries(Object.entries(JSON.parse(store.run([["GET", key]])[0].result || "{}")).filter(([, x]) => now - x.at < 24 * HOUR));
       const worth = (r) => {
         const { rank, total } = roughPlace(r);
-        return pointsAt(rank, total, "mm") - (r.on.momentum == null || r.rank == null ? 0 : pointsAt(r.rank, r.total, "mm"));
+        return pointsAt(rank, total, sys, r) - (r.on.momentum == null || r.rank == null ? 0 : pointsAt(r.rank, r.total, sys, r));
       };
       const wanted = rows.filter((r) => r.id != null && betterOn(r, "ksf")).sort((a, b) => worth(b) - worth(a)), keyOf = (r) => `${r.id}:${aim(r, "ksf").toFixed(3)}:${r.on.momentum}`;
       const board = (r, more) => get(`https://api.momentum-mod.org/v1/maps/${r.id}/leaderboard?gamemode=1&trackType=0&trackNum=1&style=0&${more}`);
@@ -360,9 +367,8 @@ if (role === "maps") {
       const id = await mapIds()(map);
       if (id == null) return { momentum: null };
       const d = await worth.place(id, secs);
-      // (finishing it gives points by its tier)
-      const list = d.mine ? null : await all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps, () => null);
-      return { momentum: { ...d, tier: list?.find((m) => m.id === id)?.tier ?? null } };
+      // (points can go by its tier, and by whether it's a ranked one)
+      return { momentum: { ...d, ...about(await mapList(), (m) => m.id === id) } };
     },
     // the time I'd likely get on a map (src/predict.js) → { time, from, to, rank, total, n, tiers } from how I usually place, null
     // when that can't be said · stages: a run with my stage pbs · board: { total, wr, half: the times a quarter, half and three quarters down }
@@ -384,7 +390,10 @@ if (role === "maps") {
       return time == null ? out : { ...out, likely: { time, from, to, rank: ranks[0], n: u.n, tiers: u.tiers } };
     },
     // the same for my best possible times, kept for a day, in the background: there can be many. maps: [{ map, secs, pb: my best run's time }]
-    worth: ({ maps }) => background.run(true, () => forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs))),
+    worth: ({ maps }) => background.run(true, async () => {
+      const [places, list] = await Promise.all([forMaps("worth", maps, 24 * HOUR, (m) => `${m.secs}:${m.pb}`, (id, m) => worth.place(id, m.secs)), mapList()]);
+      return Object.fromEntries(Object.entries(places).map(([map, d]) => [map, d && { ...d, ...about(list, (m) => m.map.toLowerCase() === map.toLowerCase()) }]));
+    }),
     // how fast each map's record left the start, kept for a week
     recordStarts: ({ maps }) => background.run(true, () => forMaps("starts", maps.map((map) => ({ map })), 7 * 24 * HOUR, () => "", async (id) => {
       const d = await recordStart(id, { get, fetch: out, parse: parseReplay });

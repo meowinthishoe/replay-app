@@ -3,7 +3,7 @@
 // And their activity by map, with the times, in place of the dashboard's list, where every line says "achieved a personal best!".
 (() => {
   // the same ones as on the site, and the same one first
-  const SYSTEMS = { mm: "momentum v1", ksf: "ksf v2", ksf1: "ksf v1" };
+  const SYSTEMS = { mm: "momentum v1", ksf: "ksf v2", ksf1: "ksf v1", mm2: "momentum v2" };
   const SYSTEM = "surf-points-system";
   const STEP = 10000, STEPS = 30; // while a player's ranks are still being worked out: how often to ask for more, and how many times
   const KEEP = 5 * 60000;
@@ -105,10 +105,10 @@
   }
 
   function draw(box, id, { stats, completion, note }) {
-    const { momentum: m } = stats, s = m.stats || {}, sys = system(), pts = m.points?.by?.[sys] || m.points || {}, of = (r) => r.pointsBy?.[sys] ?? r.points;
+    const { momentum: m } = stats, s = m.stats || {}, has = m.points?.by || {}, sys = has[system()] ? system() : "mm", pts = has[sys] || m.points || {}, of = (r) => r.pointsBy?.[sys] ?? r.points;
     const pick = el("select");
     pick.setAttribute("aria-label", "which points");
-    for (const [key, name] of Object.entries(SYSTEMS)) pick.append(new Option(name, key, false, key === sys));
+    for (const [key, name] of Object.entries(SYSTEMS)) if (has[key] || key === "mm") pick.append(new Option(name, key, false, key === sys));
     const again = (focus) => {
       draw(box, id, { stats, completion, note });
       box.querySelector(focus)?.focus();
@@ -117,7 +117,9 @@
       try {
         localStorage.setItem(SYSTEM, pick.value);
       } catch {}
-      again("select");
+      // (momentum v2's: the places on the stages can still have to be looked up)
+      if (looking(m)) fill(box, id).then(() => box.querySelector("select")?.focus());
+      else again("select");
     });
     const site = el("a", null, "more on ibemeowing.xyz");
     Object.assign(site, { href: `https://www.ibemeowing.xyz/surf?stats=${id}`, target: "_blank", rel: "noopener" });
@@ -152,7 +154,11 @@
   }
   const say = (box, text, ...more) => box.replaceChildren(el("header", null, el("h3", null, "Surf")), el("div", "surf-body", el("p", "surf-note", text, ...more)));
 
+  const looking = (m) => system() === "mm2" && !!m.points?.by?.mm2 && m.placesPending > 0;
+  const turns = new WeakMap(); // (only the newest one keeps asking)
   async function fill(box, id) {
+    const turn = {};
+    turns.set(box, turn);
     say(box, "working out the points… the first time for a player can take a while");
     const rest = ask("completion", id);
     let stats = await ask("stats", id), completion = null;
@@ -164,16 +170,17 @@
       return say(box, `couldn't load the points: ${stats.error || stats.momentum?.error || "no answer"} `, again);
     }
     if (!stats.momentum.bestOf && !stats.momentum.pending && !stats.late) return say(box, "no surf records yet");
-    const waiting = () => stats.momentum.pending > 0 && `${num(stats.momentum.pending)} maps are still being ranked, so the points are too low for now`;
+    const waiting = () => stats.momentum.pending > 0 && `${num(stats.momentum.pending)} maps are still being ranked, so the points are too low for now`
+      || looking(stats.momentum) && `the places on ${num(stats.momentum.placesPending)} stages and bonuses are still being looked up, so the points are too low for now`;
     const show = () => draw(box, id, { stats, completion, note: waiting() });
     show();
     rest.then((d) => {
       completion = d;
       if (box.isConnected) show();
     });
-    for (let i = 0; i < STEPS && (stats.momentum.pending > 0 || stats.late); i++) {
+    for (let i = 0; i < STEPS && (stats.momentum.pending > 0 || stats.late || looking(stats.momentum)); i++) {
       await new Promise((r) => setTimeout(r, STEP));
-      if (!box.isConnected) return;
+      if (!box.isConnected || turns.get(box) !== turn) return;
       if (document.hidden) continue;
       const more = await ask("more", id);
       if (!box.isConnected) return;

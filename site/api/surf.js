@@ -1,5 +1,5 @@
 // Made by scripts/sync.mjs from the site's code: change it there.
-import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-QG462MRX.js";
+import { getBoard, getCloseCalls, getCompare, getCompareReplay, getCompletion, getGoals, getGroupTimes, getKsfBoard, getKsfMapBrowser, getKsfMaps, getKsfParses, getKsfPlayer, getKsfRecords, getKsfReplay, getKsfZones, getMapBrowser, getMapPage, getMomentumClimb, getMomentumRuns, getRecent, getRecommend, getReplay, getRunReplay, getSharedReplay, getSurf, getSurfMaps, siteEnv } from "../lib/shared-CHDBPDJG.js";
 import "../lib/shared-GYZLMAFG.js";
 import { getReplayMovement } from "../lib/shared-IAUIFLAQ.js";
 import { REPLAY_CDN, fetchReplay } from "../lib/shared-2NKGPTB2.js";
@@ -162,10 +162,10 @@ async function handler(req, res) {
     res.setHeader("Cache-Control", data2.error ? "public, s-maxage=30" : "public, s-maxage=300, stale-while-revalidate=900");
     return res.end(JSON.stringify(data2));
   }
-  if (q.has("recommend") && q.get("mm") === "1") {
+  if (q.has("recommend") && (q.get("mm") === "1" || q.get("mm") === "2")) {
     let data2;
     try {
-      data2 = await getMomentumClimb(env, q.get("recommend"));
+      data2 = await getMomentumClimb(env, q.get("recommend"), q.get("mm") === "2" ? "mm2" : "mm");
     } catch (err) {
       data2 = { error: String(err?.message || err).slice(0, 200) };
     }

@@ -2141,6 +2141,35 @@ a.surf-row:focus-visible {
 :is(.wrap.surf, nav + .wrap) {
   padding-top: max(44px, clamp(20px, 5vh, 56px));
 }
+.dbd-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 18px;
+}
+.dbd-pages a {
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.dbd-pages a:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+.dbd-pages a:focus-visible {
+  outline: 2px solid rgba(var(--tint-rgb), 0.6);
+  outline-offset: 1px;
+  color: var(--text);
+}
+.dbd-pages a[aria-current] {
+  color: var(--text);
+  background: rgba(var(--tint-rgb), 0.22);
+}
 #dbd[hidden],
 .dbd-adepts[hidden],
 .dbd .more[hidden] {

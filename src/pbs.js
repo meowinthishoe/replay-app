@@ -1,7 +1,7 @@
 // Every pb of mine on Momentum Mod and ksf with when it was set, for tonight and my year.
 import { ask, none, stored } from "/__app/kit.js";
 
-export const SYS = stored("surf-points-system") || stored("surf-points-default") || "mm", SYS_NAME = { ksf: "ksf v2", ksf1: "ksf v1", mm: "momentum v1" }[SYS] || "";
+export const SYS = stored("surf-points-system") || stored("surf-points-default") || "mm", SYS_NAME = { ksf: "ksf v2", ksf1: "ksf v1", mm: "momentum v1", mm2: "momentum v2" }[SYS] || "";
 // every map with my time on ksf: asked for once a minute at most
 let records = null, asked = 0;
 export function ksfRecords() {

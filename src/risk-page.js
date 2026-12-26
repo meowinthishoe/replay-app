@@ -34,7 +34,7 @@ const onKsf = (all) => all.flatMap((m) => {
   const g = /^g([1-5])$/.exec(m.label || "")?.[1], secs = secsOf(m.time), end = g && groupEnds(m, secs, m.label)?.[g - 1];
   return end ? [{ map: m.map, tier: m.tier, time: secs, group: m.label, end, off: Math.max(0, end - secs) / secs, loss: ksfPoints(m.label) - ksfPoints(below(m.label)) }] : [];
 }).sort((a, b) => a.off - b.off);
-const onMomentum = (all) => all.map((r) => ({ ...r, group: groupAt(r.rank, r.total), off: r.room / r.rank, loss: pointsAt(r.rank, r.total, SYS) - pointsAt(r.end + 1, r.total, SYS) }));
+const onMomentum = (all) => all.map((r) => ({ ...r, group: groupAt(r.rank, r.total), off: r.room / r.rank, loss: pointsAt(r.rank, r.total, SYS, r) - pointsAt(r.end + 1, r.total, SYS, r) }));
 function groupRow(r) {
   const at = encodeURIComponent(r.map.toLowerCase()), ksf = game === "ksf", edge = r.end - r.time;
   return el("li", "lib-row", el("b", "risk-place", r.group), ksf ? link("lib-map", r.map, `/surf/ksf-maps?q=${at}`, `${r.map} on ksf`) : mapLink(r.map), r.tier != null && chip(`t${r.tier}`, "dim"), el("span", "lib-time", clock(r.time)),

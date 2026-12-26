@@ -3,6 +3,7 @@
 import * as ksfSite from "/surf-ksf.js";
 import { $, INK, ask, board, button, chip, clock, el, fmt, link, many, mapLink, none, numbersOn, sharing, stored } from "/__app/kit.js";
 import { onKsf, onMomentum } from "/__app/level.js";
+import { pointsIn } from "/__app/pace.js";
 import { SYS, SYS_NAME, ksfRecords } from "/__app/pbs.js";
 import { dayOf, streakOf } from "/__app/session.js";
 import { KINDS, clean, nameOf, progress } from "/__app/target.js";
@@ -86,14 +87,14 @@ async function start() {
   const at = Date.now(), [d, mine, all, records] = await Promise.all([ask("/__app/year"), ask("/api/surf").catch(none), ask("/api/surf?all=1").catch(none), ksfRecords()]);
   const theirs = records?.maps ? onKsf(records, ksfSite) : [], [from, before] = spans(at), now = span(d.runs, theirs, from), was = span(d.runs, theirs, before);
   // (not while my ranks are still being worked out: it would be some of them)
-  const pts = mine?.momentum?.points?.partial ? null : mine?.momentum?.points, by = SYS === "ksf" ? pts : pts?.by?.[SYS], k = mine?.ksf?.points;
+  const by = pointsIn(mine, SYS), k = mine?.ksf?.points;
   const points = Object.fromEntries([["momentum", by], ["ksf", k]].map(([g, p]) => [g, p ? gains({ week: p.gained?.week?.points, history: p.history, total: p.total }, at) : [null, null]]));
   const ups = [["momentum", by], ["ksf", k]].flatMap(([game, p]) => moved(p?.gained?.week?.changes).map((x) => ({ ...x, game }))).sort((a, b) => b.points - a.points);
   // my best run: the pb of this week that's the best for its map
   const [best] = [...onMomentum(all?.momentum?.maps || []).map((r) => ({ ...r, game: "momentum", place: `#${fmt(r.rank)}${/^g\d/.test(r.label) ? ` (${r.label})` : ""}` })), ...theirs.map((r) => ({ ...r, game: "ksf", place: r.label }))]
     .filter((r) => r.date > from.from && r.level != null).sort((a, b) => a.level - b.level);
   const w = { ...from, now, was, points, ups, best: best || null };
-  const left = [!d.all && "momentum mod's list of your runs couldn't be read, so it's only what the game saved here", !mine && "your points couldn't be read", !all && "your pbs on momentum mod couldn't be read, so your best run may be missing", mine?.momentum?.points?.partial && "your momentum points are still being worked out", !records && "ksf couldn't be read"].filter(Boolean);
+  const left = [!d.all && "momentum mod's list of your runs couldn't be read, so it's only what the game saved here", !mine && "your points couldn't be read", !all && "your pbs on momentum mod couldn't be read, so your best run may be missing", mine?.momentum?.points && !by && "your momentum points are still being worked out", !records && "ksf couldn't be read"].filter(Boolean);
   $("week-note").textContent = `${date(w.from)} to today, next to the week before. ksf only keeps your fastest run on each map, so a pb you've beaten since isn't in the week before${left.length ? `. ${left.join(", ")}` : ""}`;
   const target = targetBox({ runs: d.runs, ksf: theirs, points: { momentum: by, ksf: k } }), streak = streakOf(new Set([...d.runs, ...theirs].filter((r) => r.date > 0).map((r) => dayOf(r.date))));
   if (!facts(w).length) return void $("week").replaceChildren(target, el("p", "level-say", "nothing in the last two weeks: what you play shows up here"));

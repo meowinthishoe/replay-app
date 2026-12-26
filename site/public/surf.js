@@ -935,7 +935,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     return `group ${i}: ranks ${fmt(range[0])}-${fmt(range[1])}`;
   }
   document.addEventListener("click", () => document.querySelectorAll(".surf-item.show-status").forEach((x) => x.classList.remove("show-status")));
-  const PTS_SYSTEMS = { ksf: { name: "ksf v2", long: "ksf v2: ksf.surf's points since dec 2026", how: "flat points for the rank or group (wr 10,000, rank 2 7,000, 3 5,000, 4 3,700, 5 3,000, 6 2,400, 7 1,900, 8 1,500, 9 1,200, 10 1,000; g1 250, g2 150, g3 80, g4 40, g5 20, g6 10), plus points for finishing the map, its stages and bonuses, and 1,500 for each stage wr and 2,000 for each bonus wr. beta and unranked maps count too", place: "the flat points ksf gives" }, ksf1: { name: "ksf v1", long: "ksf v1: ksf.surf's points before dec 2026", how: "a share of each map's ksf wr points for the rank or group, plus points for finishing the map, its stages and bonuses. beta and unranked maps count too", place: "a share of the map's ksf wr points" }, mm: { name: "momentum v1", long: "momentum v1: momentum mod's own rank xp (from its code; the game doesn't give it out yet)", how: "every finish gets 50,000 / (rank + 49), plus for the top 10 3,000 (wr), 2,250, 2,041, 1,830, 1,710, 1,590, 1,515, 1,440, 1,365, 1,290 (rank 10), or 600 / 390 / 211 / 90 for momentum's 4 xp groups (sized from the finishers), plus points for each bonus by how hard it is (ksf's bonus tiers: y 2,000, x 700, s 250, a 100, b 50, c 25, d 12, e 5, f 2). no points for finishing or stages. beta and unranked maps count too (momentum's own leaves them and the bonuses out)", place: "momentum's points for the top 10 or its xp group" } };
+  const PTS_SYSTEMS = { ksf: { name: "ksf v2", long: "ksf v2: ksf.surf's points since dec 2026", how: "flat points for the rank or group (wr 10,000, rank 2 7,000, 3 5,000, 4 3,700, 5 3,000, 6 2,400, 7 1,900, 8 1,500, 9 1,200, 10 1,000; g1 250, g2 150, g3 80, g4 40, g5 20, g6 10), plus points for finishing the map, its stages and bonuses, and 1,500 for each stage wr and 2,000 for each bonus wr. beta and unranked maps count too", place: "the flat points ksf gives" }, ksf1: { name: "ksf v1", long: "ksf v1: ksf.surf's points before dec 2026", how: "a share of each map's ksf wr points for the rank or group, plus points for finishing the map, its stages and bonuses. beta and unranked maps count too", place: "a share of the map's ksf wr points" }, mm: { name: "momentum v1", long: "momentum v1: momentum mod's own rank xp (from its code; the game doesn't give it out yet)", how: "every finish gets 50,000 / (rank + 49), plus for the top 10 3,000 (wr), 2,250, 2,041, 1,830, 1,710, 1,590, 1,515, 1,440, 1,365, 1,290 (rank 10), or 600 / 390 / 211 / 90 for momentum's 4 xp groups (sized from the finishers), plus points for each bonus by how hard it is (ksf's bonus tiers: y 2,000, x 700, s 250, a 100, b 50, c 25, d 12, e 5, f 2). no points for finishing or stages. beta and unranked maps count too (momentum's own leaves them and the bonuses out)", place: "momentum's points for the top 10 or its xp group" }, mm2: { name: "momentum v2", long: "momentum v2: the rank points momentum mod is working on (from its code; not in the game yet, and the numbers can still change)", how: "the wr gets about 264 × 1.293 for each tier over t1 × finishers^0.34 (a t1 map 1,000 have finished: 2,770, a t5: 7,740), and everyone after it a share of that by their rank: about 70% for rank 2, 30% for rank 10, 7% for rank 100, nothing for the last place. finishing gives a tenth of the 264 part on top (t1 26, t5 74, t10 267). your places on a map's stages count the same way, all of them together for half as much as the map, and its ranked bonuses for a quarter. beta and unranked maps give nothing, like it'll be in the game", place: "momentum's points for the rank" } };
   const PTS_ORDER = Object.keys(PTS_SYSTEMS);
   const PTS_KEY = "surf-points-system";
   const PTS_SITE_KEY = "surf-points-default";
@@ -956,6 +956,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     const p = r?.pointsParts;
     const n = ptsOf(r);
     if (ptsDefault()) return p || null;
+    if (ptsSys === "mm2") return n == null ? null : r.mm2Parts || null;
     if (n == null || !p) return null;
     if (ptsSys === "ksf1") return { ...p, wrcp: 0, wrcpCount: 0, wrb: 0, wrbCount: 0, place: n - p.finish - p.stages - p.bonuses };
     const formula = r.rank >= 1 ? Math.ceil(5e4 / (r.rank + 49)) : 0;
@@ -965,7 +966,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
   const sysPts = (pts) => {
     if (!pts || ptsDefault()) return pts;
     const b = pts.by?.[ptsSys];
-    return { ...pts, total: b?.total ?? null, gained: b?.gained ?? null, history: b?.history ?? null, estUntil: b?.estUntil ?? null };
+    return { ...pts, total: b?.total ?? null, gained: b?.gained ?? null, history: b?.history ?? null, estUntil: b?.estUntil ?? null, partial: pts.partial || !!b?.partial };
   };
   const byVal = (o, key) => o == null ? null : ptsDefault() ? o[key] ?? null : o[`${key}By`]?.[ptsSys] ?? null;
   const inSys = () => PTS_SYSTEMS[ptsSys].long;
@@ -1350,7 +1351,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
       if (top) li.title = `ksf gives ${title} by leaderboard place (its top ${fmt(top)}); ${fmt(pts)} is about the points that place has`;
       list.append(li);
     });
-    const foot = el("p", "mm-rank-foot", !ksf && ptsSys === "mm" ? "ksf's cutoffs on momentum v1 points (they run bigger than ksf's, so you land higher than in ksf v2)" : `ksf's cutoffs on ${sys.name} points`);
+    const foot = el("p", "mm-rank-foot", !ksf && /^mm/.test(ptsSys) ? `ksf's cutoffs on ${sys.name} points (they run bigger than ksf's, so you land higher than in ksf v2)` : `ksf's cutoffs on ${sys.name} points`);
     box.replaceChildren(el("p", "mm-times-note", "ksf rank title"), head, bar, to, list, foot);
   }
   function pointsRow(pts, ksf = false) {
@@ -1376,7 +1377,7 @@ the completion tab ${theirs ? "has" : "below has"} them map by map`;
     if (pts.total != null) cells.append(ksfTitleCell(pts.total, pts.partial, ksf));
     const t = el("div", `mm-place mm-place-total${pts.total ? "" : " zero"}`);
     if (ksf) t.title = "my points on ksf.surf";
-    else t.title = `${PTS_SYSTEMS[ptsSys].long}, worked out from momentum ranks: ${PTS_SYSTEMS[ptsSys].how}` + (pts.partial ? pts.from < pts.of ? `. only ${fmt(pts.from)} of ${fmt(pts.of)} maps are ranked so far, so it's still going up` : ". stage and bonus wrs are still being checked, so it can still go up" : "") + (pts.by ? `
+    else t.title = `${PTS_SYSTEMS[ptsSys].long}, worked out from momentum ranks: ${PTS_SYSTEMS[ptsSys].how}` + (pts.partial ? pts.from < pts.of ? `. only ${fmt(pts.from)} of ${fmt(pts.of)} maps are ranked so far, so it's still going up` : `. ${ptsSys === "mm2" ? "places on stages and bonuses" : "stage and bonus wrs"} are still being checked, so it can still go up` : "") + (pts.by ? `
 
 in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.total == null ? "–" : fmt(pts.by[k].total)}`).join(" · ")}` : "");
     t.append(el("span", "mm-place-label", pts.partial ? "so far" : "total"), el("span", "mm-place-value", pts.total == null ? "–" : fmt(pts.total)));
@@ -1683,7 +1684,7 @@ in each system: ${PTS_ORDER.map((k) => `${PTS_SYSTEMS[k].name} ${pts.by[k]?.tota
         const gain = pg.gain;
         p.append(el("span", "mm-gain-sep", "·"), el("span", `mm-gain${gain ? "" : " dim"}`, `${est && gain ? "≈" : ""}${signedPts(gain)}`));
         const how = est ? r.pbFrom ? ` (estimated: my previous pb would be ${r.pbFrom === "wr" || r.pbFrom.startsWith("rank") ? "at " : "in "}${r.pbFrom} on today's leaderboard)` : " (my first finish on this map)" : ": the map's points just after it minus just before";
-        p.title = (gain ? `this pb ${gain > 0 ? "added" : "came with"} ${signedPts(gain)} points${how}` : `this pb added no points: ${ptsSys === "mm" ? "momentum's points only change when the rank does" : "points only change when the rank moves into a better group (or the top 10)"}${est ? how : ""}`) + `
+        p.title = (gain ? `this pb ${gain > 0 ? "added" : "came with"} ${signedPts(gain)} points${how}` : `this pb added no points: ${/^mm/.test(ptsSys) ? "momentum's points only change when the rank does" : "points only change when the rank moves into a better group (or the top 10)"}${est ? how : ""}`) + `
 
 worth ${fmt(pts)}: ${p.title}`;
       }
@@ -2074,6 +2075,10 @@ worth ${fmt(pts)}: ${p.title}`;
     if (ptsSys === "mm") {
       const place2 = r.rank === 1 ? "the wr" : r.rank <= 10 ? `rank ${r.rank}` : p.xpGroup ? `xp group ${p.xpGroup}` : "no xp group";
       return [["points for the rank", fmt(p.formula), `50,000 / (rank + 49), rounded up: every ranked finish gets some (momentum's rank xp)`], [`points for ${place2}`, fmt(p.place), p.place ? `${sys.place} (3,000 down to 1,290 for the top 10; 600 / 390 / 211 / 90 for xp groups 1-4, sized from the map's finishers)` : "slower than momentum's last xp group, so nothing extra"], ...bonusPts, ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
+    }
+    if (ptsSys === "mm2") {
+      const t = `t${r.tier ?? "?"}`;
+      return [["points for finishing", fmt(p.finish), `what completing a ${t} map gives, whatever the time`], [`points for ${r.rank === 1 ? "the wr" : `rank ${fmt(r.rank)}`}`, fmt(p.place), `${w.my} share of what this map's wr gives, which goes by its tier (${t}) and how many have finished it${r.total ? ` (${fmt(r.total)})` : ""}. the last place gets nothing`], ...p.stageCount ? [[`points for ${s(p.stageCount, "stage", "stages")}`, fmt(p.stages), "by the place on each stage. all of a map's stages together are worth half as much as the map"]] : [], ...p.bonusCount ? [[`points for ${s(p.bonusCount, "bonus", "bonuses")}`, fmt(p.bonuses), "by the place on each ranked bonus and its tier. all of a map's bonuses together are worth about a quarter as much as a map"]] : [], ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
     }
     const place = r.rank === 1 ? "the wr" : r.rank >= 1 && r.rank <= 10 ? `rank ${r.rank}` : r.group && r.group !== "no group" ? r.group : "no group";
     return [["points for finishing", fmt(p.finish), `what completing a t${r.tier ?? "?"} map gives, whatever the time`], [`points for ${place}`, fmt(p.place), place === "no group" ? "slower than the last group, so nothing for the rank" : `${sys.place} for ${w.my} ${/^g\d/.test(place) ? "group" : "place"}`], ...p.stageCount ? [[`points for ${s(p.stageCount, "stage", "stages")}`, fmt(p.stages), `each stage pb gives the map's tier (t${r.tier ?? "?"})`]] : [], ...bonusPts, ...p.wrcpCount ? [[`points for ${s(p.wrcpCount, "stage wr", "stage wrs")}`, fmt(p.wrcp), `1,500 for each stage ${w.i} hold the wr on (ksf v2's wrcp)`]] : [], ...p.wrbCount ? [[`points for ${s(p.wrbCount, "bonus wr", "bonus wrs")}`, fmt(p.wrb), `2,000 for each bonus ${w.i} hold the wr on (ksf v2's wrb)`]] : [], ["points in total", fmt(n), `everything this map gives ${w.my} points in ${sys.long}`]];
@@ -2725,7 +2730,7 @@ worth ${fmt(pts)}: ${p.title}`;
   }
   function keepFilling(m) {
     clearTimeout(fillTimer);
-    if (!(m.pending > 0 || m.wrPending > 0)) return;
+    if (!(m.pending > 0 || m.wrPending > 0 || m.placesPending > 0)) return;
     fillTimer = setTimeout(async () => {
       if (document.hidden) return keepFilling(m);
       try {
@@ -3062,7 +3067,7 @@ worth ${fmt(pts)}: ${p.title}`;
     const shownReq = ctx.req();
     ptsRedraws.set(ctx, () => shownReq === ctx.req() && box.isConnected && fillThem(box, m, u, ctx));
     clearTimeout(ctx.timer);
-    if (m.pending > 0 || m.wrPending > 0) {
+    if (m.pending > 0 || m.wrPending > 0 || m.placesPending > 0) {
       const req = ctx.req();
       ctx.timer = setTimeout(async function step() {
         if (req !== ctx.req()) return;
@@ -3104,7 +3109,7 @@ worth ${fmt(pts)}: ${p.title}`;
     fillThem(box, m || { error: "couldn't reach the server, try again" }, p, vsCtx2);
   }
   const sumOf = (xs) => Array.isArray(xs) ? xs.reduce((a, b) => a + (Number(b) || 0), 0) : null;
-  const SIDE_ROWS = [{ label: "level", get: (x) => x.stats?.level }, { label: "points", title: 'points worked out from momentum ranks (tap "points" on the stats to switch between ksf v2, ksf v1 and momentum v1)', get: (x) => sysPts(x.points)?.total }, { label: "maps", title: "surf maps completed", get: (x) => x.stats?.mapsCompleted }, { label: "bonuses", title: "bonuses completed", get: (x) => x.stats?.bonusesCompleted }, { label: "stages", title: "stages completed", get: (x) => x.stats?.stagesCompleted }, { label: "wrs", title: "world records", get: (x) => x.places?.ranks?.[0] }, { label: "top 10s", title: "maps in the top 10 (world records included)", get: (x) => sumOf(x.places?.ranks) }, { label: "top 1%", title: "maps in the top 1% of their leaderboard", get: (x) => x.stats?.tops?.[1] }, { label: "top 10%", title: "maps in the top 10% of their leaderboard", get: (x) => x.stats?.tops?.[10] }, ...[1, 2, 3, 4, 5, 6].map((g) => ({ label: `g${g}`, title: `maps in group ${g}`, get: (x) => x.places?.groups?.[g - 1] }))];
+  const SIDE_ROWS = [{ label: "level", get: (x) => x.stats?.level }, { label: "points", title: 'points worked out from momentum ranks (tap "points" on the stats to switch between ksf v2, ksf v1, momentum v1 and momentum v2)', get: (x) => sysPts(x.points)?.total }, { label: "maps", title: "surf maps completed", get: (x) => x.stats?.mapsCompleted }, { label: "bonuses", title: "bonuses completed", get: (x) => x.stats?.bonusesCompleted }, { label: "stages", title: "stages completed", get: (x) => x.stats?.stagesCompleted }, { label: "wrs", title: "world records", get: (x) => x.places?.ranks?.[0] }, { label: "top 10s", title: "maps in the top 10 (world records included)", get: (x) => sumOf(x.places?.ranks) }, { label: "top 1%", title: "maps in the top 1% of their leaderboard", get: (x) => x.stats?.tops?.[1] }, { label: "top 10%", title: "maps in the top 10% of their leaderboard", get: (x) => x.stats?.tops?.[10] }, ...[1, 2, 3, 4, 5, 6].map((g) => ({ label: `g${g}`, title: `maps in group ${g}`, get: (x) => x.places?.groups?.[g - 1] }))];
   const shortName = (alias) => alias.length > 16 ? `${alias.slice(0, 15)}…` : alias;
   function vsNames(u, other = null) {
     const b = shortName(u.alias);
@@ -4486,6 +4491,8 @@ worth ${fmt(pts)}: ${p.title}`;
     acts.append(rowLink("watch wr", `watch the world record on ${r.map}`, `/replay/${encodeURIComponent(r.map)}_wr`), rowButton("runs", `see ${r.map}'s leaderboard in the replay finder`, () => openInFinder(r.map)));
     return li;
   }
+  const mmSys = () => ptsSys === "mm2" ? "mm2" : "mm";
+  const mmName = () => PTS_SYSTEMS[mmSys()].name;
   function recClimbRow(r, st, who) {
     const whose = who.you ? "your" : "their";
     const middle = [el("span", "surf-map", r.map)];
@@ -4493,13 +4500,13 @@ worth ${fmt(pts)}: ${p.title}`;
     if (r.status) middle.push(chip(r.status, "dim"));
     const now = chip(`rank ${fmt(r.rank)}`);
     now.append(el("span", "surf-chip-of", ` /${fmt(r.total)}`));
-    now.title = `now: rank ${fmt(r.rank)} of ${fmt(r.total)} (${r.time}), ${points(r.points)} in momentum v1`;
+    now.title = `now: rank ${fmt(r.rank)} of ${fmt(r.total)} (${r.time}), ${points(r.points)} in ${mmName()}`;
     const to = chip(st.rank === 1 ? "wr" : `rank ${fmt(st.rank)}${st.more ? "+" : ""}`, "rec-gap");
     to.title = `rank ${fmt(st.rank)}: ${st.time}${st.by ? ` by ${st.by}` : ""}${st.more ? ` (and maybe higher: only the ${fmt(r.rank - st.rank)} runs above ${whose} pb were looked at)` : ""}`;
     const g = chip(`${secs(st.gap)} faster`, "rec-gap");
     g.title = `beat ${st.time} (rank ${fmt(st.rank)}${st.by ? `, ${st.by}` : ""}): ${secs(st.gap)} faster than ${whose} pb of ${r.time}, ${st.cut}% of it or less`;
     const p = chip(`+${points(st.gain)}${st.more ? "+" : ""}`, "mm-pts");
-    p.title = `momentum v1 points this would add: ${fmt(r.points)} → ${fmt(r.points + st.gain)}`;
+    p.title = `${mmName()} points this would add: ${fmt(r.points)} → ${fmt(r.points + st.gain)}`;
     middle.push(now, el("span", "rec-arrow", "→"), to, g, p);
     const li = row({ href: r.url, image: r.image, map: r.map, middle, date: "" });
     const acts = li.querySelector(".surf-date");
@@ -4520,7 +4527,7 @@ worth ${fmt(pts)}: ${p.title}`;
     }
     if (r.finishers != null) {
       const f = chip(`${fmt(r.finishers)} finished`, "dim");
-      f.title = `${fmt(r.finishers)} players have finished it: the fewer, the more points each place is worth`;
+      f.title = `${fmt(r.finishers)} players have finished it: ${mmSys() === "mm2" ? "the more, the more the map is worth" : "the fewer, the more points each place is worth"}`;
       middle.push(f);
     }
     if (r.likely?.rank) {
@@ -4528,8 +4535,8 @@ worth ${fmt(pts)}: ${p.title}`;
       c.title = `going by how ${who.you ? "you" : "they"} usually place on t${r.tier} maps (around top ${r.likely.top}%)${r.likely.group ? `: ${r.likely.group}` : ""}`;
       middle.push(c);
     }
-    const p = chip(`≈ +${points(r.pointsBy?.mm ?? 0)}`, "mm-pts");
-    p.title = "about this many momentum v1 points for finishing it there (more if you place better)";
+    const p = chip(`≈ +${points(r.pointsBy?.[mmSys()] ?? 0)}`, "mm-pts");
+    p.title = `about this many ${mmName()} points for finishing it there (more if you place better)`;
     middle.push(p);
     const li = row({ href: r.url, image: r.image, map: r.map, middle, date: "" });
     const acts = li.querySelector(".surf-date");
@@ -4549,7 +4556,10 @@ worth ${fmt(pts)}: ${p.title}`;
     more.type = "button";
     more.addEventListener("click", () => (recPick.mmMore = !recPick.mmMore, draw()));
     const picks = el("div", "rec-mm-picks");
-    const fresh = d.mmNew || { level: [], harder: [], beta: [] };
+    const sys = mmSys();
+    const v2 = sys === "mm2";
+    const fresh = (v2 ? d.mm2New : d.mmNew) || { level: [], harder: [], beta: [] };
+    const pick = () => recPick.mm === "beta" && !fresh.beta?.length ? "climb" : recPick.mm;
     const show = (rows, total, what) => {
       const shown2 = recPick.mmMore ? rows : rows.slice(0, MM_SHOWN);
       list.replaceChildren(...shown2);
@@ -4558,21 +4568,21 @@ worth ${fmt(pts)}: ${p.title}`;
       sum.hidden = !rows.length || !what;
       sum.textContent = rows.length ? `${what} ${fmt(rows.length)}: about +${points(total)}` : "";
     };
-    const tabs = recSorts("more momentum points from", [["climb", "climb on maps you've finished", "your maps where a bit more speed climbs the most places"], ["level", `new maps (${tierSpan(1, lv)})`, "maps you haven't finished at your level, the most points first"], ...fresh.harder?.length ? [["harder", `new maps, a step up (${tierSpan(lv + 1, lv + up)})`, "a bit harder than you usually play, the most points first"]] : [], ...fresh.beta?.length ? [["beta", `beta maps (${tierSpan(1, lv + up)})`, "maps still in public testing that you haven't finished: few players have, so they're worth the most points"]] : []], recPick.mm, (k) => (recPick.mm = k, recPick.mmMore = false, draw()));
+    const tabs = recSorts("more momentum points from", [["climb", "climb on maps you've finished", "your maps where a bit more speed climbs the most places"], ["level", `new maps (${tierSpan(1, lv)})`, "maps you haven't finished at your level, the most points first"], ...fresh.harder?.length ? [["harder", `new maps, a step up (${tierSpan(lv + 1, lv + up)})`, "a bit harder than you usually play, the most points first"]] : [], ...fresh.beta?.length ? [["beta", `beta maps (${tierSpan(1, lv + up)})`, "maps still in public testing that you haven't finished: few players have, so they're worth the most points"]] : []], pick(), (k) => (recPick.mm = k, recPick.mmMore = false, draw()));
     const cuts = el("div");
     const draw = () => {
-      if (recPick.mm !== "climb") {
+      if (pick() !== "climb") {
         cuts.replaceChildren();
-        const rows2 = fresh[recPick.mm] || [];
-        note.textContent = recPick.mm === "beta" ? "beta maps (still in public testing) you haven't finished, by the momentum v1 points you'd likely get. hardly anyone has finished most of them yet, so even a middling run is often worth 1,000+. their tiers are what their makers suggested" : "maps you haven't finished, by the momentum v1 points you'd likely get. the fewer players have finished a map, the more each place is worth: a map 50 players finished gives about 1,000 for a middling run, one 4,000 finished about 25";
-        show(rows2.length ? rows2.map((r) => recMmNewRow(r, who)) : [el("li", "surf-none", "you've finished all of these :o")], rows2.reduce((t, r) => t + (r.pointsBy?.mm || 0), 0), rows2.length ? "finishing all" : "");
+        const rows2 = fresh[pick()] || [];
+        note.textContent = pick() === "beta" ? "beta maps (still in public testing) you haven't finished, by the momentum v1 points you'd likely get. hardly anyone has finished most of them yet, so even a middling run is often worth 1,000+. their tiers are what their makers suggested" : v2 ? "maps you haven't finished, by the momentum v2 points you'd likely get. a harder map is worth more (each tier about 29% more than the one before), and so is one more players have finished" : "maps you haven't finished, by the momentum v1 points you'd likely get. the fewer players have finished a map, the more each place is worth: a map 50 players finished gives about 1,000 for a middling run, one 4,000 finished about 25";
+        show(rows2.length ? rows2.map((r) => recMmNewRow(r, who)) : [el("li", "surf-none", "you've finished all of these :o")], rows2.reduce((t, r) => t + (r.pointsBy?.[sys] || 0), 0), rows2.length ? "finishing all" : "");
         return;
       }
-      const c = recClimb?.who === who.id ? recClimb : null;
+      const c = recClimb?.who === who.id && recClimb.sys === sys ? recClimb : null;
       const cutList = c?.d?.cuts || [0.5, 1, 2, 5];
       if (!cutList.includes(recPick.cut)) recPick.cut = 1;
       cuts.replaceChildren(recSorts("how much faster than your pb", cutList.map((x) => [x, `${x}% faster`, `cut up to ${x}% off your pb (${x}% of a 1:00 run is ${secs(60 * x / 100)})`]), recPick.cut, (k) => (recPick.cut = k, draw())));
-      note.textContent = `momentum v1 gives points for every place you climb, not only for a better group (about 50,000 ÷ (rank + 49), plus extra for the top 10 and its 4 xp groups). these are your maps where cutting ${recPick.cut}% off your pb climbs the most points`;
+      note.textContent = v2 ? `momentum v2 gives points for every place you climb, the most near the top, and more on harder maps and ones many have finished. these are your maps where cutting ${recPick.cut}% off your pb climbs the most points` : `momentum v1 gives points for every place you climb, not only for a better group (about 50,000 ÷ (rank + 49), plus extra for the top 10 and its 4 xp groups). these are your maps where cutting ${recPick.cut}% off your pb climbs the most points`;
       if (d.pending > 0) return show([el("li", "surf-none", "waiting for your ranks to fill in first…")], 0, "");
       if (!c?.d) return show([el("li", "surf-none", "looking at the runs above yours… (can take half a minute)")], 0, "");
       if (c.d.error) return show([el("li", "surf-error", /\b429\b/.test(c.d.error) ? "momentum mod is busy right now :( try again in a minute" : `couldn't look :( ${c.d.error}`)], 0, "");
@@ -4582,12 +4592,12 @@ worth ${fmt(pts)}: ${p.title}`;
     };
     draw();
     recMmRedraw = () => list.isConnected && draw();
-    if (!(d.pending > 0) && (recClimb?.who !== who.id || recClimb.d?.error)) {
+    if (!(d.pending > 0) && (recClimb?.who !== who.id || recClimb.sys !== sys || recClimb.d?.error)) {
       const asked = who.id;
-      recClimb = { who: asked, d: null };
-      fetch(`/api/surf?recommend=${encodeURIComponent(asked)}&mm=1`).then((r) => r.json()).catch(() => ({ error: "couldn't reach the server, try again" })).then((res) => {
-        if (recClimb?.who !== asked) return;
-        recClimb = { who: asked, d: res && typeof res === "object" ? res : { error: "no answer" } };
+      recClimb = { who: asked, sys, d: null };
+      fetch(`/api/surf?recommend=${encodeURIComponent(asked)}&mm=${v2 ? 2 : 1}`).then((r) => r.json()).catch(() => ({ error: "couldn't reach the server, try again" })).then((res) => {
+        if (recClimb?.who !== asked || recClimb.sys !== sys) return;
+        recClimb = { who: asked, sys, d: res && typeof res === "object" ? res : { error: "no answer" } };
         recMmRedraw?.();
       });
     }
@@ -4639,7 +4649,17 @@ worth ${fmt(pts)}: ${p.title}`;
     const ptsLine = el("div", "rec-pts");
     const drawPtsLine = () => ptsLine.replaceChildren(ptsPicker("recommend"));
     drawPtsLine();
-    const parts = [head, el("p", "surf-all-note rec-about", about), ptsLine, ...recMmPart(d, who)];
+    const parts = [head, el("p", "surf-all-note rec-about", about), ptsLine];
+    let mmPart = recMmPart(d, who), mmFor = mmSys();
+    parts.push(...mmPart);
+    const drawMm = () => {
+      if (mmFor === mmSys()) return;
+      mmFor = mmSys();
+      const was = mmPart;
+      mmPart = recMmPart(d, who);
+      was[0].before(...mmPart);
+      was.forEach((x) => x.remove());
+    };
     const imp = d.improve || [];
     const impList = el("ol", "surf-list");
     const impNote = el("p", "surf-all-note");
@@ -4681,7 +4701,7 @@ worth ${fmt(pts)}: ${p.title}`;
       nextList.replaceChildren(...list.length ? list.map((r) => recNextRow(r, who)) : [el("li", "surf-none", "you've finished all of these :o")]);
     };
     drawNext();
-    ptsRedraws.set("recommend", () => impList.isConnected && (drawPtsLine(), drawImp(), drawNext()));
+    ptsRedraws.set("recommend", () => impList.isConnected && (drawPtsLine(), drawMm(), drawImp(), drawNext()));
     parts.push(el("h3", "surf-sub", "maps to play next"), nextNote, ...opts.length > 1 ? [recSorts("pick which maps to play next", opts, recPick.next, (k) => (recPick.next = k, drawNext()))] : [], nextList);
     recOut.replaceChildren(...parts);
   }
@@ -5372,7 +5392,7 @@ worth ${fmt(pts)}: ${p.title}`;
     parts.push(pbHead);
     const runs = d.runs && Array.isArray(d.runs.runs) ? d.runs : null;
     if (!them && runs && !runs.incomplete && d.mapID != null) runsCache.set(String(d.mapID), Promise.resolve(runs));
-    const r = { map: d.map, mapID: d.mapID, tier: d.tier, rank: me2?.rank, group: me2?.group, points: me2?.points, pointsParts: me2?.pointsParts, pointsBy: me2?.pointsBy, total: me2?.total, onMapPage: true };
+    const r = { map: d.map, mapID: d.mapID, tier: d.tier, rank: me2?.rank, group: me2?.group, points: me2?.points, pointsParts: me2?.pointsParts, pointsBy: me2?.pointsBy, mm2Parts: me2?.mm2Parts, total: me2?.total, onMapPage: true };
     const status = d.status || "ranked";
     if (!runs) parts.push(el("p", "surf-error", `couldn't load ${them ? "their" : "my"} runs on it right now :( try again in a bit`));
     else if (!me2) {
@@ -5394,8 +5414,8 @@ worth ${fmt(pts)}: ${p.title}`;
       if (ptsOf(me2) != null) {
         const p = partsOf(me2);
         const pts = stat("points", fmt(ptsOf(me2)));
-        pts.title = PTS_SYSTEMS[ptsSys].long + (!p ? "" : ptsSys === "mm" ? `: ${fmt(p.formula)} for the rank + ${fmt(p.place)} for the ${me2.rank <= 10 ? "top 10" : "xp group"}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}` : `: ${fmt(p.finish)} for finishing + ${fmt(p.place)} for the ${me2.rank <= 10 ? "rank" : "group"}${p.stageCount ? ` + ${fmt(p.stages)} for ${p.stageCount} stage${p.stageCount === 1 ? "" : "s"}` : ""}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}${p.wrcpCount ? ` + ${fmt(p.wrcp)} for ${p.wrcpCount} stage wr${p.wrcpCount === 1 ? "" : "s"}` : ""}${p.wrbCount ? ` + ${fmt(p.wrb)} for ${p.wrbCount} bonus wr${p.wrbCount === 1 ? "" : "s"}` : ""}`) + `
-(tap "points" on /surf's momentum stats to switch between ksf v2, ksf v1 and momentum v1)`;
+        pts.title = PTS_SYSTEMS[ptsSys].long + (!p ? "" : ptsSys === "mm" ? `: ${fmt(p.formula)} for the rank + ${fmt(p.place)} for the ${me2.rank <= 10 ? "top 10" : "xp group"}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}` : `: ${fmt(p.finish)} for finishing + ${fmt(p.place)} for the ${me2.rank <= 10 || ptsSys === "mm2" ? "rank" : "group"}${p.stageCount ? ` + ${fmt(p.stages)} for ${p.stageCount} stage${p.stageCount === 1 ? "" : "s"}` : ""}${p.bonusCount ? ` + ${fmt(p.bonuses)} for ${p.bonusCount} bonus${p.bonusCount === 1 ? "" : "es"}` : ""}${p.wrcpCount ? ` + ${fmt(p.wrcp)} for ${p.wrcpCount} stage wr${p.wrcpCount === 1 ? "" : "s"}` : ""}${p.wrbCount ? ` + ${fmt(p.wrb)} for ${p.wrbCount} bonus wr${p.wrbCount === 1 ? "" : "s"}` : ""}`) + `
+(tap "points" on /surf's momentum stats to switch between ksf v2, ksf v1, momentum v1 and momentum v2)`;
         tiles.append(pts);
       }
       tiles.append(stat("behind the wr", me2.rank === 1 ? them ? "it's theirs" : "it's mine :3" : me2.wrGap ? `+${me2.wrGap}` : "–"));

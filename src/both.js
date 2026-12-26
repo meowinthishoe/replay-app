@@ -26,7 +26,7 @@ export function pairs(mine, maps, ksf) {
     // (faster than ksf's record by that much isn't the same map either)
     const off = secsOf(r?.wrDiff), wr = r?.rank === 1 ? momentum : momentum != null && off != null ? momentum - off : null;
     if (!alike(wr, k.wr) || (momentum != null && momentum < k.wr * (1 - ALIKE))) continue;
-    out.push({ map: r?.map || m.map, ksf: k.map, id: r?.mapID ?? m?.id ?? null, tier: r?.tier ?? m?.tier ?? null, on: { momentum, ksf: secs }, rank: r?.rank ?? null, total: r?.total ?? null, label: k.label ?? null, wr: k.wr ?? null, finishers: r?.total ?? m?.finishers ?? null });
+    out.push({ map: r?.map || m.map, ksf: k.map, id: r?.mapID ?? m?.id ?? null, tier: r?.tier ?? m?.tier ?? null, status: r ? r.status ?? null : m.beta ? "beta" : m.ranked === false ? "unranked" : null, on: { momentum, ksf: secs }, rank: r?.rank ?? null, total: r?.total ?? null, label: k.label ?? null, wr: k.wr ?? null, finishers: r?.total ?? m?.finishers ?? null });
   }
   // (how much slower I usually am on the one than on the other)
   const rates = out.filter((r) => r.on.momentum != null && r.on.ksf != null).map((r) => r.on.ksf / r.on.momentum), rate = usually(rates), normal = usually(rates, 0.25), push = usually(rates, 0.1);
@@ -88,6 +88,10 @@ const TOP = [1e4, 7e3, 5e3, 3700, 3e3, 2400, 1900, 1500, 1200, 1e3], GROUP = [25
 const TOP1 = [1.1938, 0.8939, 0.7337, 0.6057, 0.5034, 0.4218, 0.3558, 0.3038, 0.2618, 0.2278], GROUP1 = [0.0938, 0.06468, 0.03664, 0.0175, 72e-4, 259e-5];
 const RECORD1 = 2405; // (ksf v1 goes by what each map's record gives: the middle one, most are within a tenth of it)
 const MM = { wr: 3e3, top10: [1, 0.75, 0.68, 0.61, 0.57, 0.53, 0.505, 0.48, 0.455, 0.43], a: 5e4, b: 49, scale: [1, 1.5, 2, 2.5], exp: [0.5, 0.56, 0.62, 0.68], min: [10, 45, 125, 250], pct: [0.2, 0.13, 0.07, 0.03] };
+// Momentum's new rank points (momentum v2), from https://github.com/momentum-mod/website/pull/1520 as of 2026-12-04 (their
+// RANK_POINTS_VERSION 3). Not in the game yet, and the numbers can still change: the site's lib/surf-points.js has it written
+// out, and has to change with this
+const MM2 = { b: 1.293, alpha: 0.34, gamma: 0.5, m: 0.1, p: 264.45 };
 // the last place of g1 to g6
 export function ends(total) {
   const x = Math.max(0, Math.floor(total)), g1 = Math.max(15, Math.floor((x * 2) / 100) + 10), last = Math.min(x, Math.max(Math.round((x * 67) / 100), 100));
@@ -106,8 +110,14 @@ export function roomIn(rank, total) {
   const end = ends(total).find((e) => rank <= e);
   return end == null ? null : { end, room: end - rank };
 }
-export function pointsAt(rank, total, sys) {
+// of: { tier, status } of the map, which momentum v2 goes by. There it's with the points for finishing the map
+export function pointsAt(rank, total, sys, of = {}) {
   if (!(rank >= 1)) return 0;
+  if (sys === "mm2") {
+    if (of.status) return 0; // (beta and unranked maps don't count)
+    const n = Math.max(total || rank, rank), t = MM2.p * MM2.b ** (Math.max(1, Number(of.tier) || 1) - 1), last = n ** -MM2.gamma;
+    return Math.max(1, Math.round(t * n ** MM2.alpha * (n <= 1 ? 1 : (rank ** -MM2.gamma - last) / (1 - last)) + MM2.m * t));
+  }
   if (sys === "mm") {
     const formula = Math.ceil(MM.a / (rank + MM.b)), n = Math.max(total || rank, rank);
     if (rank <= 10) return formula + Math.ceil(MM.top10[rank - 1] * MM.wr);
@@ -122,6 +132,9 @@ export function pointsAt(rank, total, sys) {
   return rank <= 10 ? TOP[rank - 1] : GROUP[g] || 0;
 }
 
+// (what finishing a map gives in ksf's systems is on top of its place's points: Momentum's own have it in them, or don't have any)
+export const finishOnTop = (sys) => !/^mm/.test(sys);
+
 // ── what my time on the other game would bring here ──
 export const around = (t) => (t >= 59.95 ? `${Math.floor(Math.round(t * 10) / 600)}:${((Math.round(t * 10) % 600) / 10).toFixed(1).padStart(4, "0")}` : t.toFixed(1)); // (a guess: no more than tenths)
 const apart = (d) => (d < 60 ? `${d.toFixed(3)} s` : `${clock(d)} min`);
@@ -134,8 +147,8 @@ const share = (here, there) => (here == null ? 0 : (here - there) / here);
 // finish: { tier: points } for finishing a map · → as onMomentum in src/points.js, also ones that give nothing (gain 0)
 export function fromKsf(rows, sys, finish = {}) {
   return rows.filter((r) => r.would && betterOn(r, "ksf")).map((r) => {
-    const { momentum: here, ksf: there } = r.on, { rank, total, about } = r.would, now = here == null ? 0 : r.rank == null ? null : pointsAt(r.rank, r.total, sys);
-    const gain = now == null ? 0 : Math.max(0, pointsAt(rank, total, sys) - now + (here == null && sys !== "mm" ? finish[r.tier] || 0 : 0)), n = (v, of) => `#${v.toLocaleString("en-US")} (${groupAt(v, of)})`, to = aim(r, "ksf"), place = `${about ? "roughly" : "about"} ${n(rank, total)}`;
+    const { momentum: here, ksf: there } = r.on, { rank, total, about } = r.would, now = here == null ? 0 : r.rank == null ? null : pointsAt(r.rank, r.total, sys, r);
+    const gain = now == null ? 0 : Math.max(0, pointsAt(rank, total, sys, r) - now + (here == null && finishOnTop(sys) ? finish[r.tier] || 0 : 0)), n = (v, of) => `#${v.toLocaleString("en-US")} (${groupAt(v, of)})`, to = aim(r, "ksf"), place = `${about ? "roughly" : "about"} ${n(rank, total)}`;
     return { key: r.map, map: r.map, tier: r.tier, gain, unknown: now == null, about: true, hard: HARD, share: share(here, there), kind: "other", fresh: here == null, aim: to, place, why: why(here, there, to, "ksf", place, r.rank > rank && n(r.rank, r.total)), see: null };
   }).sort(most);
 }

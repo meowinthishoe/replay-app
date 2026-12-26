@@ -82,7 +82,7 @@ function valued(b) {
   const d = worth.get(worthKey(b));
   if (!d) return null;
   const { rank, total, mine } = d;
-  return { rank, group: groupAt(rank, total), already: !!mine && mine.time <= b.total + 5e-4, gain: Math.max(0, pointsAt(rank, total, SYS) - (mine ? pointsAt(mine.rank, total, SYS) : 0)), from: mine && mine.rank !== rank ? mine.rank : null };
+  return { rank, group: groupAt(rank, total), already: !!mine && mine.time <= b.total + 5e-4, gain: Math.max(0, pointsAt(rank, total, SYS, d) - (mine ? pointsAt(mine.rank, total, SYS, d) : 0)), from: mine && mine.rank !== rank ? mine.rank : null };
 }
 async function price() {
   if (pricing != null) return;

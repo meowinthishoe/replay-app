@@ -94,8 +94,11 @@ export function withSitePoints(mine, site) {
     const a = mine?.[part]?.points, b = site?.[part]?.points;
     if (!a || !b || mine[part].error || site[part].error) return;
     // (the site may be older than the app, without the days)
-    if (a.total === b.total && (b.history || !a.history)) mine[part].points = b;
-    else {
+    if (a.total === b.total && (b.history || !a.history)) {
+      // (one it doesn't have yet, or not all of, stays as it is here)
+      for (const [sys, own] of Object.entries(a.by || {})) if (b.by && (!b.by[sys] || (b.by[sys].partial && !own.partial))) b.by[sys] = own;
+      mine[part].points = b;
+    } else {
       const days = (x, y) => (Array.isArray(y?.history) && Array.isArray(x?.history) && x.history.length ? [...y.history.filter(([d]) => d < x.history.at(-1)[0]), x.history.at(-1)] : x?.history);
       // (with its days comes up to when they're estimated)
       const put = (x, y) => {
@@ -290,16 +293,17 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
     filling = (async () => {
       for (let errors = 0, i = 0; errors < 8 && i < 2000; i++) {
         // (the ranks are what the page is waiting for. The stage and bonus records after them only change ksf v2's points a bit)
-        const began = now(), was = soFar, m = (await ask(was && !(was.pending > 0) ? quiet : soon, "/api/surf?step=1")).data?.momentum;
+        const began = now(), was = soFar, m = (await ask(filled || (was && !(was.pending > 0)) ? quiet : soon, "/api/surf?step=1")).data?.momentum;
         if (m && !m.error) soFar = m;
         if (!m || m.error) errors++;
         else if (!(m.pending > 0 || m.wrPending > 0)) {
+          // (my places on stages and bonuses are for momentum v2 only: nothing waits for them, but they're looked up as well)
+          if (!filled) store.run([["SET", filledKey, "1"]]);
           filled = true;
-          store.run([["SET", filledKey, "1"]]);
-          return;
+          if (!(m.placesPending > 0)) return;
         }
         // (nothing new: Momentum's minute is used up)
-        const more = m && (!was || m.bestFrom !== was.bestFrom || m.pending !== was.pending || m.wrPending !== was.wrPending);
+        const more = m && (!was || m.bestFrom !== was.bestFrom || m.pending !== was.pending || m.wrPending !== was.wrPending || m.placesPending !== was.placesPending);
         await wait(!m || m.error ? 30000 : more ? Math.max(500, 4500 - (now() - began)) : 10000);
       }
     })().finally(() => (filling = null));
