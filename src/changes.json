@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.24.3",
+    "date": "2026-12-27",
+    "changes": [
+      "since last time, fixed: the places you lost could stay on \"looking…\" for minutes when the site didn't answer. they're now worked out on your computer meanwhile, one game doesn't wait for the other, and there's a button to try again.",
+      "since last time, fixed: a rank that wasn't looked up yet could be listed as a place you lost."
+    ]
+  },
+  {
     "version": "1.24.2",
     "date": "2026-12-27",
     "changes": [

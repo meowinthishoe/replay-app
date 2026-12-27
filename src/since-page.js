@@ -17,8 +17,20 @@ const quiet = (id, note, ...list) => {
   else $(id).replaceChildren(...list);
 };
 
-async function places() {
+const AGAIN = 5000, TIMES = 5; // my places on a game are still being looked up: asked for again, that often
+async function places(times = TIMES) {
   const d = await say("places");
+  drawPlaces(d);
+  if (!d.late) return;
+  // (what's there is shown meanwhile)
+  const note = $("places-note");
+  if (!times) return void note.append(". the rest is taking too long right now ", button("more", "[try again]", () => go("places")));
+  note.append(d.games.length ? ". still looking up the rest…" : "");
+  await new Promise((ok) => setTimeout(ok, AGAIN));
+  return places(times - 1);
+}
+function drawPlaces(d) {
+  if (!d.games.length && d.late) return quiet("places", "your places are taking a while to look up");
   if (!d.games.length) return quiet("places", d.failed ? "couldn't look at your places right now, try again in a bit" : "your places are written down now: the next time you're here, this says which ones you lost");
   const lost = d.games.flatMap((g) => g.lost.map((l) => ({ ...l, game: g.game }))), more = d.games.reduce((n, g) => n + g.more, 0);
   const passed = d.games.filter((g) => g.places > 0).map((g) => `passed ${many(g.places, "time")} on ${many(g.maps, "map")} (${NAMES[g.game]})`).join(", ");

@@ -8,6 +8,7 @@ import { GAMES } from "./following.js";
 
 const AWAY = 4 * 3600000; // a longer break than this makes it another visit
 const MINUTE = 60000, SHOWN = 12;
+const LATE = Symbol("late"), LIMIT = 15000; // how long the page waits for my places on a game
 
 // how good a place is: 1 the record, 2 the top 10, then the groups, 9 for none of them
 const level = (p) => (p.rank === 1 ? 1 : p.rank != null && p.rank <= 10 ? 2 : /^g[1-6]$/.test(p.group || "") ? 2 + Number(p.group[1]) : 9);
@@ -28,8 +29,8 @@ export function lostPlaces(was, now) {
 
 export class Since {
   // file: where my places are kept · ask(path): an answer of /api/surf's · following, alerts: src/following.js, src/alerts.js
-  constructor({ file, settings, ask, following, alerts, now = Date.now }) {
-    Object.assign(this, { file, settings, ask, following, alerts, now, base: null, latest: null });
+  constructor({ file, settings, ask, following, alerts, now = Date.now, limit = LIMIT }) {
+    Object.assign(this, { file, settings, ask, following, alerts, now, limit, base: null, latest: null });
     try {
       const { base, latest } = JSON.parse(readFileSync(file, "utf8"));
       Object.assign(this, { base: base || null, latest: latest || null });
@@ -70,7 +71,12 @@ export class Since {
   async places() {
     const me = this.settings.get("me");
     if (!me) return { games: [], from: null };
-    const [all, ksf] = await Promise.all([this.ask("/api/surf?all=1").catch(() => null), me.steam ? this.ask("/api/surf?ksf-records=").catch(() => null) : null]);
+    // (one that takes long doesn't hold up the other: it's still being looked up, and it's there when the page asks again)
+    const soon = (path) => {
+      let timer;
+      return Promise.race([this.ask(path).catch(() => null), new Promise((ok) => (timer = setTimeout(ok, this.limit, LATE)))]).finally(() => clearTimeout(timer));
+    };
+    const got = await Promise.all([soon("/api/surf?all=1"), me.steam ? soon("/api/surf?ksf-records=") : null]), late = got.includes(LATE), [all, ksf] = got.map((x) => (x === LATE ? null : x));
     if (this.settings.get("me")?.id !== me.id) return { games: [], from: null };
     const rows = (list, as) => (Array.isArray(list) && list.length ? Object.fromEntries(list.filter((r) => r.map && r.time).map((r) => [r.map, as(r)])) : null);
     const found = {
@@ -81,6 +87,14 @@ export class Since {
       }),
     };
     const mine = (x) => (x?.who === me.id ? x : null), base = mine(this.base), was = mine(this.latest);
+    // (a rank that isn't in yet isn't a place I lost: what it was stays)
+    for (const [map, p] of Object.entries(found.momentum || {})) {
+      if (p.rank != null || p.group) continue;
+      const before = was?.momentum?.[map];
+      if (before?.time === p.time) found.momentum[map] = before;
+      else delete found.momentum[map];
+    }
+    if (found.momentum && !Object.keys(found.momentum).length) found.momentum = null;
     if (found.momentum || found.ksf) {
       // (a half that couldn't be read keeps what it had)
       this.latest = { who: me.id, at: this.now(), momentum: found.momentum || was?.momentum || null, ksf: found.ksf || was?.ksf || null };
@@ -90,7 +104,7 @@ export class Since {
       const { lost, ...n } = lostPlaces(base[game], found[game]);
       return { game, ...n, lost: lost.slice(0, SHOWN), more: Math.max(0, lost.length - SHOWN) };
     });
-    return { games, from: base?.at ?? null, failed: !found.momentum && !found.ksf };
+    return { games, from: base?.at ?? null, late, failed: !found.momentum && !found.ksf };
   }
   people() {
     this.following.refresh();

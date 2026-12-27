@@ -480,3 +480,16 @@ test("the day's points, where they're only estimated: what each new pb gave, not
   for (const list of [[r("surf_a", 1, 5)], [r("surf_a", 1, null), r("surf_old", 30, 5)], []]) assert.equal(of(data(list)).mm2.gained.day.points, 584);
   assert.equal(withDays(null), null);
 });
+
+test("the site's owner, while the ranks aren't in: a site that never answers isn't waited for", async () => {
+  const soon = (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 5))), never = () => new Promise(() => {});
+  const hung = rig({ owner: true, wait: soon, site: never, local: () => good({ momentum: { pending: 3, maps: [{ map: "surf_a" }] }, n: "here" }) });
+  assert.equal(body(await hung.a.get(q("all=1"))).n, "here");
+  // slow, and nothing here either: the site's, when it comes
+  const slow = rig({ owner: true, wait: soon, site: () => new Promise((r) => setTimeout(() => r(good({ n: "site" })), 30)), local: down });
+  assert.equal(body(await slow.a.get(q("all=1"))).n, "site");
+  // quick: nothing is worked out here for it
+  const quick = rig({ owner: true, wait: never, site: () => good({ n: "site" }), local: never });
+  assert.equal(body(await quick.a.get(q("all=1"))).n, "site");
+  assert.equal(quick.seen.local.filter((p) => p.includes("all=1")).length, 0);
+});
