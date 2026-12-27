@@ -29,7 +29,7 @@ function draw(all, game) {
     const rows = el("ul", "lib-list"), more = el("button", "more", ""), box = el("details", "tier", el("summary", "", el("b", "", `tier ${t.tier}`), el("span", "tier-bar", Object.assign(el("i"), { style: `width: ${(100 * t.done) / t.total}%` })), el("span", "", t.left.length ? `${fmt(t.done)} of ${fmt(t.total)}, ${fmt(t.left.length)} left` : `all ${fmt(t.total)} done`)), rows, more);
     let shown = 0;
     const show = (n) => {
-      rows.append(...t.left.slice(shown, shown + n).map((m) => el("li", "lib-row", game === "ksf" ? link("lib-map", m.map, `/surf/ksf-maps?q=${encodeURIComponent(m.map)}`, `${m.map} on ksf`) : mapLink(m.map), el("span", "lib-date", `${m.about}${m.finishers == null ? "" : ` · finished by ${fmt(m.finishers)}`}${m.rating ? ` · rated ${m.rating}` : ""}`), el("span", "lib-do", toList(m.map.toLowerCase())))));
+      rows.append(...t.left.slice(shown, shown + n).map((m) => el("li", "lib-row", game === "ksf" ? link("lib-map", m.map, `/surf?ksf-map=${encodeURIComponent(m.map)}`, `${m.map} on ksf`) : mapLink(m.map), el("span", "lib-date", `${m.about}${m.finishers == null ? "" : ` · finished by ${fmt(m.finishers)}`}${m.rating ? ` · rated ${m.rating}` : ""}`), el("span", "lib-do", toList(m.map.toLowerCase())))));
       shown += n;
       more.hidden = shown >= t.left.length;
       more.textContent = `[${fmt(Math.max(0, t.left.length - shown))} more]`;

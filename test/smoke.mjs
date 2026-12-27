@@ -351,6 +351,9 @@ try {
     await shoot("diary-map");
     await open("year", ".year-days", "the calendar");
     await open("ksf-servers", "#servers li", "the servers");
+    await until("the maps to do there", () => page(`/\\S/.test(document.getElementById("todo-note").textContent)`), 120000);
+    if (/NaN|undefined|null/.test(await page(`document.querySelector("main").innerText`))) throw new Error("the times from momentum didn't work");
+    await shoot("ksf-servers-todo");
     await open("rivals", "#rivals-who button", "who I follow");
     await page(`document.querySelector("#rivals-who button").click()`);
     await until("the maps we've both finished", () => page(`/in common/.test(document.getElementById("rivals-note").textContent)`), 90000);
@@ -501,6 +504,24 @@ try {
     await shell.click("#restore");
     await until("the note from the backup", () => page(`fetch("/__app/diary", { method: "POST", body: JSON.stringify({ map: ${JSON.stringify(map)}, note: null }) }).then((r) => r.json()).then((d) => d.note === "from the backup")`));
   });
+  await step("a ksf map momentum doesn't have, ported from the list", async () => {
+    await nav("ksf-maps");
+    await until("the list", () => page(`!!document.querySelector("#surf-ksf-maps .mb-list .app-port")`), 120000);
+    await page(`(() => { const q = document.querySelector("#surf-ksf-maps input"); q.value = "surf_devs_ksf"; q.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await until("one map", () => page(`document.querySelectorAll("#surf-ksf-maps .mb-list .surf-item").length === 1 && !!document.querySelector("#surf-ksf-maps .mb-list .app-port")`));
+    await page(`[...document.querySelectorAll("#surf-ksf-maps .mb-list .surf-item *")].findLast((x) => /^groups/.test(x.textContent)).click()`);
+    await until("where g6 starts", () => page(`/g6over \\d/.test(document.querySelector(".mm-times .gt")?.textContent)`));
+    await shoot("ksf-maps-port");
+    // (the map itself opens here, not in the browser)
+    await page(`document.querySelector("#surf-ksf-maps .mb-list .surf-row").click()`);
+    await until("its page", () => page(`location.search === "?ksf-map=surf_devs_ksf" && document.querySelectorAll("#km-top li").length === 10 && !!document.querySelector("#km-do .mm-vs-go")`));
+    if (/NaN|undefined|null|couldn't/.test(await page(`document.querySelector("main").innerText`))) throw new Error("the map's page didn't work");
+    await shoot("ksf-map");
+    await page(`document.querySelector("#km-do .mm-vs-go").click()`);
+    await until("it in the game", () => page(`location.pathname === "/port" && document.getElementById("app-put")?.textContent === "It’s in Momentum Mod"`), 120000);
+    if (readFileSync(join(game, "maps/surf_devs_ksf.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
+    await shoot("port-from-list");
+  });
   await step("a ksf map, straight into momentum mod", async () => {
     await nav("port");
     await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
@@ -512,7 +533,7 @@ try {
     const zones = join(game, "maps/zones/local/surf_beginner.json");
     JSON.parse(readFileSync(zones, "utf8"));
     // (it's looked at for a newer version, and it's the newest)
-    await until("the ported map", () => page(`/1 ported map/.test(document.querySelector(".app-ported p").textContent)`));
+    await until("the ported map", () => page(`/2 ported maps/.test(document.querySelector(".app-ported p").textContent)`));
     await page(`document.querySelector(".app-ported .quiet").click()`);
     await until("a look for a newer one", () => page(`/up to date/.test(document.querySelector(".app-ported p").textContent)`));
   });

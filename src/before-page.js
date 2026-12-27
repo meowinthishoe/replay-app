@@ -4,8 +4,8 @@ import { csv, stamp } from "/__app/csv.js";
 import { grabBox } from "/__app/grab-page.js";
 import { versus } from "/__app/versus-page.js";
 import { guessed as isGuessed, totalOf, worthOf } from "/__app/versus.js";
-import { $, INK, ask, board, button, chip, choices, clock, day, el, fmt, many, mapLink, none, numbersOn, part, sharing, stored, watch } from "/__app/kit.js";
-import { SYS, SYS_NAMES } from "/__app/pbs.js";
+import { $, INK, ask, board, button, chip, choices, clock, day, el, fmt, many, mapLink, none, numbersOn, part, sharing, watch } from "/__app/kit.js";
+import { SYS, SYS_NAMES, pickSys } from "/__app/pbs.js";
 
 const say = (what = {}) => ask("/__app/before", what), SHOWN = 50, NEWEST = 12, nobody = document.documentElement.dataset.app === "nobody";
 const SORTS = { rank: (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity), points: (a, b) => worth(b) - worth(a), date: (a, b) => (b.date || 0) - (a.date || 0), map: (a, b) => (a.map < b.map ? -1 : 1) };
@@ -45,10 +45,7 @@ function pointsTile(text = "", more = "") {
   const next = SYSTEMS[(SYSTEMS.indexOf(sys) + 1) % SYSTEMS.length], n = text ? null : total();
   const b = button("mm-pts-switch", "", () => {
     sys = next;
-    try {
-      // (the one that's picked everywhere, like the same press on my stats)
-      sys === (stored("surf-points-default") || "mm") ? localStorage.removeItem("surf-points-system") : localStorage.setItem("surf-points-system", sys);
-    } catch {} // (it's only for this page then)
+    pickSys(sys);
     vs ? drawVs() : drawOne();
     $(vs ? "before-vs" : "before-facts").querySelector(".mm-pts-switch").focus({ preventScroll: true });
   });

@@ -168,6 +168,17 @@ export function ksfPlace(m, secs, { groupEnd, groupEnds }) {
   if (g || !all) return g ? `g${g}` : null;
   return here != null && ((m.label === "g6" && secs <= here) || (m.label === "no group" && secs <= groupEnd(m, 6, here))) ? "g6" : "past g5";
 }
+// my Momentum times with the place each would get on ksf, for ksf's servers. rows: pairs() · d: ?ksf-records= · site: as in ksfPlace
+// → [{ map: its name there, tier, secs, place: "the wr", "top 10", "about g4", "g6 or lower", or null: it can't be said, done: on ksf too }],
+// the easiest tier first, and in it the best place
+const SAID = { wr: "the wr", "top 10": "top 10", "past g5": "g6 or lower" }, ORDER = ["wr", "top 10", "g1", "g2", "g3", "g4", "g5", "g6", "past g5", null];
+export function placesThere(rows, d, site) {
+  const of = new Map(d.maps.map((m) => [m.map, m]));
+  return rows.filter((r) => r.on.momentum != null && of.has(r.ksf)).map((r) => {
+    const m = of.get(r.ksf), to = ksfPlace(m, r.on.momentum, site);
+    return { map: m.map, tier: m.tier ?? null, secs: r.on.momentum, place: to && (SAID[to] || `about ${to}`), done: r.on.ksf != null, nth: ORDER.indexOf(to) };
+  }).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.nth - b.nth || (a.map < b.map ? -1 : 1)).map(({ nth, ...x }) => x);
+}
 // what a place gives on ksf ("wr", "top 10": the least it gives, "rank 4", "g3")
 export const ksfPoints = (label) => (label === "wr" ? TOP[0] : label === "top 10" ? TOP[9] : /^rank/.test(label || "") ? TOP[Number(label.slice(5)) - 1] : GROUP[Number(/^g([1-6])$/.exec(label || "")?.[1]) - 1]) || 0;
 // on ksf, with my Momentum times. d: ?ksf-records= · effort: how good a run on a map I haven't finished there is (src/points.js)

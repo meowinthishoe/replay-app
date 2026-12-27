@@ -4,7 +4,7 @@ import { $, ask, button, clock, el, link, many, mapLink, stored, toList } from "
 import { ksfRecords } from "/__app/pbs.js";
 import { toKsf, toMomentum } from "/port/map-names.js";
 
-const KEY = "app-random", ksfLink = (map) => link("lib-map", map, `/surf/ksf-maps?q=${encodeURIComponent(map)}`, `${map} on ksf`);
+const KEY = "app-random", ksfLink = (map) => link("lib-map", map, `/surf?ksf-map=${encodeURIComponent(map)}`, `${map} on ksf`);
 const known = { game: ["momentum", "ksf"], which: ["any", "new", "done"], tier: ["", "1", "2", "3", "4", "5", "6", "7", "8"] };
 let maps = {}, last = null;
 const read = async (game) => (maps[game] ??= game === "ksf" ? ((await ksfRecords())?.maps || []).map((m) => ({ map: m.map, tier: m.tier, done: !!m.time, about: m.linear ? "linear" : "staged" }))

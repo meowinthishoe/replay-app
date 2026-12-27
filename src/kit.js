@@ -20,6 +20,8 @@ export const button = (className, text, does) => {
 };
 export const link = (className, text, href, title = "") => Object.assign(el("a", className, text), { href, title });
 export const mapLink = (map) => link("lib-map", map, `/surf/map/${encodeURIComponent(map.toLowerCase())}`, `${map}: its page`);
+export const ksfMapPath = (map) => `/surf?ksf-map=${encodeURIComponent(map.toLowerCase())}`; // (src/ksf-map-page.js)
+export const ksfLink = (map) => link("lib-map", map, ksfMapPath(map), `${map} on ksf`);
 export const chip = (text, more = "", title = "") => Object.assign(el("span", `surf-chip ${more}`.trim(), text), { title });
 export const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(3)}`;
 export const fmt = (n) => Number(n).toLocaleString("en-US");

@@ -103,7 +103,7 @@ test("alerts: a new record on a map I watch, but not mine, and not the one there
   await a.records();
   assert.deepEqual(said, [
     { title: "new record on surf_a", body: "49.500 by new, 0.5 s faster than the one before\nmomentum mod", open: "/surf/map/surf_a" },
-    { title: "new record on surf_a", body: "48.200 by dim, 0.521 s faster than the one before\nksf", open: "/surf/ksf-maps?q=surf_a" },
+    { title: "new record on surf_a", body: "48.200 by dim, 0.521 s faster than the one before\nksf", open: "/surf?ksf-map=surf_a" },
   ]);
   // mine; one that was taken away; one that couldn't be read
   world.records = { "momentum surf_a": { time: 49, user: 1, name: "me" }, "ksf surf_a": null };

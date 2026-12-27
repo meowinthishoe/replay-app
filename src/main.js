@@ -22,7 +22,7 @@ import { clock } from "./clock.js";
 import { isKeys } from "./hotkey.js";
 import { Grab } from "./grab.js";
 import { Library, same } from "./library.js";
-import { SCHEME, destination, isAppLink, isAppPath, isOwnRun, isPort, isReplay, isSite, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
+import { SCHEME, destination, isAppLink, isAppPath, isOwnRun, isPort, isReplay, isSite, ksfMapPage, needsMe, placed, portPath, suggest, withPlayer } from "./links.js";
 import { Lists } from "./lists.js";
 import { Look } from "./look.js";
 import { Mine } from "./mine.js";
@@ -938,6 +938,9 @@ function follow(link) {
   }
   if (isSite(url.hostname) && isAppPath(url.pathname) && url.protocol === "https:") return go(url.pathname + url.search);
   if (isPort(url.hostname)) return go(portPath(url));
+  const ksf = ksfMapPage(url);
+  if (ksf) return go(ksf);
+  if (/(?:^|\.)ksf\.surf$/.test(url.hostname) && url.hash === "#web") url.hash = "";
   // (a replay file's own link: downloaded, to a folder of your choice)
   if (/^https:\/\/cdn\.momentum-mod\.org\/runs\/[0-9a-f]{40}$/.test(url.href)) return page.webContents.downloadURL(`${SITE}/api/surf?file=${url.pathname.slice(6)}&ask=1`);
   if (["https:", "http:", "steam:"].includes(url.protocol)) shell.openExternal(url.href);

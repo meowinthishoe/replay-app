@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.24.0",
+    "date": "2026-12-27",
+    "changes": [
+      "ksf servers: under the servers are the maps you've finished on momentum mod and not on ksf yet, with your momentum time and about the group it would get on ksf. the ones a server is playing right now are first, with a button to join.",
+      "ksf servers: a server on a map you've finished on momentum mod shows that time too, and about the group it would be.",
+      "ksf servers: everything about a server's map stays next to it, instead of ending up under the server's name.",
+      "port to momentum, one press: on ksf servers and ksf maps, a map momentum mod doesn't have has a button that ports it into the game.",
+      "a press on a ksf map opens it in the app instead of on ksf.surf: your time there and on momentum mod, the group times, the top 10 with their replays, and the port button. it has links to the map on ksf.surf, and on momentum mod's website when it's there too.",
+      "group times, fixed: on a ksf map momentum mod doesn't have, g6 was only a dash. now it says the time it starts after.",
+      "get faster, fixed: \"most time\" and \"most points\" showed your best possible times in the same order. most time now goes by the seconds you'd win, and most points sorts as soon as a map's points are in, instead of waiting for all of them.",
+      "tonight: press the points on the picture of what you played to go through ksf v2, ksf v1, momentum v1 and momentum v2.",
+      "my stats, fixed: the day's points in momentum v2 were from up to two days (\"in the last 46 hours\") and had points in them your pbs didn't give. now it's what each pb of the last 24 hours gave."
+    ]
+  },
+  {
     "version": "1.23.1",
     "date": "2026-12-27",
     "changes": [

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { clock } from "../src/clock.js";
 import { Library, readRun, same } from "../src/library.js";
 import { recap } from "../src/recap.js";
-import { isTonight, long, pick, pickFrom, session, sessions } from "../src/session.js";
+import { gainIn, isTonight, long, pick, pickFrom, session, sessions } from "../src/session.js";
 
 const ME = "76561197960265733", HOUR = 3600000;
 // the start of a replay file, as the game writes it (no movement: that's only read by the viewer)
@@ -167,6 +167,9 @@ test("session: from the last run back to the first long break", () => {
   assert.equal(s.to - s.from, 3 * HOUR + 60000);
   assert.ok(isTonight(s, T) && !isTonight(s, T + 24 * HOUR));
   assert.equal(session([], [], T), null);
+  // (the points in the system that's picked)
+  const in4 = { pbs: [{ gains: { ksf: 1, mm2: 24 } }, { gains: { ksf: 10 } }, { gains: null }] };
+  assert.deepEqual(["ksf", "mm2", "mm"].map((k) => gainIn(in4, k)), [11, 24, null]);
   assert.deepEqual([long(5 * 60000), long(HOUR), long(130 * 60000)], ["5 min", "1 h", "2 h 10 min"]);
 });
 

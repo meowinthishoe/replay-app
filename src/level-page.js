@@ -32,7 +32,7 @@ const FROM = {
 };
 
 // ── what I'm good at ──
-const onMap = (map) => (game === "ksf" ? link("lib-map", map, `/surf/ksf-maps?q=${encodeURIComponent(map)}`, `${map} on ksf`) : mapLink(map));
+const onMap = (map) => (game === "ksf" ? link("lib-map", map, `/surf?ksf-map=${encodeURIComponent(map)}`, `${map} on ksf`) : mapLink(map));
 const word = (x) => (x.off == null ? "" : !x.much ? "about as good as the rest" : x.off < 0 ? "better than the rest" : "worse than the rest");
 function say(g) {
   const out = [];

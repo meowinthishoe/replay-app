@@ -38,6 +38,12 @@ export function linkFor(text, id) {
   return m ? m[1] + withPlayer(m[2], id) : text;
 }
 
+// a map's page on ksf.surf → the app's own page for it (src/ksf-map-page.js), or null. That one's link to the real one ends in #web
+export function ksfMapPage(url) {
+  const map = /^(?:www\.)?ksf\.surf$/i.test(url.hostname) && url.hash !== "#web" && /^\/maps\/([\w.-]{1,64})\/?$/.exec(url.pathname)?.[1];
+  return map ? `/surf?ksf-map=${seg(map.toLowerCase())}` : null;
+}
+
 // ── /surf is two pages in the app: momentum mod's half, and ksf's (/surf?ksf), whose tools have one each too ──
 const TOOLS = ["find-your-stats", "stats", "pb", "compare", "vs", "recommend", "completion", "in-depth", "replay-finder", "replay-analyzer"];
 const KSF = { "ksf-parses": "parses", "ksf-parses-player": "parses", "ksf-compare": "compare", "ksf-stats": "player", "ksf-recommend": "recommend", "ksf-completion": "completion", "ksf-in-depth": "in-depth" };
@@ -51,12 +57,12 @@ export function partOf(path) {
 // the players followed, on a page of the app's own (src/following.html)
 export const isFollowing = (path) => !!surfQuery(path)?.has("following");
 // the pages of its own (src/pages.js OWN)
-export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "before-1.0", "milestones", "bonus-hunter", "challenge", "second-screen"];
+export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "before-1.0", "milestones", "bonus-hunter", "challenge", "ksf-map", "second-screen"];
 export const ownPage = (path) => OWN_PAGES.find((k) => surfQuery(path)?.has(k)) || null;
 // the pages that are about me: my stats, the search in my maps, and ksf's "you vs me"
 export const needsMe = (path) => {
   const q = surfQuery(path), part = partOf(path);
-  if (isFollowing(path) || ["my-replays", "diary", "map-lists", "ksf-servers", "map-of-the-day", "notifications", "before-1.0", "second-screen"].includes(ownPage(path))) return false;
+  if (isFollowing(path) || ["my-replays", "diary", "map-lists", "ksf-servers", "map-of-the-day", "notifications", "before-1.0", "ksf-map", "second-screen"].includes(ownPage(path))) return false;
   if (!q || part !== "momentum") return part === "mine" || part === "compare";
   return ![...q.keys()].some((k) => TOOLS.includes(k) || k === "map" || k === "map-page");
 };

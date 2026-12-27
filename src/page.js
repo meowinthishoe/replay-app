@@ -1,8 +1,10 @@
 // Runs in the site's pages, before their own code (src/pages.js puts it there). <html data-app>: "owner" (the site's
 // owner uses the app), a Momentum ID (someone else does), or "nobody" (they didn't say who they are).
+import { dayCard } from "/__app/day-card.js";
 import { mirror, start } from "/__app/following-page.js";
 import { goals } from "/__app/goals-page.js";
 import { ported } from "/__app/ported-page.js";
+import { ksfMaps } from "/__app/ksf-maps-page.js";
 import { linkFor } from "/__app/links.js";
 import { records } from "/__app/records-page.js";
 import "/__app/rest.js";
@@ -33,6 +35,8 @@ if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname)) start();
 
 // (the site's code makes the place for a map's page when it starts)
 if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname) && !records()) addEventListener("DOMContentLoaded", records);
+if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname) && !ksfMaps()) addEventListener("DOMContentLoaded", ksfMaps);
+if (window === window.top && /^\/surf(?:\/|$)/.test(location.pathname)) document.body ? dayCard() : addEventListener("DOMContentLoaded", dayCard);
 
 // my goals, which the site's code keeps in the page's storage: the app looks whether they're done, also without a page
 if (app !== "nobody" && window === window.top && location.pathname === "/surf") {

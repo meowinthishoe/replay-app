@@ -27,6 +27,11 @@ export function session(runs, pbs, now = Date.now()) {
     maps: [...maps.values()].sort((a, b) => b.pbs - a.pbs || b.runs - a.runs), points: { momentum: points("momentum"), ksf: points("ksf") },
   };
 }
+// what a session's new pbs gave on Momentum in one points system, or null: it isn't known for any of them
+export function gainIn(s, sys) {
+  const all = s.pbs.map((p) => p.gains?.[sys]).filter((g) => typeof g === "number");
+  return all.length ? all.reduce((t, g) => t + g, 0) : null;
+}
 // the last session on each game (null: none there). The replays in the game's folder are momentum's
 export const sessions = (runs, pbs, now = Date.now()) => ({
   momentum: session(runs, pbs.filter((p) => p.game === "momentum"), now), ksf: session([], pbs.filter((p) => p.game === "ksf"), now),

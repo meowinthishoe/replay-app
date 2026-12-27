@@ -90,7 +90,7 @@ function one(l) {
   });
   gone.addEventListener("blur", () => ((sure = false), (gone.textContent = "[remove the list]")));
   box.append(el("div", "map-list-head", name, game, gone), form,
-    ...(l.maps.length ? mapsOf(l.maps, l.id, (m) => (l.game === "ksf" ? link("lib-map", m, `/surf/ksf-maps?q=${encodeURIComponent(m)}`, `${m} on ksf`) : mapLink(m)), (m) => change({ drop: m }, `.map-chips li:nth-child(${Math.min(l.maps.indexOf(m) + 1, l.maps.length - 1)}) .map-off`), "take it off the list:") : [el("p", "surf-all-note", "no maps on it yet")]),
+    ...(l.maps.length ? mapsOf(l.maps, l.id, (m) => (l.game === "ksf" ? link("lib-map", m, `/surf?ksf-map=${encodeURIComponent(m)}`, `${m} on ksf`) : mapLink(m)), (m) => change({ drop: m }, `.map-chips li:nth-child(${Math.min(l.maps.indexOf(m) + 1, l.maps.length - 1)}) .map-off`), "take it off the list:") : [el("p", "surf-all-note", "no maps on it yet")]),
     tick("alert", "tell me when a ksf server plays one of these"), tick("records", `tell me when somebody sets a new record on one of these, on ${l.game === "ksf" ? "ksf" : "momentum mod"}`));
   return box;
 }

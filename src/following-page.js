@@ -100,8 +100,8 @@ function picture(src, map) {
 }
 function pb(p, r, lead) {
   const li = el("li", `surf-follow-pb${lead ? " lead" : ""}${r.isNew ? " new" : ""}`), okay = /^[\w.-]{1,64}$/.test(r.map || "");
-  const href = !okay ? null : r.game === "ksf" ? `https://ksf.surf/maps/${encodeURIComponent(r.map)}` : `/surf/map/${r.map.toLowerCase()}?player=${p.id}`;
-  const about = r.game === "ksf" ? `${r.map} on ksf.surf, in the browser` : `${r.map}: its page, with ${p.name}'s pb`;
+  const href = !okay ? null : r.game === "ksf" ? `/surf?ksf-map=${encodeURIComponent(r.map)}` : `/surf/map/${r.map.toLowerCase()}?player=${p.id}`;
+  const about = r.game === "ksf" ? `${r.map}: its times on ksf` : `${r.map}: its page, with ${p.name}'s pb`;
   const map = href ? link("surf-follow-map", r.map, href, about) : el("span", "surf-follow-map", r.map || "a map");
   const pic = href ? link("surf-follow-pic-link", picture(r.image, r.map), href) : picture(r.image, r.map || "");
   if (href) pic.tabIndex = -1, pic.setAttribute("aria-hidden", "true");
@@ -215,7 +215,7 @@ function online(list) {
       const join = Object.assign(link("mm-vs-go", "join", `steam://connect/${f.address}`, `opens the game and joins ${f.name}`), { target: "_blank" });
       join.setAttribute("aria-label", `join ${f.who} on ${f.name}`);
       const been = f.minutes < 1 ? "just got on" : f.minutes < 60 ? `for ${f.minutes} min` : `for ${Math.floor(f.minutes / 60)} h${f.minutes % 60 ? ` ${f.minutes % 60} min` : ""}`;
-      return el("li", "lib-row", el("span", "app-online-dot", "●"), el("b", "", f.who), el("span", "lib-date", "is on"), link("lib-map", f.map, `/surf/ksf-maps?q=${encodeURIComponent(f.map)}`, `${f.map} on ksf`), ...(f.tier == null ? [] : [chip(`t${f.tier}`, "dim")]), el("span", "lib-date", [f.name, f.players != null && `${f.players} player${f.players === 1 ? "" : "s"}`, been].filter(Boolean).join(" · ")), el("span", "lib-do", join));
+      return el("li", "lib-row", el("span", "app-online-dot", "●"), el("b", "", f.who), el("span", "lib-date", "is on"), link("lib-map", f.map, `/surf?ksf-map=${encodeURIComponent(f.map)}`, `${f.map} on ksf`), ...(f.tier == null ? [] : [chip(`t${f.tier}`, "dim")]), el("span", "lib-date", [f.name, f.players != null && `${f.players} player${f.players === 1 ? "" : "s"}`, been].filter(Boolean).join(" · ")), el("span", "lib-do", join));
     }));
   };
   const look = async () => {

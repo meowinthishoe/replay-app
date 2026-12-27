@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { net } from "electron";
+import { withDays } from "./day-gain.js";
 import { KEY as BETAS, Unfinished, seedBeta } from "./beta.js";
 import { Files } from "./files.js";
 import { API, background, call as asking, gate } from "./gate.js";
@@ -107,7 +108,7 @@ if (role === "maps") {
   };
   // (my ranks, a few hundred questions: never ahead of what's clicked, not even the first ones of a batch. src/gate.js)
   const RANKS = { get: () => Infinity, set() {} };
-  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), soon: (path) => background.run(false, () => asking.run(RANKS, () => local(path))), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : d) });
+  const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), soon: (path) => background.run(false, () => asking.run(RANKS, () => local(path))), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : withDays(d)) });
   working = () => all.working;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 

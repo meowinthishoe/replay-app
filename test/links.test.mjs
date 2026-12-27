@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { destination, isOwnRun, linkFor, needsMe, partOf, placed, suggest, withPlayer } from "../src/links.js";
+import { destination, isOwnRun, linkFor, needsMe, partOf, placed, suggest, withPlayer, ksfMapPage } from "../src/links.js";
 
 const MAPS = ["surf_sofia", "surf_surreal", "surf_kitsune", "surf_kitsune2", "surf_aircontrol_ksf", "slide_kzbr_hasty2"];
 const HASH = "dbfff54b875d4d6ddec2b478651a21c16ab4ea69";
@@ -87,4 +87,11 @@ test("suggestions: a typo still finds the map, and a player's name isn't taken f
   // (only a suggestion: enter still looks up what was typed)
   assert.deepEqual(destination("kitsnue", MAPS), { path: "/surf?stats=kitsnue&alone" });
   assert.deepEqual(destination("aircontrol ksf", MAPS), { path: "/surf/map/surf_aircontrol_ksf" });
+});
+
+test("a map's page on ksf.surf opens in the app, but not its own link to the real one", () => {
+  const at = (url) => ksfMapPage(new URL(url));
+  assert.deepEqual(["https://ksf.surf/maps/surf_Sync_njv", "https://www.ksf.surf/maps/surf_a/"].map(at), ["/surf?ksf-map=surf_sync_njv", "/surf?ksf-map=surf_a"]);
+  assert.deepEqual(["https://ksf.surf/maps/surf_a#web", "https://ksf.surf/maps", "https://ksf.surf/players/1", "https://ksf.surf/maps/a/b", "https://evil.example/maps/surf_a"].map(at), [null, null, null, null, null]);
+  assert.equal(needsMe("/surf?ksf-map=surf_a"), false);
 });

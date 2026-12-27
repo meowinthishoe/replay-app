@@ -139,11 +139,20 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .before-points .mm-pts-switch { font-size: inherit; }
 .before-points .mm-pts-switch::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
 .year-line { margin: 4px 0; font-size: 13px; }
+.ton-sys { flex-direction: row; align-items: baseline; gap: 8px; font-size: 13px; }
+.ton-sys .mm-pts-sys { font-size: 13px; }
+#km-do .more { text-decoration: none; }
 .srv-list { margin-top: 10px; }
+#todo-part { margin-top: 32px; }
+#todo .mm-vs-go { text-decoration: none; }
 .srv-list .lib-row, .fast-best { position: relative; padding-right: 100px; }
 .srv-list .lib-do, .fast-best > .lib-do { position: absolute; right: 10px; top: 7px; }
 .srv-list .lib-row { min-height: 48px; }
 .srv-name { flex: 0 1 300px; }
+.srv-what { flex: 1 1 340px; min-width: 0; }
+.srv-what > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.srv-what > div + div { margin-top: 4px; }
+.srv-what .surf-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .srv-name small { display: block; font-size: 12px; color: var(--muted); }
 .srv-list .mm-vs-go { text-decoration: none; }
 /* since last time (since.html), and the old records on a map's page (records-page.js) */
@@ -204,6 +213,12 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-online[hidden] { display: none; }
 .app-online-dot { color: #7ee08a; font-size: 10px; }
 .app-online .mm-vs-go { text-decoration: none; }
+.app-port { color: var(--text); text-decoration: none; cursor: pointer; }
+.app-port:hover { text-decoration: underline; }
+.app-port:focus-visible { outline: 2px solid rgba(232, 137, 216, .6); outline-offset: 2px; }
+.km-picture { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; margin: 10px 0; }
+.km-chips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0; }
+.km-group { min-width: 60px; }
 .srv-friends { color: #7ee08a; }
 .app-listed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .app-listed .more { margin: 0; }
