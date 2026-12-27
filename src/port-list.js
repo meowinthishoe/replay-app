@@ -24,6 +24,12 @@ const here = (path) => readFile(new URL(path, import.meta.url), "utf8");
 // what comes with the app, with the ones that were missing when it was made
 export const listHere = async () => withMore(await here("../site/public/port/ksf.csv"), await here("ksf-more.csv"));
 
+// The zones Surfport puts on ksf's maps, with the ones it can't work out itself (more-zones.json, written like the site's
+// zones.json: [1 start, 2 end or 3 stage, which stage (from 0: stage 2), 0 or the bonus, two corners]).
+// surf_tormentor: its bonuses are triggers called "b2_kza_start", with who made it in the middle, and bonus 5's have no name.
+// They're where ksf's timer starts and stops: checked with the three best replays of each bonus there
+export const zonesHere = async () => ({ ...JSON.parse(await here("../site/public/port/zones.json")), ...JSON.parse(await here("more-zones.json")) });
+
 // fetch(url, { signal }) · maps(): the names of ksf's maps now. The page waits 15 s for its list and takes the one that comes with
 // the site's code after that, so this is done before then
 export class PortList {

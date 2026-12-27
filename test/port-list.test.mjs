@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseCatalog } from "../site/public/port/engine.js";
-import { ALL, LIST, PortList, listHere, withMore } from "../src/port-list.js";
+import { pageFile } from "../src/pages.js";
+import { ALL, LIST, PortList, listHere, withMore, zonesHere } from "../src/port-list.js";
 import { names } from "../src/ported.js";
 
 const HEAD = "mapname,sha1,filesize,filesize_bz2,url", row = (name, n = "a") => `${name},${n.repeat(40)},2000,1000,`, text = (...rows) => `${[HEAD, ...rows].join("\r\n")}\r\n`;
@@ -42,4 +43,14 @@ test("the port page's list: the mirror or ksf's maps can't be had: what's there,
     const got = await rig(world).get();
     assert.ok(NEW.every((m) => got.has(m)) && (world.list === null ? got.size > 960 : got.has("surf_a")));
   }
+});
+
+test("the zones the app adds: whole, and the port page gets them with the site's own", async () => {
+  const all = await zonesHere(), { ksf, sets: [set] } = all.surf_tormentor;
+  assert.ok(Object.keys(all).length > 960);
+  assert.deepEqual(JSON.parse((await pageFile("/port/zones.json")).body), all);
+  assert.ok(set.every((r) => r.length === 9 && r.every(Number.isFinite) && [3, 4, 5].every((k) => r[k] < r[k + 3])));
+  // (a bonus without both would move the ones after it up a number)
+  for (let b = 0; b <= ksf[2]; b++) for (const type of [1, 2]) assert.ok(set.some((r) => r[0] === type && r[2] === b), `bonus ${b}`);
+  assert.deepEqual(set.filter((r) => r[0] === 3).map((r) => r[1] + 2), [2, 3, 4, 5]);
 });
