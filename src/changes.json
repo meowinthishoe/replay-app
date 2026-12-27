@@ -6,7 +6,8 @@
       "problem reports: when the graphics stop, the report now says which page was open and which graphics card and driver it was, so it can be told what caused it.",
       "before 1.0, fixed: leaving the page while a backup was being made and pressing the button again said it couldn't do that. the page now says one is still being made and shows it when it's done, and a press meanwhile isn't refused.",
       "your replays, fixed: a run whose file couldn't be read right when the app looked (the game or a virus scanner still had it open) never showed up. it's tried again now, and ones that were missed before come back.",
-      "a page that broke every time it was opened was opened again without end. now it's tried twice more, and then the first page opens instead."
+      "a page that broke every time it was opened was opened again without end. now it's tried twice more, and then the first page opens instead.",
+      "since last time: each part says it's looking until it's there. your places can take a minute, and there was nothing under them."
     ]
   },
   {

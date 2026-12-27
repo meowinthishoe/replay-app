@@ -54,9 +54,10 @@ async function goals() {
 }
 
 const PARTS = { places, people, maps, goals };
-const go = (id) => PARTS[id]().catch((err) => quiet(id, [`couldn't look right now :( ${err.message}`, button("more", "[try again]", () => {
+// (my places can take a minute, the first time: an empty part looks broken)
+const go = (id) => {
   $(`${id}-note`).textContent = "looking…";
-  go(id);
-})]));
+  return PARTS[id]().catch((err) => quiet(id, [`couldn't look right now :( ${err.message}`, button("more", "[try again]", () => go(id))]));
+};
 for (const id of Object.keys(PARTS)) go(id);
 addEventListener("app-following", () => people().catch(() => {}));
