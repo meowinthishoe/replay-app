@@ -62,7 +62,7 @@ export const EVERY = { week: 7, month: 30 }; // how often one is made by itself,
 export class Before {
   // dir: their folder · shot(quiet): what's on Momentum now, as shot() makes it (quiet: nobody waits for it) · me(): { id, alias } or null
   constructor({ dir, shot, me, now = Date.now }) {
-    Object.assign(this, { dir, shot, me, now, busy: null, seen: null, looked: -Infinity, due: null });
+    Object.assign(this, { dir, shot, me, now, busy: null, doing: null, seen: null, looked: -Infinity, due: null });
   }
   // my stats as they are now, like a backup that isn't kept: to compare one with (asked again after a few minutes)
   async peek() {
@@ -83,8 +83,9 @@ export class Before {
     if (!days || !me || this.busy || now - this.looked < LOOK) return null;
     const last = (await this.list()).filter((x) => !x.damaged && x.who.id === me.id && x.updated <= now).sort((a, b) => b.updated - a.updated)[0];
     if (last && now - last.updated < days * DAY) return (this.due = null);
+    if (this.busy) return null; // (pressed meanwhile)
     this.due ??= now;
-    return this.#alone(async () => {
+    return this.#alone({ what: "auto", id: me.id }, async () => {
       await this.#room();
       const d = await this.shot(true);
       if (this.me()?.id !== me.id) return null;
@@ -120,17 +121,31 @@ export class Before {
     const all = await Promise.all((await this.#names()).map((name) => this.read(name).then((d) => ({ name, who: d.who, made: d.made, updated: d.updated, maps: d.maps.length, runs: d.runs.length }), (err) => ({ name, damaged: err.message, made: 0 }))));
     return all.sort((a, b) => b.made - a.made || (a.name < b.name ? 1 : -1));
   }
-  // update: the name of the one to add what's new to, or null: a new one → its name
-  make(update = null) {
-    return this.#alone(() => this.#make(update));
+  // update: the name of the one to add what's new to, or null: a new one → its name. Pressed again while it's at it (the page
+  // was left and opened again): that one. While it's at another, after it, and one that was just made by itself will do
+  async make(update = null) {
+    const id = this.me()?.id, { doing, busy } = this;
+    if (doing && doing.id === id && doing.what === "make" && doing.update === update) return busy;
+    if (doing && doing.id === id && doing.what === "auto" && !update) {
+      const name = await busy.catch(() => null);
+      if (name) return name;
+    }
+    return this.#alone({ what: "make", update, id }, () => this.#make(update));
+  }
+  // what it's at, until that's done → the backup's name, or null
+  async wait() {
+    const done = await this.busy;
+    return done?.name ?? done ?? null;
   }
   // one from anywhere on this computer, put with the others → { name, there: it was with them already }
   load(file) {
-    return this.#alone(() => this.#load(file));
+    return this.#alone({ what: "load" }, () => this.#load(file));
   }
-  #alone(does) {
-    if (this.busy) throw new Error("one is being made already");
-    return (this.busy = does().finally(() => (this.busy = null)));
+  // one at a time: the next waits for the one before
+  async #alone(doing, does) {
+    while (this.busy) await this.busy.catch(() => {});
+    this.doing = doing;
+    return (this.busy = does().finally(() => (this.busy = this.doing = null)));
   }
   async #load(file) {
     if ((await stat(file)).size > MOST) throw new Error("that isn't a backup of your stats");
