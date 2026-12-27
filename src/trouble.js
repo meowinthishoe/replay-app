@@ -33,6 +33,14 @@ export function wrongWith({ status = 200, body, wrong = [] }) {
   return [error || `answered ${status}`, ...wrong.filter((w) => w !== error)].join(", ").slice(0, 300);
 }
 
+// what to do with a page that stopped: open it again, or when it keeps doing that the first page, and when that does too
+// nothing (it would go on several times a second). → "again", "home" or "stop"
+const TWICE = 60000; // ms: this close together it's the same trouble
+export function afterCrash(times, now = Date.now()) {
+  times.splice(0, times.length, ...times.filter((t) => now - t < TWICE), now);
+  return times.length < 3 ? "again" : times.length === 3 ? "home" : "stop";
+}
+
 // a process of the app's that stopped (Electron's child-process-gone), in words. card: app.getGPUInfo("basic"), for the
 // graphics one. Its exit code 34 isn't a mistake in the code: Chromium ends that process on purpose, and starts it again,
 // when the graphics card was reset under it (its driver crashed, hung or was updated, or its memory ran out)

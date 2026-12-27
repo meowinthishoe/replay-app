@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clock } from "../src/clock.js";
@@ -37,6 +38,7 @@ const rig = () => {
     const path = join(dir, "momentum", name), then = new Date(Date.now() - 10000);
     writeFileSync(path, Buffer.isBuffer(run) ? run : mtv(run));
     utimesSync(path, then, then);
+    return path;
   };
   return { dir, ran, make, put };
 };
@@ -54,6 +56,31 @@ test("library: both of the game's folders, only surf, and what isn't a replay is
   // the next start knows them already
   assert.equal(make().runs.length, 2);
   l.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("library: one that can't be read right now is read the next time, also when an older version gave up on it", async () => {
+  const { dir, ran, make, put } = rig(), l = make();
+  const run = { time: 50, date: Date.now() - 20000 };
+  await l.scan();
+  // (another program has the file for itself)
+  const path = put("replays/a.mtv", run), real = Object.getPrototypeOf(await open(path, "r").then(async (f) => (await f.close(), f))), { read } = real;
+  real.read = () => Promise.reject(Object.assign(new Error("EBUSY: resource busy or locked, read"), { code: "EBUSY", syscall: "read" }));
+  try {
+    await assert.rejects(readRun(path), /EBUSY/);
+    await l.scan();
+  } finally {
+    real.read = read;
+  }
+  assert.deepEqual([l.runs.length, ran.length], [0, 0]);
+  await l.scan();
+  assert.deepEqual([l.runs.map((r) => r.time), ran.length], [[50], 1]);
+  const file = join(dir, "library.json");
+  writeFileSync(file, JSON.stringify(JSON.parse(readFileSync(file, "utf8")).map(([p, k]) => [p, { ...k, run: null }])));
+  const next = make();
+  await next.scan();
+  assert.equal(next.runs.length, 1);
+  for (const x of [l, next]) x.stop();
   rmSync(dir, { recursive: true, force: true });
 });
 

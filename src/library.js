@@ -15,7 +15,7 @@ const SURF = 1;
 export const trackOf = (run) => (run.trackType === 1 ? `s${run.trackNum || 1}` : run.trackType === 2 ? `b${run.trackNum || 1}` : "main");
 export const idOf = (path) => createHash("sha1").update(path).digest("hex").slice(0, 16);
 
-// a file → what's on it, or null: not a replay (or not all there yet)
+// a file → what's on it, or null: not a replay (or not all there yet). One that can't be read at all right now is an error
 export async function readRun(path) {
   const file = await open(path, "r");
   try {
@@ -34,7 +34,8 @@ export async function readRun(path) {
       map: run.map.toLowerCase(), player: run.player, steam: String(buf.readBigUInt64LE(127)), time: run.time, date: run.date, track: trackOf(run), mode: run.gamemode, style: run.style,
       stages: run.stages, points: run.points.map(({ stage, cp, label, time, speed }) => ({ stage, cp, label, time, speed })),
     };
-  } catch {
+  } catch (err) {
+    if (err.syscall) throw err;
     return null;
   } finally {
     await file.close();
@@ -54,7 +55,8 @@ export class Library {
     this.watching = new Map();
     this.list = null; // what `runs` made last, until something in `known` changes
     try {
-      this.known = new Map(JSON.parse(readFileSync(file, "utf8")));
+      // (what wasn't a replay is looked at once more with every start: up to 1.23.0 one that couldn't be read then was kept as that)
+      this.known = new Map(JSON.parse(readFileSync(file, "utf8")).filter(([, k]) => k.run));
     } catch {}
   }
   // (newer versions of the game keep them in "momtv", older ones in "replays": both are looked at)
@@ -118,7 +120,9 @@ export class Library {
           this.soon();
           continue;
         }
-        const run = await readRun(path).catch(() => null);
+        const run = await readRun(path).catch(() => undefined);
+        // (the game or a virus scanner has it for itself: it's read the next time)
+        if (run === undefined) continue;
         this.known.set(path, { size: s.size, at: s.mtimeMs, run });
         this.list = null;
         different = true;

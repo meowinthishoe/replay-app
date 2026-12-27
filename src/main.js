@@ -48,7 +48,7 @@ import { CONNECT, friendsOn, serversIn } from "./servers.js";
 import { dayOf } from "./session.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Study } from "./study.js";
-import { stopped, wrongWith } from "./trouble.js";
+import { afterCrash, stopped, wrongWith } from "./trouble.js";
 import { Updates, updaterFor } from "./updates.js";
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -514,19 +514,20 @@ async function grabbed({ go, stop, folder }) {
   return grab.view();
 }
 // my stats from before a wipe (src/before-page.js)
-async function kept10({ make, update, remove, read, folder, load, now, auto }) {
+async function kept10({ make, update, remove, read, folder, load, now, auto, wait }) {
   if (folder) await shell.openPath(before.dir);
   if (read) return before.read(read);
   if (now) return before.peek();
   if (auto === "off" || EVERY[auto]) settings.set({ statsBackup: auto });
   let made = null, there = false;
   if (make || update) made = await before.make(update || null);
+  if (wait) made = await before.wait();
   if (load) {
     const { filePaths } = await dialog.showOpenDialog(win, { title: "Load a backup of your stats", properties: ["openFile"], filters: [{ name: "Stats from before 1.0", extensions: ["json"] }], defaultPath: app.getPath("documents") });
     if (filePaths[0]) ({ name: made, there } = await before.load(filePaths[0]));
   }
   if (remove) await shell.trashItem(before.path(remove));
-  return { list: await before.list(), limit: LIMIT, auto: settings.get("statsBackup"), made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
+  return { list: await before.list(), limit: LIMIT, doing: before.doing, auto: settings.get("statsBackup"), made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
 }
 // a challenge (src/challenge-page.js): who's meant by a name or a link, or the maps and times of a week
 async function raced({ find, id, level, back }) {
@@ -781,6 +782,7 @@ function createWindow() {
   if (!settings.get("me") && !settings.get("asked")) ask("/surf");
   updates.opened();
 }
+const crashes = []; // when a page stopped
 // what's next to the sidebar. back: it was put away, and is opened again
 function createPage(back = null) {
   page = new WebContentsView({ webPreferences: { session: ses, preload: here("page.cjs"), sandbox: true, contextIsolation: true, spellcheck: false, backgroundThrottling: true, ...(back && { additionalArguments: ["--surf-back"] }) } });
@@ -816,7 +818,12 @@ function createPage(back = null) {
     full = false;
     layout();
   });
-  wc.on("render-process-gone", (_ev, { reason }) => reason !== "clean-exit" && wc.reload());
+  wc.on("render-process-gone", (_ev, { reason }) => {
+    if (reason === "clean-exit") return;
+    const what = afterCrash(crashes);
+    if (what === "again") wc.reload();
+    else if (what === "home") load(home());
+  });
   wc.on("context-menu", (_ev, p) => {
     const items = [
       ...(p.linkURL ? [{ label: "Copy link", click: () => clipboard.writeText(p.linkURL) }] : []),

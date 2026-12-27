@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { quarters, strung, usualHere, wholeRun } from "../src/predict.js";
-import { stopped, troubles, watched, wrongWith } from "../src/trouble.js";
+import { afterCrash, stopped, troubles, watched, wrongWith } from "../src/trouble.js";
 import { Reports, clean, expected, isAnswer, pageName } from "../src/reports.js";
 
 const setup = (data = {}, post) => {
@@ -131,4 +131,11 @@ test("a whole run from the stage pbs", () => {
 test("the middle half of a small leaderboard", () => {
   assert.deepEqual(quarters(27), [7, 14, 21]);
   assert.deepEqual(quarters(1), [1, 1, 1]);
+});
+
+test("a page that keeps stopping: opened again twice, then the first page, then it's left alone until it's quiet", () => {
+  const times = [];
+  assert.deepEqual([0, 100, 200, 300, 400].map((t) => afterCrash(times, t)), ["again", "again", "home", "stop", "stop"]);
+  assert.equal(afterCrash(times, 70000), "again");
+  assert.equal(afterCrash(times, 70000 + 60000), "again");
 });

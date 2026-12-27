@@ -167,7 +167,7 @@ async function does(what, doing, done) {
   $("before-say").textContent = doing;
   try {
     const { made, there } = await load(what);
-    $("before-say").textContent = what.load && !made ? "" : there ? "that one was with your backups already" : done;
+    $("before-say").textContent = (what.load || what.wait) && !made ? "" : there ? "that one was with your backups already" : done;
     busy = false;
     await pick(made || (list.some((l) => l.name === at) ? at : list[0]?.name) || null);
   } catch (err) {
@@ -207,5 +207,9 @@ $("before-filters").addEventListener("submit", (ev) => ev.preventDefault());
 const look = () => ask("/__app/replays", {}).then((r) => ((replays = r.runs), d && drawMaps()), none);
 addEventListener("app-replays", look);
 grabBox($("grab"));
-load().then(() => pick(list[0]?.name || null), (err) => ($("before-say").textContent = `couldn't look for them :( ${err.message}`));
+// (one that was started before this page was opened: it says so, and shows it once it's there)
+load().then(async ({ doing }) => {
+  await pick(list[0]?.name || null);
+  if (doing) await does({ wait: true }, `${doing.what === "auto" ? "one is being made by itself" : doing.update ? "a backup is still being updated" : "a backup is still being made"}: asking momentum mod for your stats… this can take a minute or two`, doing.update ? "it's up to date" : "saved on this computer");
+}, (err) => ($("before-say").textContent = `couldn't look for them :( ${err.message}`));
 look();

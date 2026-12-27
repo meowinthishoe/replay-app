@@ -262,6 +262,38 @@ test("two backups next to each other, and old me against new me once the wipe is
   assert.equal(wiped(snap([], []), a), false);
 });
 
+test("pressed while it's at one already: the same one, or after it, and never refused", async () => {
+  const dir = temp(), at = join(dir, "here"), tick = () => new Promise((r) => setTimeout(r, 20)), asked = [];
+  let time = new Date(2026, 11, 25, 12).getTime();
+  const b = new Before({ dir: at, shot: (quiet = false) => new Promise((done, fail) => asked.push({ quiet, done: () => done(snap([map(1, 50)], some(asked.length))), fail })), me: () => ({ id: 7, alias: "bob" }), now: () => time++ });
+  // the page left and opened again: it knows about it, and a second press is that one
+  const one = b.make(), again = b.make(), waits = b.wait();
+  await tick();
+  assert.deepEqual([asked.length, b.doing.what, b.doing.update], [1, "make", null]);
+  asked[0].done();
+  const name = await one;
+  assert.deepEqual([await again, await waits, b.doing, await b.wait(), (await b.list()).length], [name, name, null, null, 1]);
+  // another one waits for it, also when it goes wrong
+  const update = b.make(name), next = b.make();
+  await tick();
+  assert.equal(asked.length, 2);
+  const broke = assert.rejects(update, /no answer/), told = assert.rejects(b.wait(), /no answer/);
+  asked[1].fail(new Error("no answer"));
+  await Promise.all([broke, told]);
+  await tick();
+  asked[2].done();
+  assert.equal(await next, "momentum stats 2026-12-25 2.json");
+  // one that's being made by itself will do, unless there was nothing to make
+  time += 8 * 86400000;
+  const auto = b.auto("week");
+  await tick();
+  const mine = b.make();
+  assert.deepEqual([b.doing.what, asked[3].quiet], ["auto", true]);
+  asked[3].done();
+  assert.deepEqual([await auto, await mine, (await b.list()).length, asked.length], ["momentum stats 2027-01-02.json", "momentum stats 2027-01-02.json", 3, 4]);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("one by itself: when the last is a week old and I've played since, and never instead of another", async () => {
   const dir = temp(), at = join(dir, "here"), DAY = 86400000;
   let time = new Date(2026, 11, 1, 12).getTime(), now = snap([map(1, 50)], some(1)), me = { id: 7, alias: "bob" }, asked = [];
