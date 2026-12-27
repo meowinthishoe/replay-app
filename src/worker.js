@@ -401,8 +401,8 @@ if (role === "maps") {
       }
       return { rows, finish: ksf.finish };
     },
-    // the times at these places: [{ id: a map's, rank }] → the times, null where it couldn't be looked up (src/level-page.js)
-    timesAt: ({ asks }) => Promise.all(asks.map(({ id, rank }) => worth.timeAt(id, rank).catch(() => null))),
+    // the times at these places: [{ id: a map's, rank }] → the times that are in, in a few seconds (src/worth.js · src/level-page.js)
+    timesAt: ({ asks }) => worth.timesAt(asks),
     // the records on these maps now → { momentum: { map: { time, user, name } }, ksf: { map: { time } } }, null where the map isn't there or couldn't be asked
     recordsOn: ({ soon = false, ...maps }) => (soon ? (does) => does() : (does) => background.run(true, does))(() => recordsOn(maps, { get, idOf: mapIds(), ids: watched, ksfMaps: async () => {
       const res = await out(KSF_MAPS, { headers: { RSC: "1" }, signal: AbortSignal.timeout(30000) });

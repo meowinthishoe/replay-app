@@ -37,6 +37,13 @@ export class Worth {
   async timeAt(id, rank) {
     return (await this.#page(id, Math.floor((rank - 1) / PAGE))).times[(rank - 1) % PAGE] ?? null;
   }
+  // the times at these places, [{ id, rank }], as far as they're in by then: "late" is still being looked up (asking again
+  // gets the same question's answer), "failed" couldn't be
+  async timesAt(asks, limit = 3000) {
+    let timer;
+    const late = new Promise((ok) => (timer = setTimeout(ok, limit, "late")));
+    return Promise.all(asks.map(({ id, rank }) => Promise.race([this.timeAt(id, rank).catch(() => "failed"), late]))).finally(() => clearTimeout(timer));
+  }
   // my own place there: { time, rank }, or null
   async mine(id) {
     const [e] = this.me == null ? [] : (await this.#once(`${API}/${id}/leaderboard?${TRACK}&userIDs=${this.me}`)).data || [];
