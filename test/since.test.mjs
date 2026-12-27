@@ -59,6 +59,28 @@ test("since: a visit is a new one after four hours, and my places are compared w
   assert.deepEqual((await again.places()).games, []);
 });
 
+test("since: a game that takes long doesn't hold up the other, and ranks that aren't in yet aren't places I lost", async (t) => {
+  const { make, world, later } = rig(t), s = make();
+  world.all = [{ map: "surf_a", time: "30", rank: 10, group: null }, { map: "surf_c", time: "30", rank: 9, group: null }];
+  s.here();
+  await s.places();
+  later(5 * HOUR);
+  s.here();
+  world.ksf = "g2";
+  // momentum's never comes: ksf's are there, and it says that it isn't all
+  const ask = s.ask, slow = Object.assign(s, { limit: 20, ask: (path) => (path.includes("all=1") ? new Promise(() => {}) : ask(path)) });
+  const d = await slow.places();
+  assert.deepEqual([d.late, d.failed, d.games.map((g) => [g.game, g.lost.length])], [true, false, [["ksf", 1]]]);
+  // it comes, with one rank still being looked up
+  s.ask = ask;
+  world.all = [{ ...world.all[0], rank: null }, { ...world.all[1], rank: 50, group: "g1" }];
+  const got = await s.places();
+  assert.equal(got.late, false);
+  assert.deepEqual(got.games[0].lost, [{ map: "surf_c", before: "#9", now: "g1" }]);
+  // (and what's written down for the next time still has it)
+  assert.equal(s.latest.momentum.surf_a.rank, 10);
+});
+
 test("since: pbs of the players followed and new maps from after the last visit only", async (t) => {
   const { make, d } = rig(t), s = make();
   d.told = { maps: { news: [{ map: "surf_x", at: T + 5 }, { map: "surf_y", at: T - 5 }] } };

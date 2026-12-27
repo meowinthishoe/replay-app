@@ -152,7 +152,7 @@ try {
     await shell.waitForSelector("#found li[data-page=since]");
     await shell.press("#q", "ArrowDown");
     await shell.press("#q", "Enter");
-    await until("its four parts", () => page(`location.search === "?since" && ["places", "people", "maps", "goals"].every((x) => /^(?!looking|couldn't)./.test(document.getElementById(x + "-note").textContent))`));
+    await until("its four parts", () => page(`location.search === "?since" && ["places", "people", "maps", "goals"].every((x) => /^(?!looking|couldn't|your places are taking)./.test(document.getElementById(x + "-note").textContent))`));
     await shoot("since");
     await shell.click("#settings");
     await shell.click("#tab-sidebar");

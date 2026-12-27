@@ -265,8 +265,11 @@ export function answers({ store, local, quiet = local, soon = local, site, stand
     // (my ranks aren't all in yet: the site has them. ksf's need no working out)
     // (a map's page and my runs on it don't go by them: the site's copy could be from before my last run)
     if (mine && owner && !filled && !q.has("mappage") && !q.has("runs") && ![...q.keys()].some((k) => k.startsWith("ksf"))) {
-      const a = await ask(site, path);
-      return a.ok ? a : ask(local, path);
+      // (a site that doesn't say anything isn't waited for: it's worked out here meanwhile, and the first good answer wins)
+      const there = ask(site, path), a = await Promise.race([there, wait(PLAYER_MS)]);
+      if (a) return a.ok ? a : ask(local, path);
+      const here = ask(local, path);
+      return Promise.race([here.then((x) => (x.ok ? x : there)), there.then((x) => (x.ok ? x : here))]);
     }
     if (!mine || owner) return either(path, had);
     const named = namedFor(q, me);
