@@ -7,6 +7,7 @@ import { createReadStream } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { toMomentum } from "../site/public/port/map-names.js";
+import { listHere } from "./port-list.js";
 
 const DAY = 86400000, FIRST = 3 * 60000, EVERY = 3600000, ASKED = 10 * 60000;
 export const NAME = /^surf_[a-z0-9_-]{1,75}$/;
@@ -147,7 +148,7 @@ export async function version() {
   return h.digest("hex").slice(0, 12);
 }
 // the names of ksf's maps it knows
-export const names = async () => new Set((await readFile(new URL("ksf.csv", PORT), "utf8")).split("\n").slice(1).map((l) => l.split(",")[0]).filter((n) => NAME.test(n)));
+export const names = async () => new Set((await listHere()).split("\n").slice(1).map((l) => l.split(",")[0]).filter((n) => NAME.test(n)));
 // Surfport adds these to a map's boosters, and what a trigger does says what it's for: they're blanked out for the look
 const ADDED = '"OnEndTouch" "!self,Disable,,0,-1"\n"OnEndTouch" "!self,Enable,,1,-1"\n';
 export function unfixed(bsp) {
@@ -157,7 +158,7 @@ export function unfixed(bsp) {
 }
 export async function porter({ get, API }) {
   const engine = await import("../site/public/port/engine.js"), sets = JSON.parse(await readFile(new URL("zones.json", PORT), "utf8"));
-  const catalog = engine.parseCatalog(await readFile(new URL("ksf.csv", PORT), "utf8")), had = new Map();
+  const catalog = engine.parseCatalog(await listHere()), had = new Map();
   return {
     catalog, porter: await version(),
     async lookup(name) {

@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.24.1",
+    "date": "2026-12-27",
+    "changes": [
+      "port to momentum, fixed: surf_ambiguous, surf_board_this_fix and surf_tormentor couldn't be found, as the list it looks in is behind. maps ksf adds are now found as soon as the mirror has them."
+    ]
+  },
+  {
     "version": "1.24.0",
     "date": "2026-12-27",
     "changes": [
