@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.24.4",
+    "date": "2026-12-27",
+    "changes": [
+      "your level, fixed: the page could stay empty for minutes when momentum was busy. what you're good at is there right away now, and the old pbs you'd beat come in bit by bit, with a button to look again.",
+      "your level, fixed: when the times to go for couldn't be looked up, it said your old pbs were as good as what you get these days."
+    ]
+  },
+  {
     "version": "1.24.3",
     "date": "2026-12-27",
     "changes": [

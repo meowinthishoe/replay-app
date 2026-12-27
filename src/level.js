@@ -141,3 +141,23 @@ export function targets(game, d, mine, site = {}) {
   const ahead = rows.filter((r) => r.at < mine.secs - 5e-4), next = ahead.at(-1), top = ahead.find((r) => r.name === "top 10");
   return [next, top !== next && top].filter(Boolean).map((r) => ({ name: r.name, at: r.at, gap: mine.secs - r.at, about: !!r.about }));
 }
+
+// ── the times at the places I'd have ──
+// Momentum answers so many questions a minute, so they come in bit by bit: rows get theirs as `aim` (null: nobody is at that
+// place), and each() is called whenever some did. ask(rows) → a time, null, "late" or "failed" for each. → how many are left:
+// it stops after `limit`, a bit more than one of Momentum's minutes
+export async function lookUp(rows, ask, { each = () => {}, limit = 75000, pause = (ms) => new Promise((ok) => setTimeout(ok, ms)), now = Date.now } = {}) {
+  const until = now() + limit, tries = new Map(), left = () => rows.filter((r) => r.aim === undefined);
+  while (left().length && now() < until) {
+    const some = left().filter((r) => (tries.get(r) || 0) < 3);
+    if (!some.length) break;
+    const times = await ask(some);
+    some.forEach((r, i) => {
+      if (times[i] === "failed") tries.set(r, (tries.get(r) || 0) + 1);
+      else if (times[i] !== "late") r.aim = times[i] ?? null;
+    });
+    each();
+    if (left().length) await pause(1500);
+  }
+  return left().length;
+}

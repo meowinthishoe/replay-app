@@ -365,7 +365,9 @@ try {
     await until("its page", () => page(`document.readyState === "complete" && location.search === "?my-level" && document.querySelectorAll("#level-game button").length === 2`));
     for (const game of [0, 1]) {
       await page(`document.querySelectorAll("#level-game button")[${game}].click()`);
-      await until("my level", () => page(`document.getElementById("old-note").textContent !== ""`), 120000);
+      // (what I'm good at doesn't wait for the times to go for, and those don't stay on "looking up")
+      await until("what I'm good at", () => page(`document.querySelectorAll("#level li").length > 0`), 60000);
+      await until("my level", () => page(`/^(?!.*looking up)./.test(document.getElementById("old-note").textContent)`), 120000);
       const said = await page(`document.querySelector("main").innerText`);
       if (/NaN|undefined|null|couldn't/.test(said)) throw new Error(said.slice(0, 500));
       await shoot(`level-${game ? "ksf" : "momentum"}`);

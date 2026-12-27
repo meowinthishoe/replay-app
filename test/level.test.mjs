@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Alerts } from "../src/alerts.js";
 import { backup, readBackup } from "../src/backup.js";
 import { keyOf } from "../src/following.js";
-import { ksfLevel, ksfTime, levelAt, levelName, oldPbs, onKsf, onMomentum, rankAt, strengths, targets } from "../src/level.js";
+import { ksfLevel, ksfTime, levelAt, levelName, lookUp, oldPbs, onKsf, onMomentum, rankAt, strengths, targets } from "../src/level.js";
 import { KsfNow } from "../src/ksf-now.js";
 import { Lists } from "../src/lists.js";
 import { Mine } from "../src/mine.js";
@@ -243,6 +243,32 @@ test("the time at a place, from the page of the leaderboard it's on", async () =
   const asked = [], w = new Worth({ get: async (url) => (asked.push(/take=\d+&skip=\d+/.exec(url)[0]), { totalCount: 150, data: Array.from({ length: 50 }, (_, i) => ({ time: 100 + i })) }) });
   assert.deepEqual([await w.timeAt(1, 101), await w.timeAt(1, 150), await w.timeAt(1, 151)], [100, 149, null]);
   assert.deepEqual(asked, ["take=100&skip=100"]);
+});
+
+test("the times at some places: the ones that are in, without waiting for the rest", async () => {
+  let slow, n = 0;
+  const page = { totalCount: 1, data: [{ time: 7 }] };
+  const w = new Worth({ get: (url) => (n++, /\/1\//.test(url) ? Promise.resolve(page) : /\/2\//.test(url) ? new Promise((ok) => (slow = ok)) : Promise.reject(new Error("no"))) });
+  const asks = [1, 2, 3].map((id) => ({ id, rank: 1 }));
+  assert.deepEqual(await w.timesAt(asks, 10), [7, "late", "failed"]);
+  // (what's still on its way isn't asked for a second time)
+  slow(page);
+  assert.deepEqual(await w.timesAt(asks.slice(0, 2), 10), [7, 7]);
+  assert.equal(n, 3);
+});
+
+test("the times to go for come in bit by bit, and it doesn't go on forever", async () => {
+  let t = 0, asked = [], drawn = 0;
+  const rows = () => ["a", "b", "c", "d"].map((map) => ({ map })), more = { now: () => t, pause: async (ms) => (t += ms), each: () => drawn++ };
+  const some = rows();
+  // a: at once · b: the second time · c: nobody's at that place · d: fails three times, then it's left alone
+  assert.equal(await lookUp(some, async (l) => (asked.push(l.map((r) => r.map).join("")), l.map((r) => ({ a: 5, b: asked.length > 1 ? 6 : "late", c: null, d: "failed" })[r.map])), more), 1);
+  assert.deepEqual([asked, some.map((r) => r.aim), drawn], [["abcd", "bd", "d"], [5, 6, null, undefined], 3]);
+  // nothing ever comes
+  t = 0;
+  assert.equal(await lookUp(rows(), async (l) => ((t += 3000), l.map(() => "late")), more), 4);
+  assert.ok(t >= 75000 && t < 80000);
+  assert.equal(await lookUp([], () => assert.fail(), more), 0);
 });
 
 test("the maps I watch are in the backup", () => {
