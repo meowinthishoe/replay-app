@@ -34,6 +34,7 @@ import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
 import { Pictures } from "./pictures.js";
 import { playing } from "./playing.js";
+import { LIST, PortList } from "./port-list.js";
 import { gameFolder, portHeaders, portSource, putPort } from "./port.js";
 import { Ported, names, version } from "./ported.js";
 import { Practice } from "./practice.js";
@@ -613,6 +614,7 @@ const sendReport = async (what) => {
 };
 
 // ── who "my stats" are ──
+const portList = new PortList({ fetch: (url, init) => outside(url, init), maps: async () => ((await askHere("/api/surf?ksf-maps=all", true)).maps || []).map((m) => m.map) });
 const outside = (url, init) => ses.fetch(url, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(12000), ...init });
 async function steamOf(id) {
   const res = await outside(`https://api.momentum-mod.org/v1/users/${id}`);
@@ -674,6 +676,8 @@ function myStats({ method, url, headers }) {
 async function answer(request) {
   const url = new URL(request.url);
   // (Response.error: the page sees a failed request, like in a browser)
+  // (Surfport's list of ksf's maps: src/port-list.js)
+  if (request.url === LIST) return new Response(await portList.get(), { headers: { "content-type": "text/csv; charset=utf-8", "access-control-allow-origin": "*" } });
   if (!isSite(url.hostname)) return ses.fetch(request, { bypassCustomProtocolHandlers: true }).catch(() => Response.error());
   const path = url.pathname;
   try {

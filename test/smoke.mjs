@@ -525,6 +525,9 @@ try {
   await step("a ksf map, straight into momentum mod", async () => {
     await nav("port");
     await until("surfport", () => page(`location.pathname === "/port" && !!document.getElementById("app-put")`));
+    // (the ones the mirror's list of ksf's maps doesn't have are in it too)
+    const gone = await page(`Promise.all([fetch("https://main.fastdl.me/maps_ksfthings.html.csv").then((r) => r.text()), fetch("/api/surf?ksf-maps=all").then((r) => r.json())]).then(([list, d]) => { const had = new Set(list.split("\\n").map((l) => l.split(",")[0])); return ["surf_ambiguous", "surf_board_this_fix", "surf_tormentor", ...(d.maps.length > 900 ? [] : ["(ksf's maps)"])].filter((m) => !had.has(m)); })`);
+    if (gone.length) throw new Error(`surfport can't find ${gone.join(", ")}`);
     await page(`document.querySelector('[data-map="surf_beginner"]').click()`);
     await until("the finished map", () => page(`!document.getElementById("result").hidden && document.getElementById("download").href.startsWith("blob:")`), 120000);
     await until("it in the game", () => page(`document.getElementById("app-put").textContent === "It’s in Momentum Mod"`));
