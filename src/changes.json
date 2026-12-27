@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.24.5",
+    "date": "2026-12-27",
+    "changes": [
+      "fixed: after the app was hidden for a while, a page could come back a bit further down than you left it, or at the top when its list took long. it's where it was now."
+    ]
+  },
+  {
     "version": "1.24.4",
     "date": "2026-12-27",
     "changes": [

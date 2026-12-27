@@ -1,7 +1,7 @@
 // While nobody can see the window for a few minutes, the app puts the page away and gives its memory back (src/main.js
 // rest). It asks appRest() first, and opens the same page again when the window is looked at: this puts it back to
 // where it was. What the page keeps for its tab (sessionStorage) is handed over, with BACK in it.
-const BACK = "app-back", PATIENCE = 15000; // ms: how long a page may take to be as long as it was
+const BACK = "app-back", PATIENCE = 60000; // ms: how long a page may take to be as long as it was
 const here = () => location.pathname + location.search;
 let replay = null; // the replay that's open (EDITS in scripts/sync.mjs)
 
@@ -18,7 +18,7 @@ window.appRest = () => {
     const ghosts = document.querySelector(".r3-pack-message")?.parentElement.querySelectorAll('button[aria-pressed="true"]').length || 0;
     if (d.view3d.recording || ghosts > others.length) return null;
   }
-  sessionStorage.setItem(BACK, JSON.stringify({ path: here(), scroll: scrollY, ...(d && { t: d.time(), rate: d.rate.value, playing: d.play.textContent !== "▶" }) }));
+  sessionStorage.setItem(BACK, JSON.stringify({ path: here(), scroll: scrollY, tall: document.documentElement.scrollHeight, ...(d && { t: d.time(), rate: d.rate.value, playing: d.play.textContent !== "▶" }) }));
   return { ...sessionStorage };
 };
 
@@ -47,15 +47,18 @@ addEventListener("app-replay", ({ detail: d }) => {
   });
 });
 
-// (lists come in after the page itself: tried until it's long enough, or somebody scrolls)
+// (lists come in after the page itself, and more is put into their rows after that, which moves what's on screen. So it's
+// kept at the same place until the page is as long as it was, or somebody scrolls. Not only from "load" on: that waits for
+// every picture)
 if (back?.scroll > 0 && back.t == null) {
-  const { scroll } = back, until = performance.now() + PATIENCE, stop = new AbortController();
+  const { scroll, tall = 0 } = back, until = performance.now() + PATIENCE, stop = new AbortController();
   for (const ev of ["wheel", "pointerdown", "keydown", "touchstart"]) addEventListener(ev, () => stop.abort(), { signal: stop.signal, passive: true });
   const look = () => {
     if (stop.signal.aborted) return;
-    if (document.documentElement.scrollHeight - innerHeight >= scroll) scrollTo({ top: scroll, behavior: "instant" });
-    if (Math.abs(scrollY - scroll) < 2 || performance.now() > until) return stop.abort();
+    const long = document.documentElement.scrollHeight, off = () => Math.abs(scrollY - scroll) >= 2;
+    if (off() && long - innerHeight >= scroll) scrollTo({ top: scroll, behavior: "instant" });
+    if ((!off() && long >= tall && document.readyState !== "loading") || performance.now() > until) return stop.abort();
     setTimeout(look, 100);
   };
-  addEventListener("load", look);
+  look();
 }

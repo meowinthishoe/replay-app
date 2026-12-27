@@ -547,13 +547,22 @@ try {
     const window = (what) => app.evaluate(({ BrowserWindow }, what) => BrowserWindow.getAllWindows()[0][what](), what);
     await nav("ksf-maps");
     await until("the maps", () => page(`location.pathname === "/surf/ksf-maps" && document.documentElement.scrollHeight > innerHeight + 1500`));
+    // (the buttons in its rows come in after them, and move them)
+    const ports = () => page(`document.querySelectorAll("#surf-ksf-maps .app-port").length`), row = () => page(`[...document.querySelectorAll("#surf-ksf-maps .surf-item")].find((x) => x.getBoundingClientRect().bottom > 0).querySelector(".surf-map").textContent`);
+    const had = await until("the buttons in its rows", ports);
     await page(`scrollTo({ top: 1200, behavior: "instant" })`);
+    const top = await row();
     await app.evaluate(() => void (process.env.SURF_REST = "2"));
     await window("hide");
     await until("no page", async () => (await pages()) === 0, 20000);
     await app.evaluate(() => void delete process.env.SURF_REST);
     await window("show");
     await until("the page, as far down as it was", () => page(`location.pathname === "/surf/ksf-maps" && Math.abs(scrollY - 1200) < 2`), 20000);
+    // (and it stays there)
+    await until("the buttons in its rows again", async () => (await ports()) === had, 20000);
+    await new Promise((r) => setTimeout(r, 500));
+    const y = await page(`scrollY`), now = await row();
+    if (Math.abs(y - 1200) >= 2 || now !== top) throw new Error(`it's at ${y} (${now}) now, not at 1200 (${top})`);
     await page(`history.back()`);
     await until("the page before it", () => page(`location.pathname !== "/surf/ksf-maps"`));
   });
