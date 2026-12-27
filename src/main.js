@@ -48,7 +48,7 @@ import { CONNECT, friendsOn, serversIn } from "./servers.js";
 import { dayOf } from "./session.js";
 import { momentumReplays, replaysIn } from "./steam.js";
 import { Study } from "./study.js";
-import { wrongWith } from "./trouble.js";
+import { stopped, wrongWith } from "./trouble.js";
 import { Updates, updaterFor } from "./updates.js";
 
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
@@ -118,7 +118,12 @@ process.on("unhandledRejection", (err) => {
   console.error("nobody waited for this:", err);
   reports?.saw(`the app itself: ${firstLines(err)}`);
 });
-app.on("child-process-gone", (_ev, { type, name, reason, exitCode }) => BROKE.includes(reason) && reports?.saw(`a background process (${name || type}) stopped: ${reason}, ${exitCode}`));
+app.on("child-process-gone", async (_ev, gone) => {
+  if (!BROKE.includes(gone.reason)) return;
+  // (the page that was open then. The graphics card is asked for a moment at most: that process is only just starting again)
+  const url = pageUrl(), card = gone.type === "GPU" ? await Promise.race([app.getGPUInfo("basic").catch(() => null), new Promise((done) => setTimeout(done, 5000, null))]) : null;
+  reports?.saw(stopped(gone, card), { page: url });
+});
 // (closed, the window is really gone, with the 3D view's memory. What's left is small: the tray icon and the checks)
 app.on("window-all-closed", () => {
   if (!tray || !settings.get("tray")) return app.quit();

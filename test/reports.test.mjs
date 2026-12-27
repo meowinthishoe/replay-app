@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { quarters, strung, usualHere, wholeRun } from "../src/predict.js";
-import { troubles, watched, wrongWith } from "../src/trouble.js";
+import { stopped, troubles, watched, wrongWith } from "../src/trouble.js";
 import { Reports, clean, expected, isAnswer, pageName } from "../src/reports.js";
 
 const setup = (data = {}, post) => {
@@ -37,6 +37,15 @@ test("what's behind an error: who didn't answer, not the address", async () => {
   assert.equal(wrongWith({ body: of({ map: "surf_x" }), wrong: ["ksf.surf answered 503"] }), null);
   assert.equal(wrongWith({ body: of({ error: "Momentum has no surf map called x." }) }), null);
   assert.equal(wrongWith({ file: "x.bin" }), null);
+});
+
+test("a process that stopped: a reset graphics card is said, with which card and driver", () => {
+  const gone = { type: "GPU", name: "GPU", reason: "crashed", exitCode: 34 };
+  const card = { gpuDevice: [{ active: false, vendorId: 0x8086, deviceId: 0x46a6 }, { active: true, vendorId: 0x10de, deviceId: 0x2684, driverVersion: "32.0.15.6094" }] };
+  assert.equal(stopped(gone, card), "a background process (GPU) stopped: crashed, 34, the graphics card was reset, card 10de:2684 driver 32.0.15.6094");
+  assert.equal(stopped(gone), "a background process (GPU) stopped: crashed, 34, the graphics card was reset");
+  assert.equal(stopped({ ...gone, exitCode: 11 }, { gpuDevice: [{ vendorId: 0, deviceId: 0 }] }), "a background process (GPU) stopped: crashed, 11");
+  assert.equal(stopped({ type: "Utility", name: "Network Service", reason: "oom", exitCode: 34 }), "a background process (Network Service) stopped: oom, 34");
 });
 
 test("off: nothing goes by itself, the button sends it with what was before", async () => {

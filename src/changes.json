@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.23.1",
+    "date": "2026-12-27",
+    "changes": [
+      "problem reports: when the graphics stop, the report now says which page was open and which graphics card and driver it was, so it can be told what caused it."
+    ]
+  },
+  {
     "version": "1.23.0",
     "date": "2026-12-26",
     "changes": [

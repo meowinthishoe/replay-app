@@ -32,3 +32,16 @@ export function wrongWith({ status = 200, body, wrong = [] }) {
   if (!error && status < 500) return null;
   return [error || `answered ${status}`, ...wrong.filter((w) => w !== error)].join(", ").slice(0, 300);
 }
+
+// a process of the app's that stopped (Electron's child-process-gone), in words. card: app.getGPUInfo("basic"), for the
+// graphics one. Its exit code 34 isn't a mistake in the code: Chromium ends that process on purpose, and starts it again,
+// when the graphics card was reset under it (its driver crashed, hung or was updated, or its memory ran out)
+const CARD_RESET = 34;
+export function stopped({ type, name, reason, exitCode }, card = null) {
+  const cards = card?.gpuDevice || [], c = cards.find((d) => d.active) || cards[0], hex = (n) => Number(n).toString(16).padStart(4, "0");
+  return [
+    `a background process (${name || type}) stopped: ${reason}, ${exitCode}`,
+    type === "GPU" && exitCode === CARD_RESET && "the graphics card was reset",
+    c?.vendorId && `card ${hex(c.vendorId)}:${hex(c.deviceId)}${c.driverVersion ? ` driver ${c.driverVersion}` : ""}`,
+  ].filter(Boolean).join(", ");
+}
