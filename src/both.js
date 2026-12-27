@@ -92,6 +92,13 @@ const MM = { wr: 3e3, top10: [1, 0.75, 0.68, 0.61, 0.57, 0.53, 0.505, 0.48, 0.45
 // RANK_POINTS_VERSION 3). Not in the game yet, and the numbers can still change: the site's lib/surf-points.js has it written
 // out, and has to change with this
 const MM2 = { b: 1.293, alpha: 0.34, gamma: 0.5, m: 0.1, p: 264.45 };
+// how much of a map's points all of its stages (1), or its ranked bonuses (2), have together
+export const MM2_PARTS = { 1: 0.5, 2: 0.25 };
+// a place in momentum v2, on a map or (weight: its share) a stage or bonus of it
+export function trackPointsAt(rank, total, tier, weight = 1) {
+  const n = Math.max(total || rank, rank), t = MM2.p * MM2.b ** (Math.max(1, Number(tier) || 1) - 1), last = n ** -MM2.gamma;
+  return Math.max(1, Math.round(t * n ** MM2.alpha * (n <= 1 ? 1 : (rank ** -MM2.gamma - last) / (1 - last)) * weight + MM2.m * t * weight));
+}
 // the last place of g1 to g6
 export function ends(total) {
   const x = Math.max(0, Math.floor(total)), g1 = Math.max(15, Math.floor((x * 2) / 100) + 10), last = Math.min(x, Math.max(Math.round((x * 67) / 100), 100));
@@ -115,8 +122,7 @@ export function pointsAt(rank, total, sys, of = {}) {
   if (!(rank >= 1)) return 0;
   if (sys === "mm2") {
     if (of.status) return 0; // (beta and unranked maps don't count)
-    const n = Math.max(total || rank, rank), t = MM2.p * MM2.b ** (Math.max(1, Number(of.tier) || 1) - 1), last = n ** -MM2.gamma;
-    return Math.max(1, Math.round(t * n ** MM2.alpha * (n <= 1 ? 1 : (rank ** -MM2.gamma - last) / (1 - last)) + MM2.m * t));
+    return trackPointsAt(rank, total, of.tier);
   }
   if (sys === "mm") {
     const formula = Math.ceil(MM.a / (rank + MM.b)), n = Math.max(total || rank, rank);

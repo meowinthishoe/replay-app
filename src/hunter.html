@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bonus hunter · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/hunter-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">bonus and stage hunter</h2>
+        <p class="surf-all-note">the bonuses and stages you haven't finished, on the ranked maps you have, and about how many momentum v2 points each would give. in v2 they only count once the map itself is finished.</p>
+        <form class="lib-filters" id="hunt-filters" autocomplete="off">
+          <input class="mm-vs-input" id="hunt-q" type="text" maxlength="64" spellcheck="false" placeholder="map" aria-label="search: map" />
+          <label class="hunt-tier">up to <select class="mm-vs-input ton-select" id="hunt-tier"></select></label>
+          <div class="surf-sort" id="hunt-kind" role="group" aria-label="what"></div>
+          <div class="surf-sort" id="hunt-sort" role="group" aria-label="sort by"></div>
+        </form>
+        <p class="surf-all-note" id="hunt-note" role="status">looking at your maps…</p>
+        <ul class="lib-list" id="hunt"></ul>
+        <button type="button" class="more" id="hunt-more" hidden></button>
+      </section>
+    </main>
+  </body>
+</html>

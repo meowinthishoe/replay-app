@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>challenge · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/__app/challenge-page.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf">
+      <section class="surf-section">
+        <h2 class="heading">challenge a friend</h2>
+        <p class="surf-all-note">three maps for a week, the same for both of you. the fastest time set during the week wins each map, so old pbs don't count. it goes by the times on momentum mod: your friend doesn't need the app to be in it, only to know the maps. when they have it too, they pick you and the same difficulty.</p>
+        <div class="surf-sort" id="chal-who" role="group" aria-label="who"></div>
+        <form class="lib-filters" id="chal-form" autocomplete="off">
+          <input class="mm-vs-input" id="chal-q" type="text" maxlength="200" spellcheck="false" placeholder="anyone: a name, a steam or momentum profile link, or a steam id" aria-label="anyone: a name, a profile link or a steam id" />
+          <button type="submit" class="mm-vs-go">challenge</button>
+        </form>
+        <div class="surf-sort" id="chal-level" role="group" aria-label="difficulty"></div>
+        <p class="surf-all-note" id="chal-note" role="status"></p>
+        <div id="chal"></div>
+      </section>
+    </main>
+  </body>
+</html>

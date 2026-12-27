@@ -5,7 +5,13 @@
     "changes": [
       "before 1.0: every backup is listed by its day, like \"12/26 backup\", and the button says which one it makes. there can be 100 of them, and a new one never touches the others: press one to look at it.",
       "before 1.0: load a backup from a file, like one from another computer. it's put with your other backups.",
-      "before 1.0: tap the points to switch between momentum v1 and momentum v2, for the total and every map. a backup from before v2 was in the app doesn't have those points, so they're worked out from your places on maps, without stages and bonuses."
+      "before 1.0: tap the points to switch between momentum v1 and momentum v2, for the total and every map. a backup from before v2 was in the app doesn't have those points, so they're worked out from your places on maps, without stages and bonuses.",
+      "before 1.0: compare two backups, or one with you right now: the points you gained, new pbs, new maps, and the places you won and lost. once the leaderboards are wiped it's old you against new you: how many of your old pbs you've beaten, and which maps are left.",
+      "before 1.0: a backup is made by itself every week you've played, so the wipe can't come without one. you can make that every month or never, at the top of the page.",
+      "before 1.0: a picture of your stats to share.",
+      "new page, milestones: your first tier 4, your 100th map, your first run that's a top 100 place, and when each was. with what's up next.",
+      "new page, bonus hunter: the bonuses and stages you haven't finished on the maps you have, and about how many momentum v2 points each would give.",
+      "new page, challenge: you and a friend get the same three maps for a week, and the fastest time set that week wins each. your friend doesn't need the app."
     ]
   },
   {

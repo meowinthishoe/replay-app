@@ -42,6 +42,7 @@ export const DEFAULTS = {
   streak: { on: false, at: "20:00" }, // say so when my days in a row are about to end (src/alerts.js)
   dayZone: "UTC", // where a new day starts for the map of the day: one of src/day.js ZONES
   autoBackup: true, // a backup by itself once a week (src/backup.js)
+  statsBackup: "week", // my stats from before 1.0 by themselves: "week", "month" or "off" (src/before.js)
   reports: false, // problems are sent to the site's owner by themselves (src/reports.js), or only with the button
   reported: null, // which were today: { day, what }
   tags: {}, // what I think of maps: { map: { stars: 1 to 5 or 0, tags } } (src/mine.js)

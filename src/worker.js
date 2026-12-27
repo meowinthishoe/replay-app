@@ -88,6 +88,9 @@ if (role === "maps") {
   const { levelAt, onMomentum: levels, rankAt } = await import("./level.js");
   const { recordStart } = await import("./speed.js");
   const { ahead, behindMe, behindOnKsf, byRisk, byRoom, inTop } = await import("./ahead.js");
+  const { tracksOf } = await import("./hunter.js");
+  const { bestIn, mapsFor, weekOf } = await import("./challenge.js");
+  let hunting = null; // the stages and bonuses of my maps are being looked up
   const history = new History({ me: me.id, store, fetch: out });
   const local = (path, req = {}) => call(surf, { url: path, ...req });
   const site = async (path, init) => {
@@ -244,13 +247,56 @@ if (role === "maps") {
     myReplays: ({ part }) => listed({ me: me.id, get, betas: part === "betas" ? () => betaRuns() : null }),
     // everything a wipe would take away, as it is now (src/before.js). Only asked from here, not the site; what the site
     // said before about the days my points were saved on is on this computer already
-    async before() {
+    before: ({ quiet = false } = {}) => (quiet ? background.run(true, () => jobs.stats10()) : jobs.stats10()),
+    async stats10() {
       all.fill();
       const [runs, list, mine, every] = await Promise.all([history.get(), all.get(new URLSearchParams("maps=1"), { here: true }).then((a) => JSON.parse(a.body.toString()).maps), said("/api/surf"), said("/api/surf?all=1")]);
       const kept = store.answer(answerKey(new URLSearchParams())), old = kept && JSON.parse(gunzipSync(kept.body)).momentum;
       const beta = await betaRuns((every.momentum?.maps || []).filter((m) => m.status && m.mapID != null).map((m) => ({ id: m.mapID, map: m.map.toLowerCase() })));
       if (beta.failed) throw new Error("some of your beta maps couldn't be read right now, try again in a minute");
       return shot({ runs: named(runs, list).map((r, i) => ({ id: runs[i][0], ...r })), betas: beta.runs, mine: mine.momentum, every: every.momentum, old });
+    },
+    // the stages and bonuses of the ranked maps I've finished, and which of them I have (src/hunter.js). What each map has is looked
+    // up once a week, in the background: left says how many aren't in yet → { maps, done, levels, left }
+    async tracks() {
+      // (like the page of my stats: on a first start the site's answer will do, until my ranks are worked out here)
+      const [every, runs] = await Promise.all([all.get(new URLSearchParams("all=1")).then((a) => JSON.parse(a.body.toString())), history.get()]);
+      if (every.error || every.momentum?.error) throw new Error(every.error || every.momentum.error);
+      const pbs = every.momentum?.maps || [], mine = pbs.filter((m) => m.status == null && m.mapID != null), key = "app:tracks", now = Date.now();
+      const read = () => JSON.parse(store.run([["GET", key]])[0].result || "{}"), kept = read(), todo = mine.filter((m) => !(now - kept[m.mapID]?.at < 7 * 24 * HOUR));
+      if (todo.length && !hunting) {
+        hunting = background.run(true, async () => {
+          for (let i = 0; i < todo.length; i += 8) {
+            const found = await Promise.all(todo.slice(i, i + 8).map(({ mapID: id }) => get(`https://api.momentum-mod.org/v1/maps/${id}/leaderboardStats`).then((d) => [id, { at: Date.now(), tracks: tracksOf(d) }], (err) => (err.status === 403 || err.status === 404 ? [id, { at: Date.now(), tracks: [] }] : (console.error("couldn't look at a map's stages:", err.message), null)))));
+            store.run([["SET", key, JSON.stringify({ ...read(), ...Object.fromEntries(found.filter(Boolean)) })]]);
+          }
+        }).finally(() => (hunting = null));
+      }
+      return {
+        maps: mine.filter((m) => kept[m.mapID]).map((m) => ({ id: m.mapID, map: m.map, tier: m.tier, total: m.total, tracks: kept[m.mapID].tracks })), left: mine.filter((m) => !kept[m.mapID]).length,
+        done: [...new Set(runs.filter((r) => r[2] === 1 || r[2] === 2).map((r) => `${r[1]} ${r[2]} ${r[3]}`))], levels: levels(pbs, null).map(({ tier, rank, total, level }) => ({ tier, rank, total, level })),
+      };
+    },
+    // a challenge with somebody (src/challenge.js): the week's three maps, and both players' fastest times of that week
+    async race({ id, level, back }) {
+      if (me.id == null) throw new Error("say who you are first, in the settings");
+      const maps = await mapList(), week = weekOf(Date.now(), back);
+      if (!maps) throw new Error("momentum mod's list of maps couldn't be read");
+      const best = async (user, map) => {
+        const runs = [];
+        for (let i = 0; i < 10; i++) {
+          const { data = [] } = await get(`https://api.momentum-mod.org/v1/runs?userID=${user}&mapID=${map}&gamemode=1&trackType=0&trackNum=1&style=0&take=100&skip=${i * 100}`);
+          runs.push(...data);
+          // (the newest come first)
+          if (data.length < 100 || Date.parse(data.at(-1).createdAt) < week.from) break;
+        }
+        return bestIn(runs, week);
+      };
+      const rows = await Promise.all(mapsFor(maps, me.id, id, week, level).map(async (m) => {
+        const [mine, theirs] = await Promise.all([best(me.id, m.id), best(id, m.id)]);
+        return { map: m.map, tier: m.tier, me: mine, them: theirs };
+      }));
+      return { week, level, rows };
     },
     // the times of these players on a map → [{ user, time, rank, date }], or null: it isn't on Momentum (src/following.js board)
     async timesOf({ map, users }) {

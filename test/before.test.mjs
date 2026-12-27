@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Before, LIMIT, merged, shot, wiped } from "../src/before.js";
+import { Before, LIMIT, merged, shot } from "../src/before.js";
+import { compare, lists, pointsOf, wiped } from "../src/versus.js";
 import { Betas, Grab, listed } from "../src/grab.js";
 import { Library } from "../src/library.js";
 import { mtv } from "./library.test.mjs";
@@ -241,6 +242,62 @@ test("a hundred backups, and none of them goes for a new one", async () => {
   assert.equal(await b.make(first), first);
   rmSync(join(at, names[5]));
   assert.equal(await b.make(), names[5]);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("two backups next to each other, and old me against new me once the wipe is in between", () => {
+  const keys = (c) => Object.fromEntries(lists(c).map(([k, , rows]) => [k, rows.map((m) => m.map)]));
+  const a = snap([map(1, 50), map(2, 40), map(3, 30), map(4, 20)], some(6)), b = snap([map(1, 48, { rank: 3 }), map(2, 40, { rank: 9 }), map(3, 30), map(4, 20), map(5, 60)], some(8));
+  const c = compare(a, b);
+  assert.deepEqual([c.wiped, c.runs, keys(c)], [false, 2, { pb: ["surf_1"], new: ["surf_5"], up: ["surf_1"], down: ["surf_2"] }]);
+  assert.deepEqual(keys(compare(a, a)), {});
+  // points: what each has, or, when one of them hasn't any in momentum v2, both worked out from the places
+  assert.deepEqual(pointsOf(a, b, "mm"), { from: 40, to: 50, about: false });
+  const v2 = pointsOf({ ...a, points: { mm: {}, mm2: { total: 9999 } } }, b, "mm2");
+  assert.ok(v2.about && v2.from > 0 && v2.from < 9999 && v2.to > v2.from);
+  // the wipe: also when I've played a lot since, as none of the runs are the same
+  const after = snap([map(1, 49), map(2, 41), map(3, 30), map(6, 9)], some(20, 100)), w = compare(a, after);
+  assert.equal(w.wiped, true);
+  assert.deepEqual(keys(w), { beaten: ["surf_1"], close: ["surf_3", "surf_2"], gone: ["surf_4"], new: ["surf_6"] });
+  assert.equal(wiped(snap([], []), a), false);
+});
+
+test("one by itself: when the last is a week old and I've played since, and never instead of another", async () => {
+  const dir = temp(), at = join(dir, "here"), DAY = 86400000;
+  let time = new Date(2026, 11, 1, 12).getTime(), now = snap([map(1, 50)], some(1)), me = { id: 7, alias: "bob" }, asked = [];
+  const b = new Before({ dir: at, shot: async (quiet = false) => (asked.push(quiet), now), me: () => me, now: () => time });
+  assert.equal(await b.auto("off"), null);
+  // (my places aren't in yet: waits, but not for long)
+  now = { ...now, pending: 5 };
+  assert.equal(await b.auto("week"), null);
+  time += 3 * 3600000;
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-01.json");
+  assert.deepEqual(asked, [true, true]);
+  now = snap([map(1, 50)], some(1));
+  time += 6 * DAY;
+  assert.equal(await b.auto("week"), null);
+  // a week on: nothing new, and then there is
+  time += 2 * DAY;
+  assert.equal(await b.auto("week"), null);
+  now = snap([map(1, 49)], some(2));
+  assert.equal(await b.auto("week"), null); // (looked just now)
+  time += DAY;
+  assert.equal(await b.auto("month"), null);
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-10.json");
+  assert.equal((await b.list()).length, 2);
+  // after the wipe it's a new one as well, and the old ones stay
+  now = snap([map(1, 90)], some(1, 500));
+  time += 8 * DAY;
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-18.json");
+  assert.equal((await b.read("momentum stats 2026-12-10.json")).maps[0].time, 49);
+  // me right now: asked once for a few minutes, and nothing is kept
+  asked = [];
+  assert.equal((await b.peek()).maps[0].time, 90);
+  assert.equal((await b.peek()).who.alias, "bob");
+  assert.equal(asked.length, 1);
+  assert.equal((await b.list()).length, 3);
+  me = null;
+  assert.equal(await b.auto("week"), null);
   rmSync(dir, { recursive: true, force: true });
 });
 

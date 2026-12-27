@@ -5,6 +5,7 @@ import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promi
 import { basename, join } from "node:path";
 import { trackOf } from "./library.js";
 import { secsOf } from "./session.js";
+import { wiped } from "./versus.js";
 
 const TYPE = "surf-before-1.0", VERSION = 1, MOST = 50e6, NAME = /^momentum stats \d{4}-\d\d-\d\d(?: \d{1,3})?\.json$/;
 const ms = (t) => Math.round(t * 1000) / 1000;
@@ -24,9 +25,6 @@ export function shot({ runs, betas = [], mine, every, old = null }) {
   };
 }
 const days = (...lists) => [...new Map(lists.flatMap((l) => l || [])).entries()].sort(([a], [b]) => (a < b ? -1 : 1));
-
-// far less than there was: the wipe has been, and what's there now belongs in a file of its own
-export const wiped = (was, now) => now.maps.length * 2 < was.maps.length || now.runs.length * 2 < was.runs.length;
 
 // a backup and what's there now, together: the faster time on every map, every run in either
 export function merged(was, now) {
@@ -59,10 +57,47 @@ function parse(text) {
   return d;
 }
 
+const DAY = 86400000, FRESH = 5 * 60000, LOOK = 6 * 3600000, PATIENT = 2 * 3600000;
+export const EVERY = { week: 7, month: 30 }; // how often one is made by itself, in days
 export class Before {
-  // dir: their folder · shot(): what's on Momentum now, as shot() makes it · me(): { id, alias } or null
+  // dir: their folder · shot(quiet): what's on Momentum now, as shot() makes it (quiet: nobody waits for it) · me(): { id, alias } or null
   constructor({ dir, shot, me, now = Date.now }) {
-    Object.assign(this, { dir, shot, me, now, busy: null });
+    Object.assign(this, { dir, shot, me, now, busy: null, seen: null, looked: -Infinity, due: null });
+  }
+  // my stats as they are now, like a backup that isn't kept: to compare one with (asked again after a few minutes)
+  async peek() {
+    const me = this.me();
+    if (!me) throw new Error("say who you are first, in the settings");
+    if (this.seen?.id !== me.id || this.now() - this.seen.at > FRESH) {
+      const seen = { id: me.id, at: this.now(), d: this.shot() };
+      this.seen = seen;
+      seen.d.catch(() => this.seen === seen && (this.seen = null));
+    }
+    const { at, d } = this.seen;
+    return { who: { id: me.id, alias: me.alias || "" }, made: at, updated: at, ...(await d) };
+  }
+  // one by itself, when the last one of mine is a week or a month old and I've played since → its name, or null: not now.
+  // None is ever deleted for it: after the wipe the old ones are what matters
+  async auto(every) {
+    const me = this.me(), now = this.now(), days = EVERY[every];
+    if (!days || !me || this.busy || now - this.looked < LOOK) return null;
+    const last = (await this.list()).filter((x) => !x.damaged && x.who.id === me.id && x.updated <= now).sort((a, b) => b.updated - a.updated)[0];
+    if (last && now - last.updated < days * DAY) return (this.due = null);
+    this.due ??= now;
+    return this.#alone(async () => {
+      await this.#room();
+      const d = await this.shot(true);
+      if (this.me()?.id !== me.id) return null;
+      // (my places are still being worked out: a bit later, but not much. The wipe wouldn't wait for them)
+      if (d.pending > 0 && now - this.due < PATIENT && !(last && now - last.updated > (days + 3) * DAY)) return null;
+      this.looked = now;
+      const had = last && new Set((await this.read(last.name)).runs.map((r) => r[0]));
+      if (!d.runs.length || (had && d.runs.every((r) => had.has(r[0])))) return null;
+      this.due = null;
+      const name = await this.#free(), at = this.now();
+      await this.#write(name, { type: TYPE, version: VERSION, who: { id: me.id, alias: me.alias || "" }, made: at, updated: at, ...d });
+      return name;
+    });
   }
   path(name) {
     if (!NAME.test(name)) throw new Error("there's no such backup");
