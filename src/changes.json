@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.24.2",
+    "date": "2026-12-27",
+    "changes": [
+      "port to momentum: surf_tormentor has zones for all 10 of its bonuses now. if you ported it already, the port page has a button that updates it."
+    ]
+  },
+  {
     "version": "1.24.1",
     "date": "2026-12-27",
     "changes": [

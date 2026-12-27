@@ -7,7 +7,7 @@ import { createReadStream } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { toMomentum } from "../site/public/port/map-names.js";
-import { listHere } from "./port-list.js";
+import { listHere, zonesHere } from "./port-list.js";
 
 const DAY = 86400000, FIRST = 3 * 60000, EVERY = 3600000, ASKED = 10 * 60000;
 export const NAME = /^surf_[a-z0-9_-]{1,75}$/;
@@ -144,7 +144,7 @@ export const WHAT = { map: "momentum mod has a newer version of the map", zones:
 const PORT = new URL("../site/public/port/", import.meta.url);
 export async function version() {
   const h = createHash("sha1");
-  for (const f of ["engine.js", "zones.json"]) h.update(await readFile(new URL(f, PORT)));
+  for (const f of [new URL("engine.js", PORT), new URL("zones.json", PORT), new URL("more-zones.json", import.meta.url)]) h.update(await readFile(f));
   return h.digest("hex").slice(0, 12);
 }
 // the names of ksf's maps it knows
@@ -157,7 +157,7 @@ export function unfixed(bsp) {
   return new Uint8Array(bsp.buffer, bsp.byteOffset, bsp.length);
 }
 export async function porter({ get, API }) {
-  const engine = await import("../site/public/port/engine.js"), sets = JSON.parse(await readFile(new URL("zones.json", PORT), "utf8"));
+  const engine = await import("../site/public/port/engine.js"), sets = await zonesHere();
   const catalog = engine.parseCatalog(await listHere()), had = new Map();
   return {
     catalog, porter: await version(),

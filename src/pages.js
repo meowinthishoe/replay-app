@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ownPage, partOf } from "./links.js";
+import { zonesHere } from "./port-list.js";
 
 const PUBLIC = fileURLToPath(new URL("../site/public/", import.meta.url));
 const TYPES = {
@@ -48,6 +49,7 @@ export async function pageFile(path, { me = null, search = "", following = null 
   // (the second screen has nothing of the site's on it)
   if (its === "second-screen") return { type: TYPES[".html"], body: await readFile(from, "utf8") };
   if (page) return { type: TYPES[".html"], body: appPage(await readFile(from, "utf8"), { me, following, part: partOf(path + search) }) };
+  if (path === "/port/zones.json") return { type: TYPES[".json"], body: JSON.stringify(await zonesHere()) };
   const type = TYPES[extname(path).toLowerCase()];
   if (!type) return null;
   let file;
