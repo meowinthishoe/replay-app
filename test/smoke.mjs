@@ -42,6 +42,19 @@ const until = async (what, fn, ms = 60000) => {
     await new Promise((r) => setTimeout(r, 250));
   }
 };
+// something that's asked of somebody else's site: again when there was no use to the answer, with some room in between
+const insist = async (what, ask, { times = 6, pause = 5000 } = {}) => {
+  for (let n = 1; ; n++) {
+    try {
+      return await ask();
+    } catch (err) {
+      const said = String(err.message).split("\n")[0].slice(0, 200);
+      if (n === times) throw new Error(`${what}, asked ${times} times: ${said}`);
+      console.log(`  ${what}: ${said}. asking again`);
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+};
 const page = async (code) => app.windows().find((w) => w.url().startsWith("https://")).evaluate(code);
 const shoot = async (name) => {
   const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getURL().startsWith("https://")).capturePage()).toPNG().toString("base64"));
@@ -99,7 +112,7 @@ try {
   await step("following somebody on both games, and their section under my stats", async () => {
     await nav("following");
     await until("its page", () => page(`document.readyState === "complete" && location.search === "?following" && !!document.getElementById("follow-q")`));
-    const who = await page(`fetch("/api/surf?ksf-board=surf_ravine").then((r) => r.json()).then((d) => d.rows.find((r) => r.steam).steam)`);
+    const who = await insist("somebody on ksf's leaderboard", () => page(`fetch("/api/surf?ksf-board=surf_ravine").then((r) => r.json()).then((d) => d.rows?.find((r) => r.steam)?.steam || Promise.reject(new Error(d.error || "nobody on it")))`));
     await page(`document.getElementById("follow-q").value = ${JSON.stringify(`https://ksf.surf/players/${who}`)}; document.getElementById("follow-form").requestSubmit()`);
     await until("their pbs", () => page(`document.querySelectorAll("#follow-box .surf-follow-who .surf-follow-pb").length > 0`));
     await shoot("following");
