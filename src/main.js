@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, utilityProcess } from "electron";
 import { Alerts } from "./alerts.js";
 import { Backend } from "./backend.js";
-import { Before } from "./before.js";
+import { Before, EVERY, LIMIT } from "./before.js";
+import { LEVELS } from "./challenge.js";
 import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
 import { isZone } from "./day.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
@@ -175,7 +176,7 @@ async function start() {
   // (both in folders that nothing clears, unlike "surf/files". The replays go on to the game's, when it's here)
   const replaysOf = join(dir, "replays");
   grab = new Grab({ dir: replaysOf, game: replaysFolder, saved: (run) => library.saved(run), ready: () => library.scan().catch(() => {}), list: (part) => backend.job("myReplays", { part }), fetch: (url, init) => outside(url, init), done: () => library.scan().catch(() => {}) });
-  before = new Before({ dir: join(dir, "before 1.0"), shot: () => backend.job("before"), me: () => settings.get("me") });
+  before = new Before({ dir: join(dir, "before 1.0"), shot: (quiet = false) => backend.job("before", { quiet }), me: () => settings.get("me") });
   library = new Library({
     own: replaysOf, downloaded: (path) => grab.has(path),
     file: join(dir, "surf", "library.json"), folder: replaysFolder, me: () => settings.get("me")?.steam || null, ran,
@@ -218,6 +219,10 @@ async function start() {
   };
   setTimeout(tidy, 60000).unref();
   setInterval(tidy, TIDY_EVERY).unref();
+  // (and my stats, for when the leaderboards are wiped. Later: it asks momentum mod a lot)
+  const stats = () => before.auto(settings.get("statsBackup")).catch((err) => console.error("couldn't back up the stats:", err.message));
+  setTimeout(stats, 10 * 60000).unref();
+  setInterval(stats, TIDY_EVERY).unref();
   // (what's only here, once a week: the first look is when the page is there)
   const save = () => settings.get("autoBackup") && weekly.check().catch((err) => console.error("couldn't make the week's backup:", err.message));
   setTimeout(save, 3 * 60000).unref();
@@ -504,13 +509,26 @@ async function grabbed({ go, stop, folder }) {
   return grab.view();
 }
 // my stats from before a wipe (src/before-page.js)
-async function kept10({ make, update, remove, read, folder }) {
+async function kept10({ make, update, remove, read, folder, load, now, auto }) {
   if (folder) await shell.openPath(before.dir);
   if (read) return before.read(read);
-  let made = null;
+  if (now) return before.peek();
+  if (auto === "off" || EVERY[auto]) settings.set({ statsBackup: auto });
+  let made = null, there = false;
   if (make || update) made = await before.make(update || null);
+  if (load) {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: "Load a backup of your stats", properties: ["openFile"], filters: [{ name: "Stats from before 1.0", extensions: ["json"] }], defaultPath: app.getPath("documents") });
+    if (filePaths[0]) ({ name: made, there } = await before.load(filePaths[0]));
+  }
   if (remove) await shell.trashItem(before.path(remove));
-  return { list: await before.list(), made, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
+  return { list: await before.list(), limit: LIMIT, auto: settings.get("statsBackup"), made, there, me: settings.get("me")?.id ?? null, bin: mac ? "trash" : "recycle bin" };
+}
+// a challenge (src/challenge-page.js): who's meant by a name or a link, or the maps and times of a week
+async function raced({ find, id, level, back }) {
+  if (typeof find === "string") return findMe(find);
+  if (!Number.isInteger(id) || !LEVELS[level]) throw new Error("pick somebody first");
+  if (id === settings.get("me")?.id) throw new Error("that's you: pick somebody else");
+  return backend.job("race", { id, level, back: Number.isInteger(back) && back > 0 && back <= 52 ? back : 0 });
 }
 // my times on both games, for the one that's to be played (src/both.js)
 const onBoth = ({ game, map, again, sys }) => backend.job("both", { game: game === "ksf" ? "ksf" : "momentum", again: !!again, ...(/^(?:ksf1?|mm2)$/.test(sys) && { sys }), ...(typeof map === "string" && { map: map.toLowerCase() }) });
@@ -677,7 +695,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10, day: () => ({ zone: dayZone() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10, tracks: () => backend.job("tracks"), challenge: raced, day: () => ({ zone: dayZone() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));

@@ -248,11 +248,20 @@ test("me and who I follow on a map, on both games", async () => {
 });
 
 test("the new pages: their files are there, and which ones need to know who I am", async () => {
-  for (const [k, me] of [["map-of-the-day", false], ["tier-planner", true], ["time-played", true], ["notifications", false]]) {
+  for (const [k, me] of [["map-of-the-day", false], ["tier-planner", true], ["time-played", true], ["notifications", false], ["milestones", true], ["bonus-hunter", true], ["challenge", true], ["before-1.0", false]]) {
     const { body } = await pageFile("/surf", { search: `?${k}` }), script = /src="(\/__app\/[\w-]+\.js)"/.exec(body.slice(body.indexOf("jetbrains")))?.[1];
     assert.ok(await pageFile(script), script);
     assert.equal(needsMe(`/surf?${k}`), me, k);
   }
   // (everything a page of the app's asks for by name is handed out)
   for (const f of readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith("-page.js"))) for (const [, path] of readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").matchAll(/from "(\/[^"]+)"/g)) assert.ok(await pageFile(path), `${f}: ${path}`);
+  // (and what those need in turn)
+  const seen = new Set(), all = async (path, from) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    const file = await pageFile(path);
+    assert.ok(file, `${from}: ${path}`);
+    for (const [, next] of String(file.body).matchAll(/^(?:import|export)\b[^;]*?from "([./][^"]+)"/gm)) await all(new URL(next, `https://x${path}`).pathname, path);
+  };
+  for (const f of readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith("-page.js"))) await all(`/__app/${f}`, "a page");
 });

@@ -8,7 +8,7 @@ import { TIME } from "./quiet.js";
 import { cleanNav } from "./sidebar.js";
 
 const TYPE = "surf-backup", VERSION = 1;
-export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level", "app-week-target"]; // kept by the pages themselves
+export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level", "app-week-target", "app-challenge"]; // kept by the pages themselves
 const HASH = /^[0-9a-f]{40}$/, MAP = /^[\w.-]{1,64}$/;
 
 const is = {

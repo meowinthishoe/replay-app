@@ -51,7 +51,7 @@ export function partOf(path) {
 // the players followed, on a page of the app's own (src/following.html)
 export const isFollowing = (path) => !!surfQuery(path)?.has("following");
 // the pages of its own (src/pages.js OWN)
-export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "before-1.0", "second-screen"];
+export const OWN_PAGES = ["since", "following", "rivals", "my-replays", "faster", "diary", "tonight", "points-plan", "at-risk", "my-level", "my-week", "map-lists", "year", "ksf-servers", "map-of-the-day", "tier-planner", "time-played", "notifications", "before-1.0", "milestones", "bonus-hunter", "challenge", "second-screen"];
 export const ownPage = (path) => OWN_PAGES.find((k) => surfQuery(path)?.has(k)) || null;
 // the pages that are about me: my stats, the search in my maps, and ksf's "you vs me"
 export const needsMe = (path) => {

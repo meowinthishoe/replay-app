@@ -242,12 +242,70 @@ try {
     await nav("before");
     await until("the button", () => page(`!!document.querySelector("#before-do .mm-vs-go:not([disabled])")`));
     await page(`document.querySelector("#before-do .mm-vs-go").click()`);
-    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 2`), 240000).catch(async (err) => {
+    await until("the backup", () => page(`document.querySelectorAll("#before-maps li").length > 10 && document.querySelectorAll("#before-do button:not([disabled])").length === 3`), 240000).catch(async (err) => {
       throw new Error(`${err.message}. the page says: ${await page(`document.querySelector("#before-say").textContent`)}`);
     }); // (my ranks are being worked out too, in the same minute of Momentum's)
     await shoot("before");
     const { list } = await post("before", {});
     if (list.length !== 1 || !(list[0].runs > 100)) throw new Error(`the backup is ${JSON.stringify(list)}`);
+    // its points in momentum v2, and one from a file (an old one, without those)
+    const points = () => page(`document.querySelector(".before-points").textContent`), one = await points();
+    await page(`document.querySelector(".before-points button").click()`);
+    if (!/momentum v2/.test(await points()) || (await points()) === one) throw new Error(`the points are still ${await points()}`);
+    const old = JSON.parse(readFileSync(join(data, "before 1.0", list[0].name), "utf8")), file = join(data, "momentum stats 2026-12-25.json");
+    delete old.points.mm2;
+    for (const m of old.maps) delete m.points?.mm2;
+    writeFileSync(file, JSON.stringify({ ...old, made: Date.UTC(2026, 11, 25, 20), updated: Date.UTC(2026, 11, 25, 20) }));
+    await app.evaluate(({ dialog }, path) => void (dialog.showOpenDialog = async () => ({ filePaths: [path] })), file);
+    const load = `[...document.querySelectorAll("#before-do button")].find((b) => b.textContent === "load a backup").click()`;
+    await page(load);
+    await until("the loaded one", () => page(`document.querySelectorAll("#before-which button").length === 2 && /^\\[12\\/25/.test(document.querySelector("#before-which [aria-pressed=true]").textContent) && document.querySelector(".before-points dd").textContent.startsWith("≈")`));
+    await shoot("before-loaded");
+    await page(load);
+    await until("it's there already", () => page(`/already/.test(document.querySelector("#before-say").textContent) && document.querySelectorAll("#before-which button").length === 2`));
+    // the two next to each other, and one with me right now
+    const against = (value) => page(`(() => { const s = document.querySelector("#before-with"); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change")); })()`), said = () => page(`document.querySelector("#before-vs").innerText`);
+    for (const value of [list[0].name, "now"]) {
+      await against(value);
+      await until(`compared with ${value}`, () => page(`!!document.querySelector("#before-vs .before-points")`), 240000);
+      if (!/nothing changed|new run/.test(await said()) || /NaN|undefined|null/.test(await said())) throw new Error(await said());
+      await shoot(value === "now" ? "before-now" : "before-vs");
+      await against("");
+    }
+    // (the wipe: all but a few of the runs are gone, and they're new ones)
+    writeFileSync(file, JSON.stringify({ ...old, made: Date.UTC(2026, 11, 26), updated: Date.now() + 1000, maps: old.maps.slice(0, 40).map((m, i) => ({ ...m, time: m.time * (i % 2 ? 0.99 : 1.02) })), runs: old.runs.slice(0, 60).map((r) => [r[0] + 1e9, ...r.slice(1)]) }));
+    await page(load);
+    await until("the one from after the wipe", () => page(`document.querySelectorAll("#before-which button").length === 3`));
+    await against(list[0].name);
+    await until("old me against new me", async () => /20 of your \d+ old pbs/.test(await said()));
+    await shoot("before-wiped");
+    await against("");
+    await page(`document.querySelector("#before-picture summary").click()`);
+    await until("the picture", () => page(`!!document.querySelector("#before-picture canvas")`));
+    writeFileSync(join(OUT, "before-picture.png"), Buffer.from((await page(`document.querySelector("#before-picture canvas").toDataURL()`)).split(",")[1], "base64"));
+    await page(`document.querySelector(".before-points button").click()`);
+  });
+  await step("milestones, the bonus hunter and a challenge", async () => {
+    const fine = async (name) => {
+      const said = await page(`document.querySelector("main").innerText`);
+      if (/NaN|undefined|null|couldn't/.test(said)) throw new Error(said.slice(0, 500));
+      await shoot(name);
+    };
+    await nav("milestones");
+    await until("the milestones", () => page(`document.querySelectorAll("#miles li").length > 10 && !/looking/.test(document.querySelector("#miles-note").textContent)`), 120000);
+    await fine("milestones");
+    await nav("hunter");
+    await until("the bonuses", () => page(`document.querySelectorAll("#hunt li").length > 10 && !/looking/.test(document.querySelector("#hunt-note").textContent)`), 240000);
+    await fine("hunter");
+    await nav("challenge");
+    await until("the page", () => page(`document.querySelectorAll("#chal-level button").length === 3`));
+    // (a name several players have: the first of them)
+    await page(`(document.querySelector("#chal-q").value = "bob", document.querySelector("#chal-form").requestSubmit())`);
+    await until("somebody called that", () => page(`(() => { const b = document.querySelector("#chal .lib-actions .mm-vs-go"); if (!b) return false; if (!document.querySelector("#chal-who [aria-pressed=true]")) b.click(); return true; })()`), 120000);
+    await until("the three maps", () => page(`document.querySelectorAll("#chal .lib-list li").length === 3`), 120000);
+    await fine("challenge");
+    await page(`[...document.querySelectorAll("#chal .more")].find((b) => /weeks/.test(b.textContent)).click()`);
+    await until("the weeks before", () => page(`document.querySelectorAll("#chal details").length === 4`), 120000);
   });
   await step("tonight", async () => {
     await nav("tonight");

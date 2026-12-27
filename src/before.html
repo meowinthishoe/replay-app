@@ -15,8 +15,16 @@
         <p class="surf-all-note">momentum mod's developers have said the leaderboards get wiped before 1.0, without a date. a backup keeps your points, your pbs with their places and every run's time in a file on this computer, so you can still look at them after that.</p>
         <div class="lib-actions" id="before-do"></div>
         <p class="surf-all-note" id="before-say" role="status"></p>
-        <div id="before-one" hidden>
+        <div class="before-auto"><span class="surf-all-note">one by itself, when you've played since the last:</span><div class="surf-sort" id="before-auto" role="group" aria-label="make one by itself"></div></div>
+        <div id="before-all" hidden>
+          <h3 class="surf-sub">your backups</h3>
+          <p class="surf-all-note" id="before-count"></p>
           <div class="surf-sort" id="before-which" role="group" aria-label="which backup"></div>
+          <button type="button" class="more" id="before-rest" hidden></button>
+          <label class="before-with">compare it with <select class="mm-vs-input ton-select" id="before-with"></select></label>
+        </div>
+        <div id="before-vs" hidden></div>
+        <div id="before-one" hidden>
           <p class="surf-all-note" id="before-note"></p>
           <dl class="year-facts" id="before-facts"></dl>
           <h3 class="surf-sub">your pbs</h3>
@@ -27,6 +35,7 @@
           <ul class="lib-list" id="before-maps"></ul>
           <button type="button" class="more" id="before-more" hidden></button>
           <div class="lib-actions" id="before-files"></div>
+          <details id="before-picture"><summary>a picture of it</summary><div></div></details>
         </div>
         <h3 class="surf-sub">the replays too</h3>
         <div id="grab"></div>

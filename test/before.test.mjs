@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Before, merged, shot, wiped } from "../src/before.js";
+import { Before, LIMIT, merged, shot } from "../src/before.js";
+import { compare, lists, pointsOf, wiped } from "../src/versus.js";
 import { Betas, Grab, listed } from "../src/grab.js";
 import { Library } from "../src/library.js";
 import { mtv } from "./library.test.mjs";
@@ -200,6 +201,103 @@ test("backups: a new one next to the old, or the old one updated, and after the 
   assert.throws(() => b.path("../settings.json"), /no such/);
   me = null;
   await assert.rejects(b.make(), /who you are/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a backup from a file: put with the others under its own day, once, and only when it is one", async () => {
+  const dir = temp(), at = join(dir, "here"), day = new Date(2026, 11, 26, 12).getTime(), put = (name, d) => (writeFileSync(join(dir, name), typeof d === "string" ? d : JSON.stringify(d)), join(dir, name));
+  const b = new Before({ dir: at, shot: async () => snap([map(1, 50)], some(1)), me: () => ({ id: 7, alias: "bob" }), now: () => day });
+  const other = { type: "surf-before-1.0", version: 1, who: { id: 8, alias: "al" }, made: day - 86400000, updated: day - 86400000, ...snap([map(1, 60)], some(2)) };
+  const mine = await b.make(), file = put("from al.json", other);
+  assert.deepEqual(await b.load(file), { name: "momentum stats 2026-12-25.json", there: false });
+  assert.deepEqual(await b.load(file), { name: "momentum stats 2026-12-25.json", there: true });
+  // another of that day, and one with a name that's taken
+  assert.equal((await b.load(put("x.json", { ...other, updated: day }))).name, "momentum stats 2026-12-25 2.json");
+  assert.equal((await b.load(put(mine, { ...other, made: day + 1 }))).name, "momentum stats 2026-12-26 2.json");
+  assert.equal((await b.read(mine)).who.id, 7);
+  const before = readdirSync(at);
+  await assert.rejects(b.load(put("a.json", "{")), /isn't a backup of your stats/);
+  await assert.rejects(b.load(put("a.json", { type: "surf-backup" })), /app's settings/);
+  await assert.rejects(b.load(put("a.json", { ...other, version: 2 })), /newer version/);
+  for (const bad of [{ who: null }, { maps: [{}] }, { runs: [null] }, { points: null }, { made: "x" }]) await assert.rejects(b.load(put("a.json", { ...other, ...bad })), /damaged/);
+  assert.deepEqual(readdirSync(at), before);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a hundred backups, and none of them goes for a new one", async () => {
+  const dir = temp(), at = join(dir, "here"), day = new Date(2026, 11, 26, 12).getTime();
+  let time = day, asked = 0;
+  const b = new Before({ dir: at, shot: async () => (asked++, snap([map(1, 50)], some(1))), me: () => ({ id: 7, alias: "bob" }), now: () => time++ });
+  for (let i = 0; i < LIMIT; i++) await b.make();
+  const names = readdirSync(at).sort(), first = "momentum stats 2026-12-26.json", copy = join(dir, "copy.json"), text = readFileSync(join(at, first), "utf8");
+  assert.equal(names.length, 100);
+  await assert.rejects(b.make(), /100 backups already.*delete one/);
+  assert.equal(asked, 100); // (said before momentum mod is asked)
+  writeFileSync(copy, text);
+  assert.deepEqual(await b.load(copy), { name: first, there: true });
+  writeFileSync(copy, JSON.stringify({ ...JSON.parse(text), made: 5 }));
+  await assert.rejects(b.load(copy), /delete one/);
+  assert.deepEqual(readdirSync(at).sort(), names);
+  // the ones there are can still be updated, and with one gone there's room
+  assert.equal(await b.make(first), first);
+  rmSync(join(at, names[5]));
+  assert.equal(await b.make(), names[5]);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("two backups next to each other, and old me against new me once the wipe is in between", () => {
+  const keys = (c) => Object.fromEntries(lists(c).map(([k, , rows]) => [k, rows.map((m) => m.map)]));
+  const a = snap([map(1, 50), map(2, 40), map(3, 30), map(4, 20)], some(6)), b = snap([map(1, 48, { rank: 3 }), map(2, 40, { rank: 9 }), map(3, 30), map(4, 20), map(5, 60)], some(8));
+  const c = compare(a, b);
+  assert.deepEqual([c.wiped, c.runs, keys(c)], [false, 2, { pb: ["surf_1"], new: ["surf_5"], up: ["surf_1"], down: ["surf_2"] }]);
+  assert.deepEqual(keys(compare(a, a)), {});
+  // points: what each has, or, when one of them hasn't any in momentum v2, both worked out from the places
+  assert.deepEqual(pointsOf(a, b, "mm"), { from: 40, to: 50, about: false });
+  const v2 = pointsOf({ ...a, points: { mm: {}, mm2: { total: 9999 } } }, b, "mm2");
+  assert.ok(v2.about && v2.from > 0 && v2.from < 9999 && v2.to > v2.from);
+  // the wipe: also when I've played a lot since, as none of the runs are the same
+  const after = snap([map(1, 49), map(2, 41), map(3, 30), map(6, 9)], some(20, 100)), w = compare(a, after);
+  assert.equal(w.wiped, true);
+  assert.deepEqual(keys(w), { beaten: ["surf_1"], close: ["surf_3", "surf_2"], gone: ["surf_4"], new: ["surf_6"] });
+  assert.equal(wiped(snap([], []), a), false);
+});
+
+test("one by itself: when the last is a week old and I've played since, and never instead of another", async () => {
+  const dir = temp(), at = join(dir, "here"), DAY = 86400000;
+  let time = new Date(2026, 11, 1, 12).getTime(), now = snap([map(1, 50)], some(1)), me = { id: 7, alias: "bob" }, asked = [];
+  const b = new Before({ dir: at, shot: async (quiet = false) => (asked.push(quiet), now), me: () => me, now: () => time });
+  assert.equal(await b.auto("off"), null);
+  // (my places aren't in yet: waits, but not for long)
+  now = { ...now, pending: 5 };
+  assert.equal(await b.auto("week"), null);
+  time += 3 * 3600000;
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-01.json");
+  assert.deepEqual(asked, [true, true]);
+  now = snap([map(1, 50)], some(1));
+  time += 6 * DAY;
+  assert.equal(await b.auto("week"), null);
+  // a week on: nothing new, and then there is
+  time += 2 * DAY;
+  assert.equal(await b.auto("week"), null);
+  now = snap([map(1, 49)], some(2));
+  assert.equal(await b.auto("week"), null); // (looked just now)
+  time += DAY;
+  assert.equal(await b.auto("month"), null);
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-10.json");
+  assert.equal((await b.list()).length, 2);
+  // after the wipe it's a new one as well, and the old ones stay
+  now = snap([map(1, 90)], some(1, 500));
+  time += 8 * DAY;
+  assert.equal(await b.auto("week"), "momentum stats 2026-12-18.json");
+  assert.equal((await b.read("momentum stats 2026-12-10.json")).maps[0].time, 49);
+  // me right now: asked once for a few minutes, and nothing is kept
+  asked = [];
+  assert.equal((await b.peek()).maps[0].time, 90);
+  assert.equal((await b.peek()).who.alias, "bob");
+  assert.equal(asked.length, 1);
+  assert.equal((await b.list()).length, 3);
+  me = null;
+  assert.equal(await b.auto("week"), null);
   rmSync(dir, { recursive: true, force: true });
 });
 

@@ -133,6 +133,11 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .year-facts div { padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
 .year-facts dd { margin: 0; font-size: 22px; font-weight: 700; }
 .year-facts dt { font-size: 12px; color: var(--muted); }
+/* (all of the tile is the button) */
+.before-points { position: relative; }
+.year-facts .before-points:hover { background: rgba(255, 255, 255, .07); }
+.before-points .mm-pts-switch { font-size: inherit; }
+.before-points .mm-pts-switch::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
 .year-line { margin: 4px 0; font-size: 13px; }
 .srv-list { margin-top: 10px; }
 .srv-list .lib-row, .fast-best { position: relative; padding-right: 100px; }
@@ -258,3 +263,15 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 /* (the site shows the keyboard's place on these with a colour only, or not at all) */
 :is(.lib-map, .more, .mm-vs-go, .fast-stat, .run-plot, .diary-star, .app-to-list, .app-watch, .surf-section summary, .surf-section input[type="checkbox"]):focus-visible { outline: 2px solid rgba(232, 137, 216, .6); outline-offset: 2px; border-radius: 4px; }
 :is(.mm-vs-go, .fast-stat, .run-plot):focus-visible { border-radius: 8px; }
+/* before 1.0: one by itself, and two of them next to each other */
+.before-auto { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; }
+.before-auto > * { margin: 0; }
+.before-with { display: inline-flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.before-with .ton-select { width: auto; }
+.vs-bar { margin: 8px 0; }
+.vs-times { font-variant-numeric: tabular-nums; }
+.hunt-tier { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.miles-day { min-width: 4.5em; }
+.miles-next b { min-width: 15em; }
+.chal-score { margin: 12px 0 6px; font-size: 20px; font-weight: 700; }
+.chal-time { font-variant-numeric: tabular-nums; }
