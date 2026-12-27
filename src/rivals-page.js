@@ -20,7 +20,7 @@ const FROM = {
 };
 function row(m, id) {
   const ahead = m.diff > 0;
-  return el("li", "lib-row", game === "ksf" ? link("lib-map", m.map, `/surf/ksf-maps?q=${encodeURIComponent(m.map)}`) : mapLink(m.map), m.tier != null && chip(`t${m.tier}`, "dim"), el("span", "lib-date", `you ${m.me}, them ${m.them}`), el("b", ahead ? "lib-lost" : "lib-won", signed(m.diff)),
+  return el("li", "lib-row", game === "ksf" ? link("lib-map", m.map, `/surf?ksf-map=${encodeURIComponent(m.map)}`) : mapLink(m.map), m.tier != null && chip(`t${m.tier}`, "dim"), el("span", "lib-date", `you ${m.me}, them ${m.them}`), el("b", ahead ? "lib-lost" : "lib-won", signed(m.diff)),
     game === "momentum" && id != null && el("span", "lib-do", link("more", "[watch theirs ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}?user=${id}`)));
 }
 function part(title, about, rows, id) {

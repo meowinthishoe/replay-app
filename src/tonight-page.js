@@ -1,10 +1,10 @@
 // Tonight (/surf?tonight): a short list of maps to play, ticked off as they're done, and what was played, as a picture to
 // share. What's in both is worked out in src/session.js.
-import { isTonight, long, pickFrom, secsOf, sessions } from "/__app/session.js";
+import { gainIn, isTonight, long, pickFrom, secsOf, sessions } from "/__app/session.js";
 import { groupEnd, groupEnds, recommend as ksfRecommend } from "/surf-ksf.js";
 import { stagesLeft } from "/surf-depth.js";
-import { $, INK, ask, board, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
-import { SYS, SYS_NAME, ksfRecords, pbs } from "/__app/pbs.js";
+import { $, INK, ask, board, button, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
+import { SYS, SYS_NAMES, ksfRecords, pbs, pickSys } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
 import { random, warmup } from "/__app/random-page.js";
 import { forTwo } from "/__app/two.js";
@@ -28,7 +28,7 @@ function drawList() {
       $(`ton-${i}`).focus();
       await ask("/__app/tonight", { items, keep: true }).catch(none);
     });
-    const href = x.game === "ksf" ? `/surf/ksf-maps?q=${encodeURIComponent(x.map)}` : `/surf/map/${encodeURIComponent(x.map.toLowerCase())}`;
+    const href = x.game === "ksf" ? `/surf?ksf-map=${encodeURIComponent(x.map)}` : `/surf/map/${encodeURIComponent(x.map.toLowerCase())}`;
     return el("li", x.done ? "done" : "", box, el("span", "ton-what", Object.assign(el("a", "lib-map", x.map), { href }), el("small", "", `${x.why} · ${NAMES[x.game]}`)));
   }));
   $("list-note").textContent = !items.length ? "a few maps from your goals, what you're faster on in the other game, what you've almost finished, where you're closest to a better place, and what's next" : left ? `${left} to go` : "all done, nice";
@@ -141,9 +141,19 @@ ask("/__app/following").then(({ people }) => {
 
 // ── what was played ──
 const label = (p) => (p.rank === 1 ? "wr" : p.rank && p.rank <= 10 ? `#${p.rank}` : p.group || (p.rank ? `#${fmt(p.rank)}` : ""));
+// the points system the picture is in: a press on its points is the next one. ksf's own points are only in one
+const SYSTEMS = Object.keys(SYS_NAMES);
+let sys = SYSTEMS.includes(SYS) ? SYS : "mm";
+const nextSys = () => SYSTEMS[(SYSTEMS.indexOf(sys) + 1) % SYSTEMS.length], known = (s) => SYSTEMS.some((k) => gainIn(s, k) != null);
+const pointsOf = (s) => {
+  if (s.points.ksf != null) return [plus(s.points.ksf), "ksf points"];
+  const g = gainIn(s, sys);
+  return known(s) ? [g == null ? "–" : plus(g), `points (${SYS_NAMES[sys]})`] : null;
+};
+const plus = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
 const numbers = (s) => [
   [fmt(s.maps.length), s.maps.length === 1 ? "map" : "maps"], [fmt(s.pbs.length), s.pbs.length === 1 ? "new pb" : "new pbs"],
-  ...["momentum", "ksf"].filter((g) => s.points[g] != null).map((g) => [`${s.points[g] >= 0 ? "+" : "−"}${fmt(Math.abs(s.points[g]))}`, g === "ksf" ? "ksf points" : `points (${SYS_NAME})`]),
+  ...[pointsOf(s)].filter(Boolean),
   [long(s.to - s.from).replace(/ (h|min)/g, (_, x) => x[0]), "played"], // ("7h 31m": longer is cut off in the picture)
 ];
 const when = (s) => new Date(s.from).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }).toLowerCase();
@@ -178,16 +188,37 @@ async function showSession(both, name) {
   const mine = ++drawing, on = both[game] ? game : both.momentum ? "momentum" : "ksf", s = both[on];
   if (!s) return void ($("session-note").textContent = "nothing yet: your runs and new pbs show up here");
   // (looked at again and nothing is new: it stays)
-  const is = JSON.stringify([on, name, s]);
+  const is = JSON.stringify([on, name, s, sys]);
   if (is === drawn) return;
   const now = isTonight(s);
   $("was").textContent = now ? "what you played" : "the last time you played";
   $("session-note").textContent = `${when(s)}, on ${NAMES[on]}. ${s.runs ? "from the replays the game saved and your new pbs" : "from your new pbs"}, so time before the first run or on maps you didn't finish isn't in it`;
   await document.fonts.load('700 26px "JetBrains Mono"').catch(none);
   if (mine !== drawing) return;
-  $("session").replaceChildren(...sharing(picture(s, name, on), `surf-${on === "ksf" ? "ksf-" : ""}${new Date(s.from).toLocaleDateString("en-CA")}.png`, numbers(s).map((x) => x.join(" ")).join(", ")),
+  const c = picture(s, name, on), had = $("session").contains(document.activeElement) && document.activeElement.id === "session-sys";
+  let swap = "";
+  if (on === "momentum" && known(s)) {
+    const next = async () => {
+      pickSys((sys = nextSys()));
+      await showSession(both, name).catch(none);
+    };
+    swap = el("p", "", button("mm-pts-switch ton-sys", "", next));
+    swap.firstChild.id = "session-sys";
+    swap.firstChild.append(el("span", "", "points in"), " ", el("span", "mm-pts-sys", `${SYS_NAMES[sys]} ⇄`));
+    swap.firstChild.title = `tap for ${SYS_NAMES[nextSys()]}`;
+    swap.firstChild.setAttribute("aria-label", `points in ${SYS_NAMES[sys]}. switch to ${SYS_NAMES[nextSys()]}`);
+    // (the number in the picture itself too)
+    const onPoints = (ev) => {
+      const { left, top, width } = c.getBoundingClientRect(), k = c.width / width, x = (ev.clientX - left) * k, y = (ev.clientY - top) * k, all = numbers(s), each = (c.width - 120) / all.length, i = all.findIndex(([, what]) => /^points/.test(what));
+      return y > 160 && y < 270 && x >= 50 + i * each && x < 50 + (i + 1) * each;
+    };
+    c.addEventListener("mousemove", (ev) => (c.style.cursor = onPoints(ev) ? "pointer" : ""));
+    c.addEventListener("click", (ev) => onPoints(ev) && next());
+  }
+  $("session").replaceChildren(swap, ...sharing(c, `surf-${on === "ksf" ? "ksf-" : ""}${new Date(s.from).toLocaleDateString("en-CA")}.png`, numbers(s).map((x) => x.join(" ")).join(", ")),
     el("p", "surf-all-note", `maps: ${s.maps.slice(0, 20).map((m) => m.map + (m.runs > 1 ? ` (${m.runs} runs)` : "")).join(", ")}${s.maps.length > 20 ? ` and ${s.maps.length - 20} more` : ""}`));
   drawn = is;
+  if (had) $("session-sys")?.focus({ preventScroll: true });
 }
 
 const d = await ask("/__app/tonight").catch((err) => ({ runs: [], failed: err }));

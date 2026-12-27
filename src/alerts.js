@@ -166,7 +166,7 @@ export class Alerts {
     }
     this.#tell("records", next);
     if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new records on maps you watch`, body: news.map((r) => r.map).join(", ").slice(0, 200), open: "/surf?map-lists" });
-    for (const r of news) this.tell({ title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf/ksf-maps?q=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
+    for (const r of news) this.tell({ title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf?ksf-map=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
   }
   // (while the ones there are being looked at: right after)
   async watching() {
@@ -297,7 +297,7 @@ export class Alerts {
       told[`${s.address} ${s.map}`] = this.now();
       const left = s.left == null ? null : `about ${Math.max(1, Math.round(s.left / 60))} min left`;
       this.tell({
-        title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf/ksf-maps?q=${encodeURIComponent(s.map)}`,
+        title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf?ksf-map=${encodeURIComponent(s.map)}`,
         body: `${listed.has(s.map) ? `it's on “${listed.get(s.map)}”` : names.has(s.map) ? "it's on your list" : "you haven't finished it"} · t${s.tier}, ${s.kind}\n${[s.players != null && `${s.players} player${s.players === 1 ? "" : "s"}`, left].filter(Boolean).join(" · ")}`,
       });
     }

@@ -14,7 +14,7 @@ const share = (r) => (r.behind ? (r.behind.time - r.time) / r.time : Infinity);
 function row(r) {
   const b = r.behind, gap = b && b.time - r.time, at = encodeURIComponent(r.map.toLowerCase());
   const theirs = !b ? null : game === "ksf" ? b.file && `/replay/ksf/${at}/${encodeURIComponent(b.file)}` : b.id != null && `/replay/${at}?user=${b.id}`;
-  return el("li", "lib-row", el("b", "risk-place", r.rank === 1 ? "wr" : `#${r.rank}`), game === "ksf" ? link("lib-map", r.map, `/surf/ksf-maps?q=${at}`, `${r.map} on ksf`) : mapLink(r.map), r.tier != null && chip(`t${r.tier}`, "dim"), el("span", "lib-time", clock(r.time)),
+  return el("li", "lib-row", el("b", "risk-place", r.rank === 1 ? "wr" : `#${r.rank}`), game === "ksf" ? link("lib-map", r.map, `/surf?ksf-map=${at}`, `${r.map} on ksf`) : mapLink(r.map), r.tier != null && chip(`t${r.tier}`, "dim"), el("span", "lib-time", clock(r.time)),
     b ? el("b", share(r) <= CLOSE ? "lib-lost" : "", gap < 0.0005 ? "tied" : `${gap.toFixed(3)} s`) : "",
     el("span", "lib-date", b ? `${b.name} is behind you with ${clock(b.time)}${b.date ? `, since ${day(b.date, false)}` : ""}` : r.past ? "ksf only shows the top 10, so not who's 11th" : "nobody is behind you"),
     b?.date && Date.now() - b.date < NEW && chip("new", "lib-lost", "they set it in the last two weeks"),
@@ -37,7 +37,7 @@ const onKsf = (all) => all.flatMap((m) => {
 const onMomentum = (all) => all.map((r) => ({ ...r, group: groupAt(r.rank, r.total), off: r.room / r.rank, loss: pointsAt(r.rank, r.total, SYS, r) - pointsAt(r.end + 1, r.total, SYS, r) }));
 function groupRow(r) {
   const at = encodeURIComponent(r.map.toLowerCase()), ksf = game === "ksf", edge = r.end - r.time;
-  return el("li", "lib-row", el("b", "risk-place", r.group), ksf ? link("lib-map", r.map, `/surf/ksf-maps?q=${at}`, `${r.map} on ksf`) : mapLink(r.map), r.tier != null && chip(`t${r.tier}`, "dim"), el("span", "lib-time", clock(r.time)),
+  return el("li", "lib-row", el("b", "risk-place", r.group), ksf ? link("lib-map", r.map, `/surf?ksf-map=${at}`, `${r.map} on ksf`) : mapLink(r.map), r.tier != null && chip(`t${r.tier}`, "dim"), el("span", "lib-time", clock(r.time)),
     el("b", r.off <= NEAR[game] ? "lib-lost" : "", ksf ? (edge < 0.05 ? "right at the end of it" : `≈ ${edge.toFixed(1)} s left`) : r.room ? `${many(r.room, "place")} left` : "the last place in it"),
     el("span", "lib-date", ksf ? `then it's ${below(r.group)}` : `you're #${fmt(r.rank)}, ${below(r.group)} from #${fmt(r.end + 1)} on`), r.loss > 0 && chip(`−${many(r.loss, "point")}`, "dim", `what dropping to ${below(r.group)} costs`), el("span", "lib-do", toList(r.map.toLowerCase())));
 }

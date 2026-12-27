@@ -4,7 +4,7 @@ import { $, ask, button, chip, day, el, fmt, link, many, mapLink, part } from "/
 
 const NAMES = { momentum: "momentum mod", ksf: "ksf" };
 const say = (what) => ask("/__app/since", { part: what });
-const onMap = (game, map) => (game === "ksf" ? link("lib-map", map, `/surf/ksf-maps?q=${encodeURIComponent(map)}`, `${map} on ksf`) : mapLink(map));
+const onMap = (game, map) => (game === "ksf" ? link("lib-map", map, `/surf?ksf-map=${encodeURIComponent(map)}`, `${map} on ksf`) : mapLink(map));
 const MOST = { places: 12, people: 5, maps: 5, goals: 5 }, shown = {}; // rows before "show more" · what each part shows now
 // note: what's said above the list, or [text, a link or button after it] · list: its rows
 const quiet = (id, note, ...list) => {

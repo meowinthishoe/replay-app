@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { withDays } from "../src/day-gain.js";
 import assert from "node:assert/strict";
 import { WHO, answerKey, answers, isBase, isMine, withSitePoints, namedFor } from "../src/answers.js";
 import { Store } from "../src/store.js";
@@ -465,4 +466,17 @@ test("an old answer isn't given at once to a page that asks only once, nor after
     if (reload) a.renewAll();
     assert.equal(body(await a.get(q(""), { soon: reload })).momentum.n, "new");
   }
+});
+
+test("the day's points, where they're only estimated: what each new pb gave, not what the total grew by since the day before", () => {
+  const now = 1e12, H = 3600000, r = (map, h, gain, more) => ({ map, date: now - h * H, group: "g5", pbFrom: "g6", pbGainBy: { mm2: gain == null ? undefined : { gain, estimate: true } }, ...more });
+  const data = (recent, day = { points: 584, estimate: true, since: now - 46 * H }) => ({ momentum: { recent, points: { by: { mm2: { gained: { day } }, mm: { gained: { day: { points: -181, estimate: false } } } } } } }), of = (d) => withDays(d, now).momentum.points.by;
+  const by = of(data([r("surf_race", 12, 24), r("surf_new", 15, 47, { pbFrom: null, group: null }), r("surf_beta", 16, null, { status: "beta" }), r("surf_old", 30, 200)]));
+  assert.equal(by.mm2.gained.day.estimate, false); // (no ≈)
+  assert.deepEqual([by.mm2.gained.day.points, by.mm2.gained.day.since, by.mm2.gained.day.changes.map((c) => [c.map, c.from, c.to, c.points]), by.mm.gained.day.points], [71, now - 24 * H, [["surf_new", null, "no group", 47], ["surf_race", "g6", "g5", 24]], -181]);
+  // nothing new is nothing gained
+  assert.equal(of(data([r("surf_old", 30, 200)])).mm2.gained.day.points, 0);
+  // (more pbs that day than it has, or one it isn't known of: as it was)
+  for (const list of [[r("surf_a", 1, 5)], [r("surf_a", 1, null), r("surf_old", 30, 5)], []]) assert.equal(of(data(list)).mm2.gained.day.points, 584);
+  assert.equal(withDays(null), null);
 });

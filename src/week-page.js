@@ -12,7 +12,7 @@ import { gains, moved, span, spans } from "/__app/week.js";
 const NAMES = { momentum: "momentum mod", ksf: "ksf" }, SHOWN = 12;
 const plus = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt(Math.abs(n))}`;
 const date = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
-const onMap = (x) => (x.game === "ksf" ? link("lib-map", x.map, `/surf/ksf-maps?q=${encodeURIComponent(x.map)}`, `${x.map} on ksf`) : mapLink(x.map));
+const onMap = (x) => (x.game === "ksf" ? link("lib-map", x.map, `/surf?ksf-map=${encodeURIComponent(x.map)}`, `${x.map} on ksf`) : mapLink(x.map));
 
 // → [[number, what it is, the week before's]], the ones there's nothing of in both left out
 const facts = ({ now, was, points }) => [

@@ -3,6 +3,7 @@
 // what goes wrong in most of them, and my best stages as one ghost. All from the replays the game saved (src/mine.js).
 import { chart } from "/__app/chart.js";
 import { groupAt, pointsAt } from "/__app/both.js";
+import { inOrder } from "/__app/order.js";
 import { SYS } from "/__app/pbs.js";
 import { race } from "/__app/viewer.js";
 import { $, ask, button, chip, choices, clock, day, el, fmt, many, mapLink, none, signed, watch } from "/__app/kit.js";
@@ -74,7 +75,7 @@ let shown = 12, order = "points";
 const wanted = new URLSearchParams(location.search).get("map")?.toLowerCase();
 const open = new Set(wanted ? [wanted] : []), boxes = new Map(); // boxes: each part of a map, as it was drawn: "map runs total" → its box
 // what each of them would get on Momentum's leaderboard, looked up a few at a time: "map time pb" → src/worth.js place(), null: it isn't on it
-const AT_ONCE = 8, PRICED = 40;
+const AT_ONCE = 4, PRICED = 40;
 const worth = new Map(), worthKey = (b) => `${b.map} ${b.total} ${b.pb.time}`;
 let pricing = null; // pricing: how many there are to look up, while it's at it
 // → { rank, group, gain, already: a faster time of mine is on the leaderboard }, or null: not known
@@ -106,12 +107,10 @@ function worthText(b) {
 function drawBests() {
   const { bests } = d, priced = pricing == null;
   $("best-note").textContent = bests.length
-    ? `your fastest go at each part, out of all your saved runs, added up, and what that time would get you on momentum mod. on linear maps it's a bit optimistic: a fast part can leave you slower for the next one${priced ? "" : `. looking up what they're worth, ${many(pricing, "map")} to go…`}`
+    ? `your fastest go at each part, out of all your saved runs, added up, and what that time would get you on momentum mod. on linear maps it's a bit optimistic: a fast part can leave you slower for the next one${priced ? "" : `. looking up what they're worth, ${many(pricing, "map")} to go…${order === "points" ? " the order changes as they come in" : ""}`}`
     : "your fastest go at each stage, added up. it needs two full runs on the same map that the game saved a replay of";
   $("best-order").hidden = bests.length < 2;
-  // (in one go once they're all in, and not under somebody's cursor with every answer)
-  const gain = (b) => (order === "points" && priced ? valued(b)?.already ? -1 : valued(b)?.gain ?? -1 : 0);
-  const list = [...bests].sort((a, b) => (b.map === wanted) - (a.map === wanted) || gain(b) - gain(a));
+  const list = inOrder(bests, order, (b) => (valued(b)?.already ? -1 : valued(b)?.gain)).sort((a, b) => (b.map === wanted) - (a.map === wanted));
   $("bests-more").hidden = list.length <= shown;
   $("bests").replaceChildren(...list.slice(0, shown).map((b) => {
     const key = `${b.map} ${b.runs} ${b.total}`, li = el("li", "lib-row fast-best"), box = boxes.get(key) || boxes.set(key, el("div", "fast-parts")).get(key), more = button("more", "", () => {

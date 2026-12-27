@@ -17,8 +17,9 @@ import { join } from "../src/join.js";
 import { Lists, mapName } from "../src/lists.js";
 import { Mine } from "../src/mine.js";
 import { Moments } from "../src/moments.js";
-import { around, betterOn, fromKsf, fromMomentum, groupAt, ksfPlace, pairs, placeFor, pointsAt, roomIn, roughPlace } from "../src/both.js";
+import { around, betterOn, fromKsf, fromMomentum, groupAt, ksfPlace, pairs, placeFor, placesThere, pointsAt, roomIn, roughPlace } from "../src/both.js";
 import { goodPlace, onKsf, onMomentum, plan, usualGroup, withOther } from "../src/points.js";
+import { inOrder } from "../src/order.js";
 import { Practice } from "../src/practice.js";
 import { starts } from "../src/recap.js";
 import { onKsfToo, onMomentum as onMm, typed } from "../src/whatif.js";
@@ -206,6 +207,21 @@ test("what if: a typed time, and what it gets on both games", async () => {
   assert.deepEqual([k(50).gain, k(60).gain, k(49.999).to], [0, 0, "g5"]);
   assert.deepEqual([k(41, { time: null, label: null, points: null }).gain, k(500, { time: null, label: null, points: null }).to, k(500, { time: null, label: null, points: null }).gain], [1009, "past g5", 9]);
   assert.equal(ksfPlace({ ...m, fin: 5 }, 45, site), null);
+});
+
+test("ksf's servers: my momentum times, with the group each would get there and whether I've finished it there too", async () => {
+  const site = await ksfSite(), k = (map, tier, time = null, more = {}) => ({ map, tier, time, label: time && "g5", wr: 40, r10: 42, fin: 1000, ...more }), r = (map, time) => ({ map, time, mapID: 1, tier: 1 });
+  const d = { maps: [k("surf_Slow", 1), k("surf_top", 1), k("surf_wr", 2), k("surf_mesa_fixed", 1, "50.000"), k("surf_few", 1, null, { fin: 5 }), k("surf_theirs", 1, "45.000")] };
+  const rows = pairs([r("surf_slow", "500.000"), r("surf_top", "41.500"), r("surf_wr", "39.000"), r("surf_mesa", "50.000"), r("surf_few", "45.000"), r("surf_gone", "45.000")], null, d.maps);
+  assert.deepEqual(placesThere(rows, d, site).map((x) => [x.map, x.tier, x.secs, x.place, x.done]), [["surf_top", 1, 41.5, "top 10", false], ["surf_mesa_fixed", 1, 50, "about g5", true], ["surf_Slow", 1, 500, "g6 or lower", false], ["surf_few", 1, 45, null, false], ["surf_wr", 2, 39, "the wr", false]]);
+});
+
+test("best possible times: by the seconds to win, or by the points, also while some of those aren't known yet", () => {
+  const all = [["a", 2.5], ["b", 0.6], ["c", 3], ["d", 0]].map(([map, gap]) => ({ map, gap })), order = (by, points) => inOrder(all, by, (b) => points[b.map]).map((b) => b.map).join("");
+  assert.equal(order("time", { b: 90 }), "cabd");
+  assert.equal(order("points", {}), "abcd");
+  assert.equal(order("points", { b: 90 }), "bacd");
+  assert.equal(order("points", { a: -1, b: 5, c: 90 }), "cbda");
 });
 
 test("groups at risk: how many can still pass me, the closest first for how high I am", () => {
