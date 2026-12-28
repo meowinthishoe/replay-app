@@ -146,13 +146,26 @@ export function board(W, H) {
     },
   };
 }
-// [[number, what it is]] in a row of their own
-export function numbersOn({ text, fit }, all, y, W) {
-  const each = (W - 120) / all.length;
+// [[number, what it is]] in a row of their own. A number that's too wide makes all of them a bit smaller, and what's in
+// brackets goes under the rest when it doesn't fit next to it: "points (momentum v1)"
+export function numbersOn({ g, text, fit }, all, y, W) {
+  const each = (W - 120) / all.length, wide = (t, size, weight) => ((g.font = `${weight} ${size}px "JetBrains Mono", monospace`), g.measureText(t).width);
+  const big = Math.max(30, Math.min(44, Math.floor((44 * (each - 28)) / Math.max(...all.map(([n]) => wide(n, 44, 800))))));
   all.forEach(([n, what], i) => {
-    text(fit(n, 44, each - 16, 800), 60 + i * each, y, 44, INK.pink, 800);
-    text(fit(what, 19, each - 16, 500), 60 + i * each, y + 32, 19, INK.muted, 500);
+    text(fit(n, big, each - 16, 800), 60 + i * each, y, big, INK.pink, 800);
+    (wide(what, 19, 500) > each - 16 ? what.split(/ (?=\()/) : [what]).forEach((t, k) => text(fit(t, 19, each - 16, 500), 60 + i * each, y + 32 + k * 23, 19, INK.muted, 500));
   });
+}
+// a press on one of those numbers in the picture: which(what it is) says which one
+export function pressOn(c, all, y, which, does) {
+  const each = (c.width - 120) / all.length, at = all.findIndex(([, what]) => which(what));
+  if (at < 0) return;
+  const on = (ev) => {
+    const { left, top, width } = c.getBoundingClientRect(), k = c.width / width, px = (ev.clientX - left) * k, py = (ev.clientY - top) * k;
+    return py > y - 58 && py < y + 52 && px >= 50 + at * each && px < 50 + (at + 1) * each;
+  };
+  c.addEventListener("mousemove", (ev) => (c.style.cursor = on(ev) ? "pointer" : ""));
+  c.addEventListener("click", (ev) => on(ev) && does());
 }
 // the picture with its two buttons
 export function sharing(c, name, about) {

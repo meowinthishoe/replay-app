@@ -91,6 +91,7 @@ export function streakOf(days, now = Date.now()) {
 }
 export const yearsOf = (runs) => [...new Set(runs.map((r) => new Date(r.date).getFullYear()))].sort((a, b) => b - a);
 // runs: [{ map, time, date, track }] · ksf: my pbs there [{ map, date }], which only count for the days
+// (month: the one with most runs, or with most of ksf's pbs when there are no runs)
 // → { days: { day: { runs, maps, bests, ksf, pbs: new bests, first times and ksf's } }, runs, maps, ksf, played, streak, bests, firsts, most, improved, month }
 // bests: runs faster than every one before · firsts: maps finished for the first time · streak: the most days in a row
 // most: { map, runs } · improved: { map, from, to } the main time that dropped the most, for its length
@@ -122,6 +123,7 @@ export function yearOf(runs, year, ksf = []) {
     const d = (days[dayOf(r.date)] ??= { runs: 0, maps: [], bests: 0 });
     d.ksf = (d.ksf || 0) + 1;
     d.pbs = (d.pbs || 0) + 1;
+    if (!count) months[new Date(r.date).getMonth()]++;
     if (!d.maps.includes(r.map)) d.maps.push(r.map);
   }
   let streak = 0, row = 0, last = null;
@@ -132,5 +134,5 @@ export function yearOf(runs, year, ksf = []) {
     last = at;
   }
   const top = [...maps].sort((a, b) => b[1] - a[1])[0], drops = [...first].map(([map, from]) => ({ map, from, to: best.get(`${map} main`) })).filter((x) => x.from - x.to > 5e-4).sort((a, b) => (b.from - b.to) / b.from - (a.from - a.to) / a.from);
-  return { days, runs: count, maps: maps.size, ksf: there.length, played: Object.keys(days).length, streak, bests, firsts: firsts.size, most: top ? { map: top[0], runs: top[1] } : null, improved: drops[0] || null, month: count ? months.indexOf(Math.max(...months)) : null };
+  return { days, runs: count, maps: maps.size, ksf: there.length, played: Object.keys(days).length, streak, bests, firsts: firsts.size, most: top ? { map: top[0], runs: top[1] } : null, improved: drops[0] || null, month: count || there.length ? months.indexOf(Math.max(...months)) : null };
 }

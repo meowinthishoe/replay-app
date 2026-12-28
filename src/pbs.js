@@ -1,5 +1,5 @@
 // Every pb of mine on Momentum Mod and ksf with when it was set, for tonight and my year.
-import { ask, none, stored } from "/__app/kit.js";
+import { ask, button, choices, el, none, stored } from "/__app/kit.js";
 
 export const SYS = stored("surf-points-system") || stored("surf-points-default") || "mm";
 export const SYS_NAMES = { ksf: "ksf v2", ksf1: "ksf v1", mm: "momentum v1", mm2: "momentum v2" }, SYS_NAME = SYS_NAMES[SYS] || "";
@@ -8,6 +8,27 @@ export function pickSys(sys) {
   try {
     sys === (stored("surf-points-default") || "mm") ? localStorage.removeItem("surf-points-system") : localStorage.setItem("surf-points-system", sys);
   } catch {} // (it's only for this page then)
+}
+export const SYSTEMS = Object.keys(SYS_NAMES), nextSys = (sys) => SYSTEMS[(SYSTEMS.indexOf(sys) + 1) % SYSTEMS.length];
+// "points in ksf v2 ⇄": a press is the next one
+export function sysSwitch(box, sys, does) {
+  const had = box.contains(document.activeElement), b = button("mm-pts-switch ton-sys", "", does);
+  b.append(el("span", "", "points in"), " ", el("span", "mm-pts-sys", `${SYS_NAMES[sys]} ⇄`));
+  b.title = `tap for ${SYS_NAMES[nextSys(sys)]}`;
+  b.setAttribute("aria-label", `points in ${SYS_NAMES[sys]}. switch to ${SYS_NAMES[nextSys(sys)]}`);
+  box.replaceChildren(b);
+  if (had) b.focus({ preventScroll: true });
+}
+// which game my week and my year add up: "both", "momentum" or "ksf". Remembered, for the two of them
+const GAME = "app-sums-from";
+export const sumsFrom = () => (["momentum", "ksf"].includes(stored(GAME)) ? stored(GAME) : "both");
+export function pickGame(box, on, does) {
+  choices(box, [["both", "both"], ["momentum", "momentum mod"], ["ksf", "ksf"]], on, (k) => {
+    try {
+      localStorage.setItem(GAME, k);
+    } catch {}
+    does(k);
+  });
 }
 // every map with my time on ksf: asked for once a minute at most
 let records = null, asked = 0;

@@ -141,6 +141,7 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .year-line { margin: 4px 0; font-size: 13px; }
 .ton-sys { flex-direction: row; align-items: baseline; gap: 8px; font-size: 13px; }
 .ton-sys .mm-pts-sys { font-size: 13px; }
+:is(#year-sys, #week-sys) { margin: 0 0 10px; }
 #km-do .more { text-decoration: none; }
 .srv-list { margin-top: 10px; }
 #todo-part { margin-top: 32px; }
