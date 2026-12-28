@@ -1,11 +1,12 @@
 // Surfport in the app: ksf maps for Momentum Mod (site/public/port, the page behind port.ibemeowing.xyz). The page does
 // the work itself. Here: where Momentum's files come from, and putting a finished map into the game's own folder.
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
+import { sameAs } from "./ported.js";
 
 // what the page asks its own address for (Momentum lets no page but its own read these) → where it really is, or null
 export function portSource(path) {
@@ -50,6 +51,12 @@ export async function readPort(zip) {
   return files;
 }
 const piece = (zip, f) => createReadStream(zip, { start: f.at, end: f.at + f.size - 1 });
+// (zones say when they were made, so the same ones made again are never the same file)
+async function sameZones(zip, f, to) {
+  const made = [];
+  for await (const chunk of piece(zip, f)) made.push(chunk);
+  return sameAs(Buffer.concat(made)) === sameAs(await readFile(to));
+}
 async function crcOf(stream) {
   let c = 0;
   for await (const chunk of stream) c = crc32(chunk, c);
@@ -71,6 +78,7 @@ export async function putPort(zip, game, { replace = async () => false } = {}) {
   for (const f of files) {
     const to = join(game, ...f.name.split("/").slice(1)), was = await stat(to).catch(() => null);
     if (was && was.size === f.size && (await crcOf(createReadStream(to))) === f.crc) continue;
+    if (was && f.zones && (await sameZones(zip, f, to))) continue;
     if (was) other[f.zones ? "zones" : "map"] = true;
     todo.push({ ...f, to, was: !!was });
   }

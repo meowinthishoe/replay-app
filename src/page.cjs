@@ -100,10 +100,13 @@ if (window === window.top) {
     const said = document.createElement("p");
     said.setAttribute("role", "status");
     zip.replaceWith(both);
-    both.append(put, zip, said);
+    // (in place of the button, once there's nothing left to press)
+    const there = Object.assign(document.createElement("p"), { id: "app-in", hidden: true, innerHTML: '<svg aria-hidden="true"><use href="#i-check"/></svg>It’s in Momentum Mod' });
+    both.append(put, there, zip, said);
     const fresh = () => {
       put.textContent = "Put it in Momentum Mod";
-      put.disabled = false;
+      put.disabled = put.hidden = false;
+      there.hidden = true;
       said.textContent = "";
       how.textContent = "Not in the game yet";
       what.textContent = "Press the button, or extract the ZIP into the game folder yourself. Then run this in the console.";
@@ -127,11 +130,15 @@ if (window === window.top) {
         fresh();
         const { map, zones, name } = r?.other || {};
         if (r?.missing) said.textContent = "Momentum Mod wasn’t found on this computer. Press the button to show where it is.";
-        else if (name) said.textContent = `Your game already has ${map ? `a different ${name}` : `other timer zones for ${name}`}, so nothing was changed. Press the button to replace ${map && zones ? "the map and its zones" : map ? "it" : "them"}.`;
-        else said.textContent = r?.error || "";
+        else if (name) {
+          how.textContent = map ? "Momentum Mod has a different version of this map" : "The map is in the game, with other timer zones";
+          what.textContent = "To play the one you have, open the console in game (~) and run this.";
+          said.textContent = `Your game already has ${map ? `a different ${name}` : `other timer zones for ${name}`}, so nothing was changed. Press the button to replace ${map && zones ? "the map and its zones" : map ? "it" : "them"}.`;
+        } else said.textContent = r?.error || "";
         return;
       }
-      put.textContent = r.there ? "Already there" : "It’s in Momentum Mod";
+      put.hidden = true;
+      there.hidden = false;
       how.textContent = r.there ? "Momentum Mod already has this map" : r.zones ? "The map and its timer zones are in the game" : "The map is in the game, without timer zones";
       what.textContent = "Open the console in game (~) and run this.";
     };

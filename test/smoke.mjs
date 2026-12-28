@@ -537,7 +537,7 @@ try {
     if (/NaN|undefined|null|couldn't/.test(await page(`document.querySelector("main").innerText`))) throw new Error("the map's page didn't work");
     await shoot("ksf-map");
     await page(`document.querySelector("#km-do .mm-vs-go").click()`);
-    await until("it in the game", () => page(`location.pathname === "/port" && document.getElementById("app-put")?.textContent === "It’s in Momentum Mod"`), 120000);
+    await until("it in the game", () => page(`location.pathname === "/port" && document.getElementById("app-in")?.hidden === false`), 120000);
     if (readFileSync(join(game, "maps/surf_devs_ksf.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
     await shoot("port-from-list");
   });
@@ -549,11 +549,14 @@ try {
     if (gone.length) throw new Error(`surfport can't find ${gone.join(", ")}`);
     await page(`document.querySelector('[data-map="surf_beginner"]').click()`);
     await until("the finished map", () => page(`!document.getElementById("result").hidden && document.getElementById("download").href.startsWith("blob:")`), 120000);
-    await until("it in the game", () => page(`document.getElementById("app-put").textContent === "It’s in Momentum Mod"`));
+    await until("it in the game", () => page(`!document.getElementById("app-in").hidden`));
     await shoot("port");
     if (readFileSync(join(game, "maps/surf_beginner.bsp")).toString("latin1", 0, 4) !== "VBSP") throw new Error("the map in the game isn't one");
     const zones = join(game, "maps/zones/local/surf_beginner.json");
     JSON.parse(readFileSync(zones, "utf8"));
+    // (once more: it's the same one, though its zones were made again)
+    await page(`document.getElementById("search").requestSubmit()`);
+    await until("it made again", () => page(`!document.getElementById("result").hidden && document.querySelector(".install strong").textContent === "Momentum Mod already has this map" && !document.getElementById("app-in").hidden`), 120000);
     // (it's looked at for a newer version, and it's the newest)
     await until("the ported map", () => page(`/2 ported maps/.test(document.querySelector(".app-ported p").textContent)`));
     await page(`document.querySelector(".app-ported .quiet").click()`);

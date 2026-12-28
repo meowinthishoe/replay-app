@@ -1034,15 +1034,13 @@ function portDone(item) {
   porting.url = null;
   item.setSavePath(zip);
   item.once("done", async (_ev, how) => {
-    let other = null; // what's there already, when that wasn't asked about
+    let other = null; // what's there already, and stays
     try {
       if (how !== "completed") throw new Error("the finished map couldn't be saved");
       const put = await putPort(zip, game, { replace: async ({ name, map, zones }) => {
         if (auto && ported.may(name)) return true;
-        if (auto) {
-          other = { name, map, zones };
-          return false;
-        }
+        other = { name, map, zones };
+        if (auto) return false;
         const { response } = await dialog.showMessageBox(win, {
           type: "question", buttons: ["Replace", "Keep mine"], defaultId: 1, cancelId: 1, noLink: true, message: `Momentum Mod already has ${map ? `a different ${name}` : `other timer zones for ${name}`}`,
           detail: [map && "Replacing it takes away the one that's there now.", zones && `The old timer zones are kept next to the new ones, as ${name}.json.old.`].filter(Boolean).join("\n"),
@@ -1050,7 +1048,7 @@ function portDone(item) {
         return response === 0;
       } });
       if (put) await ported.put(put.map, game).catch((err) => console.error("couldn't keep what was ported:", err.message));
-      done(put ? { ...put, folder: join(game, "maps") } : other ? { other } : { cancelled: true });
+      done(put ? { ...put, folder: join(game, "maps") } : { other });
     } catch (err) {
       done({ error: String(err.message || err).slice(0, 200) });
     } finally {
