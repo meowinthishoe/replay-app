@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.24.6",
+    "date": "2026-12-28",
+    "changes": [
+      "port to momentum, fixed: once a map was in the game, the mouse turned into a spinning ring over \"it's in momentum mod\", as if the app was frozen. it's not a button any more, just a check mark.",
+      "port to momentum, fixed: a map you ported before said it wasn't in the game yet, or that your game had other timer zones for it, when they were the same ones."
+    ]
+  },
+  {
     "version": "1.24.5",
     "date": "2026-12-27",
     "changes": [
