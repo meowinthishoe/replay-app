@@ -88,6 +88,15 @@ test("a finished map goes into the game", async () => {
   assert.deepEqual([at("zones/local/surf_x.json"), at("zones/local/surf_x.json.old")], ["[1]", "{}"]);
 });
 
+test("the same zones made again aren't other ones", async () => {
+  const game = temp(), zones = (at, x = 1) => `{"formatVersion":1,"dataTimestamp":${at},"tracks":${x}}`, no = () => assert.fail("nothing to ask about");
+  await putPort(both("VBSP map", zones(1700000000000)), game, { replace: no });
+  assert.deepEqual(await putPort(both("VBSP map", zones(1800000000000)), game, { replace: no }), { map: "surf_x", zones: true, there: true });
+  // (nothing was written, and other ones are still asked about)
+  assert.equal(readFileSync(join(game, "maps/zones/local/surf_x.json"), "utf8"), zones(1700000000000));
+  assert.equal(await putPort(both("VBSP map", zones(1800000000000, 2)), game, { replace: async () => false }), null);
+});
+
 test("nothing but a map and its zones goes anywhere, and never half of one", async () => {
   const data = Buffer.from("x");
   for (const name of ["momentum/cfg/autoexec.cfg", "../surf_x.bsp", "momentum/maps/../../surf_x.bsp", "momentum/maps/surf_x.exe", "momentum/maps/zones/local/surf_x.json"]) await assert.rejects(readPort(made([{ name, data }])), /couldn't be read/, name);

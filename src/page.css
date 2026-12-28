@@ -35,6 +35,11 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-get #size { border-color: #ffffff30; }
 .app-get p { font-size: 13px; color: #ffbd7b; }
 .app-get p:empty { display: none; }
+.app-get #app-in { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; font-size: 15px; font-weight: 580; color: var(--lime); }
+.app-get #app-in svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.app-get :is(#app-put, #app-in)[hidden] { display: none; }
+/* (Windows spins a blue ring over a button that can't be pressed, as if the app hangs: the progress bar says it's busy) */
+:is(#search, .app-get, .app-ported) .primary:disabled { cursor: default; }
 
 /* nobody said who they are: without what would say "mine" (the ranks, filters and links of nobody) */
 [data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine, .mp-ksf) { display: none; }
