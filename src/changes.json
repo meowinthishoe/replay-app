@@ -6,6 +6,7 @@
       "your year and your week: pick momentum mod, ksf or both. the numbers, the squares and the picture go by it, and the picture says which game it is when it's one.",
       "your year and your week: swap the points between ksf v2, ksf v1, momentum v1 and momentum v2, with the button at the top or a press on the points in the picture.",
       "your year: with both games, the points you got on ksf are in it too.",
+      "your year, fixed: the points were from the last 365 days, so in january they'd have been mostly last year's. now they're from january 1, and the years before have theirs too.",
       "your week, fixed: ksf pbs on maps that hardly anybody has finished weren't counted."
     ]
   },

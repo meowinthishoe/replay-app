@@ -4,6 +4,7 @@ import { $, INK, ask, board, choices, clock, el, fmt, many, none, numbersOn, pre
 import { pointsIn } from "/__app/pace.js";
 import { SYS, SYSTEMS, SYS_NAMES, ksfRecords, nextSys, pickGame, pickSys, sumsFrom, sysSwitch } from "/__app/pbs.js";
 import { dayOf, streakOf, yearOf, yearsOf } from "/__app/session.js";
+import { yearGain } from "/__app/week.js";
 
 const SHADES = ["#2a2729", "#6b3c63", "#96568a", "#c472b6", "#f0a5e4"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DAY = 86400000, CELL = 14;
@@ -117,9 +118,8 @@ let d = null, theirs = [], mine = null, asked = false, year = null;
 // what's added up: the runs on Momentum and ksf's pbs, of the game that's picked
 const runsOf = () => (game === "ksf" ? [] : d.runs), ksfOf = () => (game === "momentum" ? [] : theirs);
 function pointsOf(year) {
-  if (year !== new Date().getFullYear()) return {};
   // (not while my ranks are still being worked out: it would be some of them. a system that isn't there yet is a dash, as long as another one is)
-  const of = (p) => p?.gained?.year?.points ?? null, known = SYSTEMS.some((s) => of(pointsIn(mine, s)) != null);
+  const of = (p) => yearGain(p, year), known = SYSTEMS.some((s) => of(pointsIn(mine, s)) != null);
   return { ...(game !== "ksf" && known && { momentum: of(pointsIn(mine, sys)) }), ...(game !== "momentum" && { ksf: of(mine?.ksf?.points) }) };
 }
 function show() {
