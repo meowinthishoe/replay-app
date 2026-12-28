@@ -138,6 +138,8 @@ test("a year: days, streaks, first finishes and what got faster, with the time f
   assert.deepEqual(y.days["2026-03-02"], { runs: 2, maps: ["surf_a"], bests: 1, pbs: 1 });
   assert.deepEqual(yearsOf(runs), [2027, 2026, 2025]);
   assert.equal(yearOf([], 2026).month, null);
+  const k = yearOf([], 2026, ["2026-03-04", "2026-07-01", "2026-07-02"].map((d) => ({ map: "surf_k", date: new Date(`${d}T12:00`).getTime() })));
+  assert.deepEqual([k.runs, k.ksf, k.played, k.streak, k.month], [0, 3, 3, 2, 6], "only ksf: the month with most pbs there");
 });
 
 test("my runs on momentum: all pages once, then only what's new, and what's kept when it doesn't answer", async () => {

@@ -41,3 +41,13 @@ export function gains({ week, history, total }, now = Date.now()) {
   const [a, b] = [totalAt(history, now - WEEK), totalAt(history, now - 2 * WEEK)];
   return [week ?? (a == null || total == null ? null : total - a), a == null || b == null ? null : a - b];
 }
+// the points a calendar year brought (january 1 to december 31, or up to now), or null: it isn't known
+// p: { total, history, estUntil }. With days that are estimated the history goes back to my first pb, so there was nothing
+// before it, unless it's cut off: it's kept for about three years
+const KEPT = 1095 * DAY;
+export function yearGain(p, year, now = Date.now()) {
+  const history = p?.history || [], at = (y) => history.filter(([d]) => d <= `${y}-12-31`).at(-1)?.[1] ?? null;
+  const end = year === new Date(now).getFullYear() ? p?.total ?? null : at(year), before = at(year - 1);
+  if (end == null || !history.length) return null;
+  return before != null ? end - before : p.estUntil && Date.parse(history[0][0]) > now - KEPT ? end : null;
+}

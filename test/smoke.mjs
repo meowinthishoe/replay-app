@@ -60,6 +60,21 @@ const shoot = async (name) => {
   const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getURL().startsWith("https://")).capturePage()).toPNG().toString("base64"));
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(png, "base64"));
 };
+// my year and my week for each game, and in the next points system (what there is of them: ksf doesn't always answer)
+const sums = async (name) => {
+  await until("ksf's half", () => page(`!document.getElementById("${name}-game").hidden`), 30000).catch(() => {});
+  for (const game of ["momentum mod", "ksf", "both"]) {
+    if (!(await page(`(() => { const box = document.getElementById("${name}-game"), b = [...box.children].find((b) => b.textContent === "[${game}]"); if (box.hidden || !b) return false; b.click(); return true; })()`))) break;
+    await until(`${name} for ${game}`, () => page(`document.querySelector("#${name}-game [aria-pressed=true]").textContent === "[${game}]"`));
+    const said = await page(`document.querySelector("main").innerText`);
+    if (/NaN|undefined|null|couldn't add/.test(said)) throw new Error(said.slice(0, 500));
+    await shoot(`${name}-${game.split(" ")[0]}`);
+  }
+  const was = await page(`document.getElementById("${name}-sys").hidden ? "" : document.getElementById("${name}-sys").textContent`);
+  if (!was) return;
+  await page(`document.querySelector("#${name}-sys button").click()`);
+  if ((await page(`document.getElementById("${name}-sys").textContent`)) === was) throw new Error("the points system didn't change");
+};
 let failed = null;
 try {
   // (the page in the window counts as a window of its own, and either can be first)
@@ -350,6 +365,7 @@ try {
     await until("the note kept", () => page(`document.querySelector(".diary-text + .lib-say").textContent === "saved"`));
     await shoot("diary-map");
     await open("year", ".year-days", "the calendar");
+    await sums("year");
     await open("ksf-servers", "#servers li", "the servers");
     await until("the maps to do there", () => page(`/\\S/.test(document.getElementById("todo-note").textContent)`), 120000);
     if (/NaN|undefined|null/.test(await page(`document.querySelector("main").innerText`))) throw new Error("the times from momentum didn't work");
@@ -384,6 +400,7 @@ try {
     const said = await page(`document.querySelector("main").innerText`);
     if (/NaN|undefined|null|couldn't add/.test(said)) throw new Error(said.slice(0, 500));
     await shoot("week");
+    await sums("week");
     await nav("tonight");
     await until("who I follow", () => page(`document.readyState === "complete" && location.search === "?tonight" && document.querySelectorAll("#list-with button").length > 1`));
     await page(`document.querySelectorAll("#list-with button")[1].click()`);

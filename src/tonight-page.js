@@ -3,8 +3,8 @@
 import { gainIn, isTonight, long, pickFrom, secsOf, sessions } from "/__app/session.js";
 import { groupEnd, groupEnds, recommend as ksfRecommend } from "/surf-ksf.js";
 import { stagesLeft } from "/surf-depth.js";
-import { $, INK, ask, board, button, choices, el, fmt, none, numbersOn, sharing, stored } from "/__app/kit.js";
-import { SYS, SYS_NAMES, ksfRecords, pbs, pickSys } from "/__app/pbs.js";
+import { $, INK, ask, board, button, choices, el, fmt, none, numbersOn, pressOn, sharing, stored } from "/__app/kit.js";
+import { SYS, SYSTEMS, SYS_NAMES, ksfRecords, nextSys, pbs, pickSys, sysSwitch } from "/__app/pbs.js";
 import { fromKsf, fromMomentum } from "/__app/both.js";
 import { random, warmup } from "/__app/random-page.js";
 import { forTwo } from "/__app/two.js";
@@ -142,9 +142,8 @@ ask("/__app/following").then(({ people }) => {
 // ── what was played ──
 const label = (p) => (p.rank === 1 ? "wr" : p.rank && p.rank <= 10 ? `#${p.rank}` : p.group || (p.rank ? `#${fmt(p.rank)}` : ""));
 // the points system the picture is in: a press on its points is the next one. ksf's own points are only in one
-const SYSTEMS = Object.keys(SYS_NAMES);
 let sys = SYSTEMS.includes(SYS) ? SYS : "mm";
-const nextSys = () => SYSTEMS[(SYSTEMS.indexOf(sys) + 1) % SYSTEMS.length], known = (s) => SYSTEMS.some((k) => gainIn(s, k) != null);
+const known = (s) => SYSTEMS.some((k) => gainIn(s, k) != null);
 const pointsOf = (s) => {
   if (s.points.ksf != null) return [plus(s.points.ksf), "ksf points"];
   const g = gainIn(s, sys);
@@ -199,21 +198,13 @@ async function showSession(both, name) {
   let swap = "";
   if (on === "momentum" && known(s)) {
     const next = async () => {
-      pickSys((sys = nextSys()));
+      pickSys((sys = nextSys(sys)));
       await showSession(both, name).catch(none);
     };
-    swap = el("p", "", button("mm-pts-switch ton-sys", "", next));
+    sysSwitch((swap = el("p")), sys, next);
     swap.firstChild.id = "session-sys";
-    swap.firstChild.append(el("span", "", "points in"), " ", el("span", "mm-pts-sys", `${SYS_NAMES[sys]} ⇄`));
-    swap.firstChild.title = `tap for ${SYS_NAMES[nextSys()]}`;
-    swap.firstChild.setAttribute("aria-label", `points in ${SYS_NAMES[sys]}. switch to ${SYS_NAMES[nextSys()]}`);
     // (the number in the picture itself too)
-    const onPoints = (ev) => {
-      const { left, top, width } = c.getBoundingClientRect(), k = c.width / width, x = (ev.clientX - left) * k, y = (ev.clientY - top) * k, all = numbers(s), each = (c.width - 120) / all.length, i = all.findIndex(([, what]) => /^points/.test(what));
-      return y > 160 && y < 270 && x >= 50 + i * each && x < 50 + (i + 1) * each;
-    };
-    c.addEventListener("mousemove", (ev) => (c.style.cursor = onPoints(ev) ? "pointer" : ""));
-    c.addEventListener("click", (ev) => onPoints(ev) && next());
+    pressOn(c, numbers(s), 218, (what) => /^points/.test(what), next);
   }
   $("session").replaceChildren(swap, ...sharing(c, `surf-${on === "ksf" ? "ksf-" : ""}${new Date(s.from).toLocaleDateString("en-CA")}.png`, numbers(s).map((x) => x.join(" ")).join(", ")),
     el("p", "surf-all-note", `maps: ${s.maps.slice(0, 20).map((m) => m.map + (m.runs > 1 ? ` (${m.runs} runs)` : "")).join(", ")}${s.maps.length > 20 ? ` and ${s.maps.length - 20} more` : ""}`));

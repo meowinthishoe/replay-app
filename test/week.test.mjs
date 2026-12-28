@@ -8,7 +8,7 @@ import { KsfNow } from "../src/ksf-now.js";
 import { Mine } from "../src/mine.js";
 import { Ported, fileOf, look, porter, sameAs, unfixed } from "../src/ported.js";
 import { forTwo, tierOf } from "../src/two.js";
-import { gains, moved, span, spans, totalAt } from "../src/week.js";
+import { gains, moved, span, spans, totalAt, yearGain } from "../src/week.js";
 
 const DAY = 86400000, settings = (d = {}) => ({ get: (k) => d[k], set: (c) => Object.assign(d, structuredClone(c)), d });
 
@@ -54,6 +54,15 @@ test("my week: what was new in it, next to the week before", () => {
   assert.deepEqual(gains({ history, total: 410 }, now), [260, 50]);
   assert.deepEqual(gains({ history: [], total: 5 }, now), [null, null]);
   assert.deepEqual(moved([{ map: "a", from: "g5", to: "g4", points: 5, mine: true }, { map: "b", from: null, to: "g4", points: 5, mine: true }, { map: "c", from: "g3", to: "g4", points: -5, mine: false }]), [{ map: "a", from: "g5", to: "g4", points: 5 }]);
+});
+
+test("my year's points: from january 1, also for the years before", () => {
+  const p = { total: 9100, estUntil: "2026-12-06", history: [["2026-05-18", 51], ["2026-12-30", 8936], ["2027-01-02", 9000]] }, jan = new Date(2027, 0, 5, 12).getTime(), dec = new Date(2026, 11, 28, 12).getTime();
+  assert.deepEqual([yearGain(p, 2027, jan), yearGain(p, 2026, jan), yearGain(p, 2025, jan)], [164, 8936, null]);
+  assert.equal(yearGain({ ...p, total: 8936, history: p.history.slice(0, 2) }, 2026, dec), 8936, "the first year: there was nothing before the first pb");
+  assert.equal(yearGain({ ...p, estUntil: null }, 2026, jan), null, "the days only start when the app did: not known");
+  assert.equal(yearGain({ total: 10, estUntil: "2026-12-06", history: [["2023-06-01", 5], ["2026-12-30", 9]] }, 2023, jan), null, "older days aren't kept");
+  assert.deepEqual([yearGain(null, 2027, jan), yearGain({ total: null, history: p.history }, 2027, jan), yearGain({ total: 5 }, 2027, jan)], [null, null, null]);
 });
 
 // ── ported maps ──
