@@ -156,9 +156,14 @@ test("ported maps: Momentum's own versions, zones I changed myself, and nothing 
   assert.deepEqual((await p.view()).news.map((x) => [x.state, x.own]), [["zones", false]]);
   // Momentum isn't answering: what's known stays
   world.down = true;
-  await p.check({ now: true });
-  assert.equal((await p.view()).news.length, 1);
+  const { at } = await p.view();
+  world.now += 2 * DAY;
+  await p.check();
+  const { news, failed, at: then } = await p.view();
+  assert.deepEqual([news.length, failed, then], [1, 1, at], "that isn't a look, so it's tried again soon");
   world.down = false;
+  await p.check();
+  assert.deepEqual([(await p.view()).failed, (await p.view()).at], [0, world.now]);
   world.momentum.surf_k.bsp = "new";
   put("surf_k", zones(7));
   await p.check({ now: true });

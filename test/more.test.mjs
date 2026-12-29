@@ -270,10 +270,11 @@ test("stars and tags on a map, and they're in the backup", async () => {
   assert.deepEqual(await m.diary({ map: "Surf_A", stars: 4 }), { stars: 4, tags: [] });
   assert.deepEqual(await m.diary({ map: "surf_a", tags: [" Fun ", "fun", "with   friends", ""] }), { stars: 4, tags: ["fun", "with friends"] });
   assert.deepEqual((await m.diary({})).maps.map((x) => [x.map, x.stars, x.tags.length]), [["surf_a", 4, 2]]);
-  Object.assign(d, { quiet: { on: true, from: "23:00", to: "08:00", game: false }, streak: { on: true, at: "20:00" }, obs: cleanLook({ size: 120 }) });
+  Object.assign(d, { quiet: { on: true, from: "23:00", to: "08:00", game: false }, streak: { on: true, at: "20:00" }, obs: cleanLook({ size: 120 }), keepNotices: 500, dayZone: "Europe/Berlin" });
   const back = readBackup(backup(settings));
   assert.deepEqual([back.settings, back.left], [d, []]);
   assert.deepEqual(readBackup(JSON.stringify({ type: "surf-backup", version: 1, settings: { quiet: { on: true, from: "x", to: "08:00", game: false }, tags: { surf_a: { stars: 9, tags: [] } }, obs: { size: 1 } } })).left.sort(), ["obs", "quiet", "tags"]);
+  assert.deepEqual(readBackup(JSON.stringify({ type: "surf-backup", version: 1, settings: { keepNotices: 3, dayZone: "Mars", notes: 5, alerts: "" } })).left.sort(), ["alerts", "dayZone", "keepNotices", "notes"]);
   await m.diary({ map: "surf_a", stars: 0, tags: [] });
   assert.deepEqual(d.tags, {});
 });

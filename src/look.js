@@ -8,8 +8,9 @@ const DAY = 86400000, AGAIN = 10 * 60000; // (AGAIN: when it couldn't be asked)
 export class Look {
   // file: where it's kept · ask(): the site's answer, as text · every: ms it's good for · patience: ms to wait for a new answer
   // when there's an old one · changed(): the new one came after that, and says something else
-  constructor({ file, ask, now = Date.now, every = DAY, patience = 0, changed = () => {} }) {
-    Object.assign(this, { file, ask, now, every, patience, changed, busy: null, failed: -Infinity });
+  // what: what's asked, for when it can't be
+  constructor({ file, ask, now = Date.now, every = DAY, patience = 0, changed = () => {}, what = "how the site is set up" }) {
+    Object.assign(this, { file, ask, now, every, patience, changed, what, busy: null, failed: -Infinity });
     try {
       const { at, body } = JSON.parse(readFileSync(file, "utf8"));
       if (Number.isFinite(at) && body && typeof body === "object") this.kept = { at, body };
@@ -24,7 +25,7 @@ export class Look {
       renameSync(`${this.file}.part`, this.file);
     })().catch((err) => {
       this.failed = this.now();
-      console.error("couldn't ask how the site is set up:", err.message);
+      console.error(`couldn't ask ${this.what}:`, err.message);
     }).finally(() => (this.busy = null)));
   }
   // → what the site said last, or null: never yet (then the pages keep to how they come)

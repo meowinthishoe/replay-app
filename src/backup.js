@@ -2,13 +2,15 @@
 // followed, notes, lists of maps, maps watched, the practice list, tonight's list, the notifications and the sidebar. For a new computer, or just in case.
 import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isZone } from "./day.js";
 import { REPLAY } from "./moments.js";
+import { KEEPS } from "./notices.js";
 import { cleanLook } from "./obs.js";
 import { TIME } from "./quiet.js";
 import { cleanNav } from "./sidebar.js";
 
 const TYPE = "surf-backup", VERSION = 1;
-export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level", "app-week-target", "app-sums-from", "app-challenge"]; // kept by the pages themselves
+export const PAGE_KEYS = ["surf-goals", "surf-points-system", "app-tonight-from", "app-points-plan", "app-level", "app-week-target", "app-sums-from", "app-challenge", "app-notices", "app-random", "app-tiers-game", "app-friends-game"]; // kept by the pages themselves
 const HASH = /^[0-9a-f]{40}$/, MAP = /^[\w.-]{1,64}$/;
 
 const is = {
@@ -36,7 +38,10 @@ const PARTS = {
   obs: (v) => JSON.stringify(cleanLook(v)) === JSON.stringify(v),
   serverTiers: (v) => Array.isArray(v) && v.length <= 8 && v.every((t) => Number.isInteger(t) && t >= 1 && t <= 8),
   serverMaps: (v) => Array.isArray(v) && v.length <= 30 && v.every((m) => MAP.test(m)),
+  keepNotices: (v) => KEEPS.includes(v),
+  dayZone: (v) => isZone(v),
 };
+const SINGLE = ["keepNotices", "dayZone"]; // (one number or word, not a list or the like)
 
 // settings: src/settings.js · page: { key: text } of what the pages keep
 export function backup(settings, page = {}, now = new Date()) {
@@ -83,7 +88,7 @@ export function readBackup(text) {
     if (d.settings[k] == null) continue;
     let fine = false;
     try {
-      fine = typeof d.settings[k] === "object" && !!ok(d.settings[k]);
+      fine = (SINGLE.includes(k) || typeof d.settings[k] === "object") && !!ok(d.settings[k]);
     } catch {}
     if (fine) settings[k] = d.settings[k];
     else left.push(k);
