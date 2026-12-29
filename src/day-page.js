@@ -35,13 +35,14 @@ function sayDay() {
 }
 async function show() {
   const { maps } = await ask("/api/surf?maps=1");
-  zone = (await ask("/__app/day")).zone; // (last: another one could have been picked meanwhile)
-  const today = dayKey(Date.now(), zone), m = mapOfDay(maps, today);
+  const now = await ask("/__app/day"), { rules } = now; // (last: another time zone could have been picked meanwhile)
+  zone = now.zone;
+  const today = dayKey(Date.now(), zone), m = mapOfDay(maps, today, rules);
   if (!m) return void ($("day-note").textContent = "there's no map for today: momentum mod's list is empty right now");
   on = today;
   sayDay();
   draw(m);
-  $("day-before").replaceChildren(...daysBefore(today, BEFORE).map((k) => ({ k, m: mapOfDay(maps, k) })).filter((x) => x.m).map(({ k, m }) => el("li", "lib-row", el("span", "lib-date day-when", date(k)), mapLink(m.map), el("span", "lib-date", `t${m.tier}`), !nobody && (m.done ? chip(m.group || "finished", "lib-won") : chip("not finished", "dim")), el("span", "lib-do", link("more", "[watch the wr ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}_wr`, `watch the wr on ${m.map}`)))));
+  $("day-before").replaceChildren(...daysBefore(today, BEFORE).map((k) => ({ k, m: mapOfDay(maps, k, rules) })).filter((x) => x.m).map(({ k, m }) => el("li", "lib-row", el("span", "lib-date day-when", date(k)), mapLink(m.map), el("span", "lib-date", `t${m.tier}`), !nobody && (m.done ? chip(m.group || "finished", "lib-won") : chip("not finished", "dim")), el("span", "lib-do", link("more", "[watch the wr ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}_wr`, `watch the wr on ${m.map}`)))));
   const d = await ask(`/api/surf?mappage=${encodeURIComponent(m.map)}`).catch(none);
   if (on === today) draw(m, d || null);
 }

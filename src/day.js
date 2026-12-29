@@ -37,9 +37,24 @@ export function hash(text) {
 // maps: ?maps=1's · day: dayKey's → one of them, or null. Every map draws a number for the day and the highest wins: a map
 // that's added or taken away only changes the days that it would win or has won itself, not all of them. (Added on the day
 // itself it doesn't count yet: somebody could have seen the other one. A day starts 14 hours before UTC's at the earliest)
-export function mapOfDay(maps, day) {
-  const start = Date.parse(day) - 14 * 3600000;
-  return (maps || []).filter((m) => m.ranked && !(m.added >= start)).map((m) => ({ m, n: hash(`${day} ${m.map.toLowerCase()}`) })).reduce((a, x) => (!a || x.n > a.n || (x.n === a.n && x.m.map < a.m.map) ? x : a), null)?.m || null;
+// rules: what the site's owner picked in its dashboard, or null: { tiers: [{ from: "2026-12-30", tiers: [1, 2] }, …], oldest first,
+// picks: { "2026-12-31": "surf_mesa" } }. A day's map comes from the tiers that counted then, unless it was picked by hand.
+// (The dashboard shows the maps that are coming by the same rules: musicsite's public/surf-day.js. Change one, change the other)
+export function tiersOn(rules, day) {
+  const last = (rules?.tiers || []).filter((r) => r.from <= day).at(-1)?.tiers;
+  return last?.length && last.length < 10 ? last : null;
+}
+// what the site answered → rules, without anything that isn't one
+export const cleanRules = (d) => ({
+  tiers: (Array.isArray(d?.tiers) ? d.tiers : []).filter((r) => typeof r?.from === "string" && Array.isArray(r.tiers)).sort((a, b) => (a.from < b.from ? -1 : 1)),
+  picks: Object.fromEntries(Object.entries(d?.picks || {}).filter(([, map]) => typeof map === "string").map(([day, map]) => [day, map.toLowerCase()])),
+});
+export function mapOfDay(maps, day, rules = null) {
+  const picked = rules?.picks?.[day], theirs = picked && (maps || []).find((m) => m.map.toLowerCase() === picked);
+  if (theirs) return theirs;
+  const start = Date.parse(day) - 14 * 3600000, tiers = tiersOn(rules, day);
+  const all = (maps || []).filter((m) => m.ranked && !(m.added >= start)), fits = tiers ? all.filter((m) => tiers.includes(Math.floor(m.tier))) : all;
+  return (fits.length ? fits : all).map((m) => ({ m, n: hash(`${day} ${m.map.toLowerCase()}`) })).reduce((a, x) => (!a || x.n > a.n || (x.n === a.n && x.m.map < a.m.map) ? x : a), null)?.m || null;
 }
 // the days before one, the last first
 export const daysBefore = (day, n) => Array.from({ length: n }, (_, i) => dayKey(Date.parse(day) - (i + 1) * DAY));
