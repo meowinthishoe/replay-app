@@ -7,7 +7,7 @@ import { pointsIn } from "/__app/pace.js";
 import { SYS, SYSTEMS, SYS_NAMES, ksfRecords, nextSys, pickGame, pickSys, sumsFrom, sysSwitch } from "/__app/pbs.js";
 import { dayOf, streakOf } from "/__app/session.js";
 import { KINDS, clean, nameOf, progress } from "/__app/target.js";
-import { gains, moved, span, spans } from "/__app/week.js";
+import { dated, gains, moved, span, spans } from "/__app/week.js";
 
 const NAMES = { momentum: "momentum mod", ksf: "ksf" }, SHOWN = 12;
 let sys = SYSTEMS.includes(SYS) ? SYS : "mm";
@@ -91,7 +91,7 @@ function targetBox(d) {
 
 async function start() {
   const at = Date.now(), [d, mine, all, records] = await Promise.all([ask("/__app/year"), ask("/api/surf").catch(none), ask("/api/surf?all=1").catch(none), ksfRecords()]);
-  const there = (records?.maps || []).filter((m) => m.time && m.date).map((m) => ({ map: m.map, date: m.date })), [from, before] = spans(at), k = mine?.ksf?.points;
+  const there = (records?.maps || []).filter((m) => m.time && m.date).map((m) => ({ map: m.map, date: m.date })), [from, before] = spans(at), kp = mine?.ksf?.points, k = kp && { ...kp, dated: dated({ p: kp, rows: there }) };
   // (without ksf there's nothing to choose. what was picked is kept for when it's there again)
   const some = !!(there.length || k);
   // my best run: the pb of this week that's the best for its map
@@ -104,11 +104,16 @@ async function start() {
     pickSys((sys = nextSys(sys)));
     draw();
   };
+  // (one of momentum mod's points systems, with when my newest pbs brought theirs)
+  const momentum = (s) => {
+    const p = pointsIn(mine, s);
+    return p && { ...p, dated: dated({ recent: mine.momentum?.recent, p, rows: (all?.momentum?.maps || []).filter((m) => m.map && m.date), sys: s }) };
+  };
   function draw() {
     const game = some ? sumsFrom() : "momentum", on = (g) => game === "both" || game === g, runs = on("momentum") ? d.runs : [], theirs = on("ksf") ? there : [], now = span(runs, theirs, from), was = span(runs, theirs, before);
     // (not while my ranks are still being worked out: it would be some of them)
-    const by = pointsIn(mine, sys), of = { momentum: by, ksf: k }, games = ["momentum", "ksf"].filter(on);
-    const gained = (p) => (p ? gains({ week: p.gained?.week?.points, history: p.history, total: p.total }, at) : [null, null]);
+    const by = momentum(sys), of = { momentum: by, ksf: k }, games = ["momentum", "ksf"].filter(on);
+    const gained = (p) => (p ? gains({ week: p.gained?.week?.points, history: p.history, total: p.total, dated: p.dated }, at) : [null, null]);
     const points = { momentum: null, ksf: null, ...Object.fromEntries(games.map((g) => [g, gained(of[g])])) }, known = on("momentum") && SYSTEMS.some((s) => gained(pointsIn(mine, s))[0] != null);
     const ups = games.flatMap((g) => moved(of[g]?.gained?.week?.changes).map((x) => ({ ...x, game: g }))).sort((a, b) => b.points - a.points);
     const w = { ...from, now, was, points, known, ups, game, best: bests.find((r) => on(r.game)) || null };

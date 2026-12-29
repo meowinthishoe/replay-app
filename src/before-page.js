@@ -144,6 +144,7 @@ async function pick(name) {
 }
 // a new one, and the one that's shown brought up to date
 let busy = false;
+const SLOW = 90000; // ms until it says why it takes so long
 function buttons() {
   const x = list.find((l) => l.name === at), mine = x && !x.damaged && x.who.id === me;
   const update = mine && button("mm-vs-go", "update this backup", () => does({ update: at }, "asking momentum mod for your stats… this can take a minute or two", "it's up to date"));
@@ -162,8 +163,9 @@ async function does(what, doing, done) {
   busy = true;
   buttons();
   $("before-say").textContent = doing;
+  const slow = !what.load && setTimeout(() => ($("before-say").textContent = "still at it: momentum mod only answers so many questions a minute, and this has a few hundred. you can leave this page, it goes on"), SLOW);
   try {
-    const { made, there } = await load(what);
+    const { made, there } = await load(what).finally(() => clearTimeout(slow));
     $("before-say").textContent = (what.load || what.wait) && !made ? "" : there ? "that one was with your backups already" : done;
     busy = false;
     await pick(made || (list.some((l) => l.name === at) ? at : list[0]?.name) || null);

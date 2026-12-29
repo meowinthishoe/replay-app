@@ -3,12 +3,30 @@ import { dayOf } from "./session.js";
 
 const DAY = 86400000, WEEK = 7 * DAY;
 export const spans = (now = Date.now()) => [{ from: now - WEEK, to: now }, { from: now - 2 * WEEK, to: now - WEEK }];
-// what I had at a moment, from [["2026-12-24", total], …]: the last one that's not after that day
-export function totalAt(history, at) {
-  const day = dayOf(at);
+// what I had at a moment, from [["2026-12-24", total], …]. Those days end at midnight UTC, which is another time here: it's
+// the one that ended nearest to the moment, and what my pbs in between brought (gained: [{ date, points }]) is added, or
+// taken off when it ended after it
+const endOf = (day) => Date.parse(`${day}T00:00:00Z`) + DAY;
+export function totalAt(history, at, gained = []) {
   let had = null;
-  for (const [d, n] of history || []) if (d <= day) had = n;
-  return had;
+  for (const [d, n] of history || []) if (endOf(d) - DAY / 2 <= at) had = [endOf(d), n];
+  if (!had) return null;
+  const [end, n] = had, between = (from, to) => gained.reduce((s, g) => (g.date >= from && g.date < to ? s + g.points : s), 0);
+  return n + between(end, at) - between(at, end);
+}
+// what my newest pbs brought, with when → [{ date, points }]. recent: momentum's half of my stats has the newest few, with
+// what each gave · p: a game's points, with what changed in the last seven days · rows: my pb on every map [{ map, date }]
+export function dated({ recent, p, rows = [], sys }) {
+  const out = new Map(), when = new Map(rows.map((r) => [r.map.toLowerCase(), r.date]));
+  for (const c of p?.gained?.week?.changes || []) {
+    const map = c.map.toLowerCase();
+    if (c.mine && when.get(map) > 0) out.set(map, { date: when.get(map), points: c.points });
+  }
+  for (const r of recent || []) {
+    const points = r.pbGainBy?.[sys]?.gain;
+    if (r.date > 0 && typeof points === "number") out.set(r.map.toLowerCase(), { date: r.date, points });
+  }
+  return [...out.values()];
 }
 // runs: every run of mine on Momentum [{ map, time, date, track }] · ksf: my pbs there [{ map, date }]
 // → { runs, maps, days, pbs: main times that were faster than every one before, firsts: maps finished for the first time,
@@ -36,9 +54,9 @@ export function span(runs, ksf, { from, to }) {
 }
 // the groups I moved up in: changes, of the points of the last week (?mine: [{ map, from, to, points, mine }])
 export const moved = (changes) => (changes || []).filter((c) => c.mine && c.from && c.points > 0 && c.to && c.to !== c.from).map(({ map, from, to, points }) => ({ map, from, to, points }));
-// points: { week: what the last seven days brought, history } → [this week's, the one's before], null where it isn't known
-export function gains({ week, history, total }, now = Date.now()) {
-  const [a, b] = [totalAt(history, now - WEEK), totalAt(history, now - 2 * WEEK)];
+// points: { week: what the last seven days brought, history, dated: as above } → [this week's, the one's before], null where it isn't known
+export function gains({ week, history, total, dated }, now = Date.now()) {
+  const [a, b] = [totalAt(history, now - WEEK, dated), totalAt(history, now - 2 * WEEK, dated)];
   return [week ?? (a == null || total == null ? null : total - a), a == null || b == null ? null : a - b];
 }
 // the points a calendar year brought (january 1 to december 31, or up to now), or null: it isn't known

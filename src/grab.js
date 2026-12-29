@@ -38,14 +38,14 @@ export class Betas {
     return this.busy.get(id);
   }
   // all: every beta map there is, own: the ones I've finished [{ id, map }]
-  // → { runs: Momentum's, each with the map's name, failed: maps that couldn't be read }
+  // → { runs: Momentum's, each with the map's name, failed: maps that couldn't be read, asked: the ids of the ones it asked about }
   async runs(all, own) {
     const mine = new Set(own.map((m) => m.id)), none = this.kept.get(), maps = [...own, ...all.filter((m) => !mine.has(m.id) && !(this.now() - none[m.id] < NONE_FOR))], empty = {};
     let failed = 0;
     const runs = await Promise.all(maps.map((m) => this.#ask(m).then((r) => (r.length || (empty[m.id] = this.now()), r), () => (failed++, []))));
     // (read again: somebody else's can have been kept meanwhile)
     if (Object.keys(empty).length) this.kept.set({ ...this.kept.get(), ...empty });
-    return { runs: runs.flat(), failed };
+    return { runs: runs.flat(), failed, asked: new Set(maps.map((m) => m.id)) };
   }
 }
 // my pbs with a replay → { runs: [{ hash, date }], unread: beta maps that couldn't be read }. get(url): Momentum's answer
