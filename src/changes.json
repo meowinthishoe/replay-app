@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.28.1",
+    "date": "2026-12-29",
+    "changes": [
+      "map of the day doesn't wait for the site any more when that's slow, which could take 4 seconds. and it can't show the wrong map any more when the day's map changes while the page is still loading.",
+      "a map's old records come up faster: it asks momentum mod once less.",
+      "port to momentum: when momentum mod can't be reached it doesn't say your maps are up to date any more. it says it couldn't check, and tries again in an hour instead of the next day.",
+      "backups: how many notifications are kept and the map of the day's time zone are saved too now, with how you sorted your notifications and what you picked for a random map."
+    ]
+  },
+  {
     "version": "1.28.0",
     "date": "2026-12-29",
     "changes": [

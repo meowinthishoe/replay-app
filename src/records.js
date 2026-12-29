@@ -1,6 +1,6 @@
 // How a map's world record on Momentum Mod came down. It says nowhere what the record used to be, but it keeps every run
 // there ever was: a run was the record when nobody had been faster before it.
-const API = "https://api.momentum-mod.org/v1", PAGE = 100, PAGES = 5;
+const API = "https://api.momentum-mod.org/v1", PAGE = 100, PAGES = 5, ASKED = 50; // (ASKED: players in one question)
 const TRACK = "gamemode=1&trackType=0&trackNum=1&style=0", CLOSE = 0.0015;
 
 // runs: [{ time, date, user }] · from: earlier ones don't count · ok(run): whether it's one that still stands
@@ -34,12 +34,20 @@ export async function readRecords({ map, me = null, get }) {
     for (const id of ids) players.set(id, null);
     for (const e of d.data || []) players.set(e.userID ?? e.user?.id, { time: e.time, name: String(e.user?.alias || "").slice(0, 64) || `player ${e.userID}` });
   };
+  // (nearly always some of them don't stand, and the ones behind them would be another question: they're in the same one)
+  const behind = (ids) => {
+    for (;;) {
+      const next = recordsOf(runs, { from, ok: (r) => stands(r) && !ids.has(r.user) }).map((r) => r.user).filter((id) => !players.has(id));
+      if (!next.length || ids.size >= ASKED) return [...ids].slice(0, ASKED);
+      for (const id of next) ids.add(id);
+    }
+  };
   let records = [];
   for (;;) {
     records = recordsOf(runs, { from, ok: stands });
-    const unknown = [...new Set([...records.map((r) => r.user), ...(me != null ? [me] : [])])].filter((id) => !players.has(id)).slice(0, 50);
+    const unknown = [...(me != null ? [me] : []), ...records.map((r) => r.user)].filter((id) => !players.has(id));
     if (!unknown.length) break;
-    await ask(unknown);
+    await ask(behind(new Set(unknown)));
   }
   return { map: m.name, records: records.map((r) => ({ ...r, name: players.get(r.user)?.name || `player ${r.user}` })), mine: players.get(me)?.time ?? null, whole: total <= PAGES * PAGE };
 }

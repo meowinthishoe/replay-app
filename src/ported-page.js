@@ -56,7 +56,8 @@ export async function ported() {
     again.hidden = !d.n;
     $("ported-find").hidden = d.n < FIND;
     note.textContent = !d.found ? "momentum mod wasn't found on this computer, so there's nothing to show yet." : !d.n ? "none yet. the maps you port show up here."
-      : `you have ${many(d.n, "ported map")}. ${d.news.length ? `${d.news.length === 1 ? "one has" : `${d.news.length} have`} a newer version` : d.at ? "all of them are up to date" : "they haven't been looked at yet"}${d.at ? ` (checked ${day(d.at)})` : ""}.`;
+      : `you have ${many(d.n, "ported map")}. ${[d.news.length ? `${d.news.length === 1 ? "one has" : `${d.news.length} have`} a newer version` : d.failed ? "" : d.at ? "all of them are up to date" : "they haven't been looked at yet",
+        d.failed && `${d.failed === d.n ? (d.n === 1 ? "it" : "they") : d.failed === 1 ? "one of them" : `${d.failed} of them`} couldn't be checked, try again in a bit`].filter(Boolean).join(". ")}${d.at ? ` (${d.failed === d.n ? "last " : ""}checked ${day(d.at)})` : ""}.`;
     draw();
   };
   async function load(what) {

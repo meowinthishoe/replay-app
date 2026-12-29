@@ -160,7 +160,7 @@ async function start() {
     if (!res.ok) throw new Error(`the site answered ${res.status}`);
     return res.text();
   } });
-  dayRules = new Look({ file: join(dir, "surf", "day.json"), every: 5 * 60000, patience: 4000, changed: () => page?.webContents.send("day"), ask: async () => {
+  dayRules = new Look({ file: join(dir, "surf", "day.json"), every: 5 * 60000, patience: 300, what: "which map of the day it is", changed: () => page?.webContents.send("day"), ask: async () => {
     const res = await outside(`${SITE}/api/songs?surfDay=1`);
     if (!res.ok) throw new Error(`the site answered ${res.status}`);
     const { surfDay } = await res.json();

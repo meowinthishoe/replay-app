@@ -27,15 +27,16 @@ function mine(m, d) {
     text([me.wrGap && `${me.wrGap} s behind the wr`, me.next && `${me.next.gap.toFixed(3)} s to ${me.next.label}`].filter(Boolean).join(" · ")), me.replay && el("span", "lib-do", link("more", "[watch ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}`))];
 }
 
-let on = null, zone = "UTC"; // the day that's shown, and where it starts (the settings)
+let on = null, zone = "UTC", nth = 0; // the day that's shown, and where it starts (the settings) · which time it's being drawn
 function sayDay() {
   const left = Math.ceil((nextDay(Date.now(), zone) - Date.now()) / 3600000);
   const text = `${date(on)}, the same map that day for everybody with the app. the next one is there in ${left <= 1 ? "less than an hour" : `${left} hours`}`;
   if ($("day-note").textContent !== text) $("day-note").textContent = text;
 }
 async function show() {
-  const { maps } = await ask("/api/surf?maps=1");
-  const now = await ask("/__app/day"), { rules } = now; // (last: another time zone could have been picked meanwhile)
+  // (another time zone or another pick can come while this one is still being looked up: then that one is drawn, not this)
+  const mine = ++nth, [{ maps }, now] = await Promise.all([ask("/api/surf?maps=1"), ask("/__app/day")]), { rules } = now;
+  if (mine !== nth) return;
   zone = now.zone;
   const today = dayKey(Date.now(), zone), m = mapOfDay(maps, today, rules);
   if (!m) return void ($("day-note").textContent = "there's no map for today: momentum mod's list is empty right now");
@@ -44,7 +45,7 @@ async function show() {
   draw(m);
   $("day-before").replaceChildren(...daysBefore(today, BEFORE).map((k) => ({ k, m: mapOfDay(maps, k, rules) })).filter((x) => x.m).map(({ k, m }) => el("li", "lib-row", el("span", "lib-date day-when", date(k)), mapLink(m.map), el("span", "lib-date", `t${m.tier}`), !nobody && (m.done ? chip(m.group || "finished", "lib-won") : chip("not finished", "dim")), el("span", "lib-do", link("more", "[watch the wr ▶]", `/replay/${encodeURIComponent(m.map.toLowerCase())}_wr`, `watch the wr on ${m.map}`)))));
   const d = await ask(`/api/surf?mappage=${encodeURIComponent(m.map)}`).catch(none);
-  if (on === today) draw(m, d || null);
+  if (mine === nth) draw(m, d || null);
 }
 const start = () => show().catch((err) => $("day-note").replaceChildren(`couldn't look it up right now :( ${err.message}`, button("more", "[try again]", () => {
   $("day-note").textContent = "looking it up…";

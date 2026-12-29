@@ -28,7 +28,7 @@ export const sameAs = (zones) => createHash("sha1").update(String(zones).replace
 // released map, or null · make(name, path, entry): the zones Surfport makes for the file there now, as sameAs()
 // by: the porter it was put there by: what that one makes of it is what's there
 // → [{ map, state, own, alt, made, sign }], state: "same", "map" (Momentum has another file), "zones" (other zones, theirs or
-// Surfport's), "release" (Momentum has it now), null: couldn't be looked at · own: the zones there aren't the ones that were put there
+// Surfport's), "release" (Momentum has it now), null: couldn't be looked at (failed: that can be another time) · own: the zones there aren't the ones that were put there
 export async function look({ game, maps }, { catalog, porter, lookup, make }) {
   const out = [];
   for (const m of maps.slice(0, MAPS)) {
@@ -63,6 +63,7 @@ export async function look({ game, maps }, { catalog, porter, lookup, make }) {
       x.state = !x.made.zones || x.made.zones === sameAs(await readFile(at.zones, "utf8")) ? "same" : "zones";
       x.sign = x.made.zones;
     } catch (err) {
+      x.failed = true;
       console.error(`couldn't look for a newer ${m.map}:`, err.message);
     }
   }
@@ -116,9 +117,10 @@ export class Ported {
     }
     const news = found.filter((x) => x.state && x.state !== "same").map(({ map, state, own, as, sign }) => ({ map, state, own, ...(as && { as }), sign: `${map}:${sign}` }));
     // (what couldn't be looked at stays as it was)
-    const missed = new Set(found.filter((x) => !x.state).map((x) => x.map)), all = [...news, ...before.maps.filter((x) => missed.has(x.map))];
+    const failed = found.filter((x) => x.failed).length, missed = new Set(found.filter((x) => !x.state).map((x) => x.map)), all = [...news, ...before.maps.filter((x) => missed.has(x.map))];
     const fresh = news.filter((x) => !x.own && !before.told.includes(x.sign));
-    this.settings.set({ ported: kept, portedNews: { at: this.now(), maps: all, told: [...before.told.filter((s) => all.some((x) => x.sign === s)), ...fresh.map((x) => x.sign)] } });
+    // (none of them could be: that's no look, and it's tried again in an hour instead of tomorrow)
+    this.settings.set({ ported: kept, portedNews: { at: failed && failed === found.length ? before.at : this.now(), failed, maps: all, told: [...before.told.filter((s) => all.some((x) => x.sign === s)), ...fresh.map((x) => x.sign)] } });
     if (fresh.length && this.settings.get("alerts")?.ports !== false) this.tell({ kind: "ports", title: fresh.length === 1 ? `there's a newer ${fresh[0].map}` : `${fresh.length} maps you ported have a newer version`, body: `${fresh.length === 1 ? WHAT[fresh[0].state] : fresh.map((x) => x.map).join(", ").slice(0, 200)}\npress to update`, open: "/port" });
   }
   // what to do, if anything → what the page shows
@@ -130,7 +132,7 @@ export class Ported {
       const x = list.find((x) => x.map === update);
       if (x) this.updating = { map: x.as || x.map, own: x.own, at: this.now() };
     }
-    return { found: !!game, n: maps.length, maps: maps.map(({ map, at = null }) => ({ map, at })), at: news.at, busy: !!this.busy, news: list.map(({ map, state, own, as }) => ({ map, state, own, as, what: WHAT[state] })) };
+    return { found: !!game, n: maps.length, maps: maps.map(({ map, at = null }) => ({ map, at })), at: news.at, failed: Math.min(news.failed || 0, maps.length), busy: !!this.busy, news: list.map(({ map, state, own, as }) => ({ map, state, own, as, what: WHAT[state] })) };
   }
   // is this one being updated, by a press of its button? (zones somebody made or changed themselves are always asked about)
   may(map) {

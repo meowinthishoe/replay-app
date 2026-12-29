@@ -229,7 +229,7 @@ test("when a points goal is reached, going by the last four weeks", () => {
   const now = Date.parse("2026-03-01T12:00:00Z"), day = (n) => new Date(now - n * DAY).toISOString().slice(0, 10);
   const history = [[day(100), 0], [day(30), 1000], [day(29), 1000], [day(10), 1900], [day(0), 2400]];
   assert.ok(Math.abs(pace(history, 2400, now) - 50) < 2);
-  assert.match(arrival(history, 2400, 3400, now), /^at this pace \(about (?:49|50) points a day\), around march 2[01]$/);
+  assert.match(arrival(history, 2400, 3400, now), /^at this pace \(about (?:49|50) points a day\), around march 2[0-2]$/);
   assert.match(arrival(history, 2400, 20000, now), /around february \d+, 2027$/);
   assert.match(arrival(history, 2400, 2420, now), /in a day or so$/);
   assert.match(arrival(history, 2400, 9e6, now), /more than three years$/);

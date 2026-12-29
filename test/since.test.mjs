@@ -112,6 +112,7 @@ test("records: a run nobody had beaten yet, without the ones taken away or from 
   const d = await readRecords({ map: "surf_x", me: 9, get });
   assert.deepEqual(d.records.map((r) => [r.time, r.name]), [[39, "ann"], [40, "ann"], [41, "bob"], [45, "player 3"]]);
   assert.deepEqual([d.mine, d.whole], [43, true]);
+  assert.equal(asked.filter((url) => url.includes("userIDs=")).length, 1, "the ones behind a run that was taken away are asked about along with it");
 });
 
 test("new maps: none the first time, then only the ones that weren't there", async () => {
