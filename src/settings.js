@@ -39,6 +39,7 @@ export const DEFAULTS = {
   overlay: false, // it's also at an address on this computer, for OBS (src/overlay.js)
   obs: null, // how it looks there (src/obs.js), or null: as it comes
   quiet: { on: false, from: "23:00", to: "08:00", game: false }, // when notifications are kept back (src/quiet.js), game: while one is open
+  keepNotices: 200, // how many notifications are kept: one of src/notices.js KEEPS
   streak: { on: false, at: "20:00" }, // say so when my days in a row are about to end (src/alerts.js)
   dayZone: "UTC", // where a new day starts for the map of the day: one of src/day.js ZONES
   autoBackup: true, // a backup by itself once a week (src/backup.js)

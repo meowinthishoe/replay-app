@@ -49,7 +49,7 @@ export class Alerts {
   // settings: src/settings.js · following: src/following.js · ask(path): an answer of /api/surf's, worked out here
   // tops(ids): my places on Momentum's leaderboards → [{ id, map, rank }] (rank null: not on it any more), for the maps
   // I'm in the top 10 of and the ones with these ids · servers(): what ksf's servers are playing (src/servers.js)
-  // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ title, body, open, join }): shows one
+  // newMaps(known): the maps on Momentum, and which are new (src/records.js) · tell({ kind, title, body, open, join }): shows one
   // lists: my own lists of maps, and the ones I watch (src/lists.js) · online(): the text of ksf's servers page
   // playedDays(): a Set of the days I played (src/session.js dayOf), or null: it can't be told
   // records({ momentum: maps, ksf: maps }, soon): who has the record on these now, soon: before other work (src/worker.js)
@@ -112,11 +112,12 @@ export class Alerts {
     if (!this.on("people") || !news.length) return;
     if (news.length > AT_ONCE) {
       const names = [...new Set(news.map((n) => n.p.name))], beat = news.filter((n) => n.r.vs?.diff > 0).length;
-      return this.tell({ title: `${news.length} new pbs`, body: `by ${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}${beat ? `\n${beat} of them beat your time` : ""}`, open: "/surf?following" });
+      return this.tell({ kind: beat ? "beat" : "people", title: `${news.length} new pbs`, body: `by ${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""}${beat ? `\n${beat} of them beat your time` : ""}`, open: "/surf?following" });
     }
     for (const { p, r } of news.sort((a, b) => a.r.date - b.r.date)) {
       const place = r.rank === 1 ? "the wr" : r.rank ? `#${r.rank.toLocaleString("en-US")}` : r.group, d = r.vs?.diff;
       this.tell({
+        kind: d > 0 ? "beat" : "people",
         title: d > 0 ? `${p.name} beat your time on ${r.map}` : `${p.name}: new pb on ${r.map}`,
         body: [[r.time, place, NAMES[g(r)]].filter(Boolean).join(" · "), d > 0 ? `${short(d)} faster than you` : d < 0 ? `${short(d)} behind you` : ""].filter(Boolean).join("\n"),
         open: "/surf?following",
@@ -134,10 +135,10 @@ export class Alerts {
     const fresh = there.filter((p) => next[p.key] == null && p.address !== mine);
     for (const p of there) next[p.key] = this.now();
     if (JSON.stringify(next) !== JSON.stringify(told)) this.#tell("friends", next);
-    if (fresh.length > AT_ONCE) return this.tell({ title: `${fresh.length} players you follow are on ksf`, body: fresh.map((p) => `${p.who}: ${p.map}`).join(", ").slice(0, 200), open: "/surf?following" });
+    if (fresh.length > AT_ONCE) return this.tell({ kind: "friends", title: `${fresh.length} players you follow are on ksf`, body: fresh.map((p) => `${p.who}: ${p.map}`).join(", ").slice(0, 200), open: "/surf?following" });
     for (const p of fresh) {
       const can = joinable(p);
-      this.tell({ title: `${p.who} is on ksf`, body: `${p.map}${p.tier == null ? "" : ` (t${p.tier})`} on ${p.name}${p.players == null ? "" : ` · ${p.players} player${p.players === 1 ? "" : "s"}`}`, open: "/surf?following", ...(can && { join: p.address }) });
+      this.tell({ kind: "friends", title: `${p.who} is on ksf`, body: `${p.map}${p.tier == null ? "" : ` (t${p.tier})`} on ${p.name}${p.players == null ? "" : ` · ${p.players} player${p.players === 1 ? "" : "s"}`}`, open: "/surf?following", ...(can && { join: p.address }) });
     }
   }
 
@@ -165,8 +166,8 @@ export class Alerts {
       }
     }
     this.#tell("records", next);
-    if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new records on maps you watch`, body: news.map((r) => r.map).join(", ").slice(0, 200), open: "/surf?map-lists" });
-    for (const r of news) this.tell({ title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf?ksf-map=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
+    if (news.length > AT_ONCE) return this.tell({ kind: "records", title: `${news.length} new records on maps you watch`, body: news.map((r) => r.map).join(", ").slice(0, 200), open: "/surf?map-lists" });
+    for (const r of news) this.tell({ kind: "records", title: `new record on ${r.map}`, body: `${clock(r.time)}${r.name ? ` by ${r.name}` : ""}, ${short(r.before - r.time)} faster than the one before\n${NAMES[r.game]}${r.from ? ` · it's on “${r.from}”` : ""}`, open: r.game === "ksf" ? `/surf?ksf-map=${encodeURIComponent(r.map)}` : `/surf/map/${encodeURIComponent(r.map)}` });
   }
   // (while the ones there are being looked at: right after)
   async watching() {
@@ -207,10 +208,10 @@ export class Alerts {
     }
     if (this.settings.get("me")?.id !== me.id) return; // (somebody else by now)
     this.#tell("places", next);
-    if (lost.length > AT_ONCE) return this.tell({ title: `you lost ${lost.length} top places`, body: lost.map((l) => l.map).join(", ").slice(0, 200), open: "/surf" });
+    if (lost.length > AT_ONCE) return this.tell({ kind: "places", title: `you lost ${lost.length} top places`, body: lost.map((l) => l.map).join(", ").slice(0, 200), open: "/surf" });
     for (const l of lost) {
       const at = Number.isFinite(l.rank) ? `you're #${l.rank} now` : "you're out of the top 10 now";
-      this.tell({ title: l.before === 1 ? `your record on ${l.map} was beaten` : `you're out of the top 10 on ${l.map}`, body: `${l.before === 1 ? at : `#${l.before} before${Number.isFinite(l.rank) ? `, #${l.rank} now` : ""}`} · ${NAMES[l.game]}`, open: l.game === "ksf" ? "/surf?ksf" : `/surf/map/${encodeURIComponent(l.map.toLowerCase())}` });
+      this.tell({ kind: "places", title: l.before === 1 ? `your record on ${l.map} was beaten` : `you're out of the top 10 on ${l.map}`, body: `${l.before === 1 ? at : `#${l.before} before${Number.isFinite(l.rank) ? `, #${l.rank} now` : ""}`} · ${NAMES[l.game]}`, open: l.game === "ksf" ? "/surf?ksf" : `/surf/map/${encodeURIComponent(l.map.toLowerCase())}` });
     }
   }
 
@@ -238,7 +239,7 @@ export class Alerts {
     for (const g of left) {
       const done = goalDone(g, maps?.goals, mine, sys);
       if (done == null) continue;
-      if (done && g.id in told) this.tell({ title: "goal done!", body: goalText(g), open: g.map ? `/surf/map/${encodeURIComponent(g.map)}` : "/surf" });
+      if (done && g.id in told) this.tell({ kind: "goals", title: "goal done!", body: goalText(g), open: g.map ? `/surf/map/${encodeURIComponent(g.map)}` : "/surf" });
       next[g.id] = done;
     }
     if (JSON.stringify(next) !== JSON.stringify(told)) this.#tell("goals", next);
@@ -252,8 +253,8 @@ export class Alerts {
       this.looked = this.now();
       if (!known || ids.length !== known.length) this.#tell("maps", { ids, news: [...news.map((m) => ({ ...m, at: this.now() })), ...(told.news || [])].slice(0, 40) });
       if (!news.length || !this.on("maps")) return;
-      if (news.length > AT_ONCE) return this.tell({ title: `${news.length} new maps on momentum mod`, body: news.map((m) => m.map).join(", ").slice(0, 200), open: "/surf/maps" });
-      for (const m of news) this.tell({ title: `new map: ${m.map}`, body: [m.tier && `tier ${m.tier}`, m.stages ? `${m.stages} stages` : "linear", !m.ranked && "unranked", "momentum mod"].filter(Boolean).join(" · "), open: `/surf/map/${encodeURIComponent(m.map.toLowerCase())}` });
+      if (news.length > AT_ONCE) return this.tell({ kind: "maps", title: `${news.length} new maps on momentum mod`, body: news.map((m) => m.map).join(", ").slice(0, 200), open: "/surf/maps" });
+      for (const m of news) this.tell({ kind: "maps", title: `new map: ${m.map}`, body: [m.tier && `tier ${m.tier}`, m.stages ? `${m.stages} stages` : "linear", !m.ranked && "unranked", "momentum mod"].filter(Boolean).join(" · "), open: `/surf/map/${encodeURIComponent(m.map.toLowerCase())}` });
     })().finally(() => (this.looking = null)));
   }
   // (for a page: not when that was just done)
@@ -269,7 +270,7 @@ export class Alerts {
     if (!days) return;
     this.#tell("streak", { day });
     const { n, today } = streakOf(days, this.now());
-    if (n >= 2 && !today) this.tell({ title: `${n} days in a row so far`, body: "you haven't surfed today yet: one finished map keeps it going", open: "/surf?tonight" });
+    if (n >= 2 && !today) this.tell({ kind: "streak", title: `${n} days in a row so far`, body: "you haven't surfed today yet: one finished map keeps it going", open: "/surf?tonight" });
   }
 
   // ── ksf's servers: maps on my list, and ones I haven't finished in the tiers picked ──
@@ -290,14 +291,14 @@ export class Alerts {
     }
     // (a lot at once, which it is when the app has just started, are one)
     if (todo.length > AT_ONCE) {
-      this.tell({ title: `${todo.length} maps you haven't finished are on ksf's servers`, body: `${todo.slice(0, 4).map((s) => `${s.map} (t${s.tier})`).join(", ")}${todo.length > 4 ? ` and ${todo.length - 4} more` : ""}`, open: "/surf/ksf-maps" });
+      this.tell({ kind: "servers", title: `${todo.length} maps you haven't finished are on ksf's servers`, body: `${todo.slice(0, 4).map((s) => `${s.map} (t${s.tier})`).join(", ")}${todo.length > 4 ? ` and ${todo.length - 4} more` : ""}`, open: "/surf/ksf-maps" });
       todo = [];
     }
     for (const s of [...wanted, ...todo]) {
       told[`${s.address} ${s.map}`] = this.now();
       const left = s.left == null ? null : `about ${Math.max(1, Math.round(s.left / 60))} min left`;
       this.tell({
-        title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf?ksf-map=${encodeURIComponent(s.map)}`,
+        kind: "servers", title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf?ksf-map=${encodeURIComponent(s.map)}`,
         body: `${listed.has(s.map) ? `it's on “${listed.get(s.map)}”` : names.has(s.map) ? "it's on your list" : "you haven't finished it"} · t${s.tier}, ${s.kind}\n${[s.players != null && `${s.players} player${s.players === 1 ? "" : "s"}`, left].filter(Boolean).join(" · ")}`,
       });
     }
