@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.25.1",
+    "date": "2026-12-29",
+    "changes": [
+      "before 1.0: a backup of your stats is made faster. it waited for your beta maps in the slow lane, and now it looks them up along with the rest. when it still takes long, it says why.",
+      "your week, fixed: points you got around the start of the week could count for the wrong one, in this week's target and in the week before."
+    ]
+  },
+  {
     "version": "1.25.0",
     "date": "2026-12-28",
     "changes": [

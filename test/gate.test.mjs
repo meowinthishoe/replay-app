@@ -97,6 +97,21 @@ test("something else used the minute up: waits for the next one and asks again",
   assert.ok(r.clock() - t >= 59000 && r.clock() - t < 63000);
 });
 
+test("what goes last doesn't wait for long once somebody waits for it", async () => {
+  const time = async (hurry) => {
+    const r = rig();
+    r.use(140); // (most of the minute is used up)
+    let done = 0;
+    const all = Promise.all(Array.from({ length: 25 }, (_, i) => r.ask(at(`l${i}`), { priority: "low" }).then(() => done++))), t = r.clock();
+    if (hurry) r.ask.hurry(() => all);
+    await r.run(() => done === 25);
+    return [r.clock() - t, r.refused.length];
+  };
+  const [slow, quick] = [await time(false), await time(true)];
+  assert.ok(quick[0] < 5000 && slow[0] > 20000, `${quick[0]} ms, and ${slow[0]} ms without`);
+  assert.equal(quick[1], 0);
+});
+
 test("each kind of question has its own allowance", async () => {
   assert.equal(kind("https://api.momentum-mod.org/v1/maps/5/leaderboard?take=1"), "v1/maps/*/leaderboard");
   assert.equal(kind("https://api.momentum-mod.org/v1/maps?take=1"), "v1/maps");

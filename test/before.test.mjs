@@ -38,6 +38,7 @@ test("my pbs with a replay: every page of them, once each", async () => {
   const [more, same] = await Promise.all([listed({ me: 7, get, betas: () => b.runs(betas, []) }), b.runs(betas, [])]);
   assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 1, "two at once share the answer");
   assert.deepEqual([same.runs.map((r) => r.map), same.failed, none], [["surf_five", "surf_five"], 1, { 8: 1e9 }]);
+  assert.deepEqual([...same.asked], [5, 6, 8]);
   // nothing on it: left alone for an hour, unless it's one I've finished since
   await b.runs(betas, []);
   assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 1);

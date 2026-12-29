@@ -5,7 +5,8 @@
 // minute to end. What the site's code marks with fetch's own priority: "low" goes last: a player's beta maps can be a hundred
 // questions. It leaves over half of the minute, and then goes on slowly while what a page asks for still has room. (Momentum
 // has a few counters that don't agree, and the lowest is believed: only waiting for a minute with enough left, it would
-// hardly get anywhere.) A "too many requests" waits as long as it says and is asked again. So is, once, what somebody waits
+// hardly get anywhere.) Except while somebody waits for all of it, like a backup of my stats (hurry): then it only goes after
+// the rest. A "too many requests" waits as long as it says and is asked again. So is, once, what somebody waits
 // for when the connection broke off or nothing came back.
 // Those counters are its servers', each with one of its own: one says "none left, 45 seconds" while the next one has nearly
 // all of them. So once the minute seems used up, what's on screen still goes out, one at a time, to whichever server gets
@@ -26,7 +27,7 @@ export function kind(url) {
 export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn, ms) } = {}) {
   const kinds = new Map(); // kind → { front, many, back, low: waiting, left: of this minute, resets: when it ends, lowAt: when the last low one went out,
   // trying: one is out with the minute used up, tryAt: when the next one may, tryWait: how long after a refusal }
-  let active = 0, timer = null, wakes = 0;
+  let active = 0, timer = null, wakes = 0, hurried = 0;
   let recent = []; // when the last second's requests went out
 
   function wake(at) {
@@ -43,11 +44,11 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       let next = null, soonest = Infinity;
       for (const k of kinds.values()) {
         if (t >= k.resets) [k.left, k.resets, k.tryAt, k.tryWait] = [MINUTE, Infinity, 0, 0];
-        const slowly = t - k.lowAt >= SLOWLY, lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP], [k.low, slowly ? KEEP : HALF]];
+        const slowly = t - k.lowAt >= SLOWLY, lines = [[k.front, 0], [k.many, ROOM], [k.back, KEEP], [k.low, hurried ? ROOM : slowly ? KEEP : HALF]];
         if (!lines.some(([line]) => line.length)) continue;
         const first = lines.findIndex(([line, keep]) => line.length && k.left > keep);
         if (first < 0) {
-          soonest = Math.min(soonest, k.low.length && k.left > KEEP ? k.lowAt + SLOWLY : k.resets);
+          soonest = Math.min(soonest, !hurried && k.low.length && k.left > KEEP ? k.lowAt + SLOWLY : k.resets);
           if (!k.front.length || k.trying) continue;
           if (t < k.tryAt) soonest = Math.min(soonest, k.tryAt);
           else next ??= { k, first: lines.length, from: k.front, trying: true };
@@ -115,7 +116,7 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       pump();
     }
   }
-  return (input, init = {}) =>
+  const ask = (input, init = {}) =>
     new Promise((resolve, reject) => {
       const { priority, ...rest } = init;
       const name = kind(input?.url || input), asked = call.getStore(), n = (asked?.get(name) || 0) + 1;
@@ -126,4 +127,15 @@ export function gate(fetch, { now = Date.now, later = (fn, ms) => setTimeout(fn,
       k[line].push({ input, init: rest, resolve, reject, line, tries: 0 });
       pump();
     });
+  // what goes last too, for as long as this takes (also what's in line already: somebody waits for it now)
+  ask.hurry = async (does) => {
+    hurried++;
+    try {
+      pump();
+      return await does();
+    } finally {
+      hurried--;
+    }
+  };
+  return ask;
 }

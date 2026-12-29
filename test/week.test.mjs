@@ -8,7 +8,9 @@ import { KsfNow } from "../src/ksf-now.js";
 import { Mine } from "../src/mine.js";
 import { Ported, fileOf, look, porter, sameAs, unfixed } from "../src/ported.js";
 import { forTwo, tierOf } from "../src/two.js";
-import { gains, moved, span, spans, totalAt, yearGain } from "../src/week.js";
+import { monday } from "../src/hours.js";
+import { progress } from "../src/target.js";
+import { dated, gains, moved, span, spans, totalAt, yearGain } from "../src/week.js";
 
 const DAY = 86400000, settings = (d = {}) => ({ get: (k) => d[k], set: (c) => Object.assign(d, structuredClone(c)), d });
 
@@ -54,6 +56,29 @@ test("my week: what was new in it, next to the week before", () => {
   assert.deepEqual(gains({ history, total: 410 }, now), [260, 50]);
   assert.deepEqual(gains({ history: [], total: 5 }, now), [null, null]);
   assert.deepEqual(moved([{ map: "a", from: "g5", to: "g4", points: 5, mine: true }, { map: "b", from: null, to: "g4", points: 5, mine: true }, { map: "c", from: "g3", to: "g4", points: -5, mine: false }]), [{ map: "a", from: "g5", to: "g4", points: 5 }]);
+});
+
+test("this week's target: points count from monday here, though the days they're saved by end at midnight UTC", () => {
+  const HOUR = DAY / 24, now = new Date(2026, 5, 17, 12).getTime(), start = monday(now);
+  // (100 on each of these: the hour before the week, the hour after, and one long before)
+  const pbs = [start - 9 * DAY, start - HOUR, start + HOUR].map((date) => ({ date, points: 100 }));
+  const history = Array.from({ length: 12 }, (_, i) => Math.floor(now / DAY) - 11 + i).map((d) => [new Date(d * DAY).toISOString().slice(0, 10), pbs.filter((g) => g.date < (d + 1) * DAY).length * 100]);
+  const have = (points) => progress({ kind: "momentum", n: 500 }, { runs: [], points: { momentum: { total: 300, history, dated: points } } }, now).have;
+  assert.equal(have(pbs), 100);
+  // (days nothing was saved on, like when the app wasn't opened)
+  assert.equal(progress({ kind: "momentum", n: 500 }, { runs: [], points: { momentum: { total: 300, history: history.slice(0, 4), dated: pbs } } }, now).have, 100);
+  // the same day by UTC, whatever the time is here: 8:30 pm on a sunday in new york
+  const at = Date.UTC(2026, 5, 15, 4), sunday = Date.UTC(2026, 5, 15, 0, 30), days = [["2026-06-13", 1000], ["2026-06-14", 1000], ["2026-06-15", 1500]];
+  assert.equal(totalAt(days, at, [{ date: sunday, points: 500 }]), 1500);
+  // and early on a monday in sydney, which is a sunday there
+  assert.equal(totalAt([["2026-06-13", 1000], ["2026-06-14", 1500]], Date.UTC(2026, 5, 14, 14), [{ date: Date.UTC(2026, 5, 14, 20), points: 500 }]), 1000);
+});
+
+test("what my newest pbs brought, with when", () => {
+  const p = { gained: { week: { changes: [{ map: "surf_A", points: 5, mine: true }, { map: "surf_b", points: -3, mine: false }, { map: "surf_c", points: 7, mine: true }, { map: "surf_gone", points: 9, mine: true }] } } };
+  const rows = [{ map: "surf_a", date: 1 }, { map: "surf_b", date: 2 }, { map: "surf_C", date: 3 }], recent = [{ map: "surf_c", date: 3, pbGainBy: { mm: { gain: 8 } } }, { map: "surf_d", date: 4, pbGainBy: {} }];
+  assert.deepEqual(dated({ recent, p, rows, sys: "mm" }), [{ date: 1, points: 5 }, { date: 3, points: 8 }]);
+  assert.deepEqual(dated({ p: null, sys: "mm" }), []);
 });
 
 test("my year's points: from january 1, also for the years before", () => {
