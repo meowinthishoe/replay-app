@@ -32,8 +32,13 @@ test("surfport's page, and where its files come from", async () => {
   // (its own list of ksf's maps, for when the mirror is down)
   assert.match(String((await pageFile("/port/ksf.csv"))?.body), /^mapname,sha1,/);
   // (what this app adds to the page hangs on these)
-  for (const part of ['id="download"', 'class="wordmark"', 'id="command"', '<div class="install">']) assert.ok(page.body.includes(part), part);
+  for (const id of ["download", "app-put", "app-in", "app-said", "ported", "ported-list"]) assert.ok(page.body.includes(`id="${id}"`), id);
   assert.match(page.body, /<div class="install">\s*<div><strong>/);
+  // (and the site's code on everything it looks for: the page around it is the app's own)
+  const code = String((await pageFile("/port/app.js")).body);
+  for (const [, id] of code.matchAll(/\bel\("(\w+)"\)/g)) assert.ok(page.body.includes(`id="${id}"`), id);
+  assert.match(page.body, /class="[^"]*\bguide"/);
+  assert.doesNotMatch(page.body + code, /surfport/i);
 });
 
 test("surfport hears how long Momentum wants it to wait", () => {

@@ -117,6 +117,7 @@ test("a ported map with newer zones: told once, updated by its button without a 
   await p.put("surf_k", dir);
   await p.check();
   assert.deepEqual([(await p.view()).n, (await p.view()).news, world.made], [1, [], 0], "what this Surfport made isn't looked at");
+  assert.deepEqual((await p.view()).maps, [{ map: "surf_k", at: world.now }], "all of them are listed");
   // the same zones, made again by a newer one
   Object.assign(world, { by: "p2", now: world.now + 2 * DAY, makes: { surf_k: sameAs(zones(1, 999)) } });
   await p.check();

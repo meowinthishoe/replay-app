@@ -1,6 +1,6 @@
 // The maps ported into Momentum Mod (src/port.js), and whether there's a newer version of one: Momentum has another file or
 // other timer zones for it now, or Surfport makes other zones for ksf's map than it did. Looked at once a day, on this
-// computer; the maps themselves are only downloaded when one is updated. What's found is shown under Surfport's box
+// computer; the maps themselves are only downloaded when one is updated. They're listed under Surfport's box, with what's found
 // (src/ported-page.js), with a notification the first time.
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -130,7 +130,7 @@ export class Ported {
       const x = list.find((x) => x.map === update);
       if (x) this.updating = { map: x.as || x.map, own: x.own, at: this.now() };
     }
-    return { found: !!game, n: maps.length, at: news.at, busy: !!this.busy, news: list.map(({ map, state, own, as }) => ({ map, state, own, as, what: WHAT[state] })) };
+    return { found: !!game, n: maps.length, maps: maps.map(({ map, at = null }) => ({ map, at })), at: news.at, busy: !!this.busy, news: list.map(({ map, state, own, as }) => ({ map, state, own, as, what: WHAT[state] })) };
   }
   // is this one being updated, by a press of its button? (zones somebody made or changed themselves are always asked about)
   may(map) {

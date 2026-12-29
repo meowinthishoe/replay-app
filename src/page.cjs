@@ -91,32 +91,25 @@ if (window === window.top) {
     if (me) ipcRenderer.send("that-is-me", me);
   });
 
-  // Surfport: a finished map goes straight into the game, by itself. The button is for when it couldn't
+  // "port to momentum" (port.html): a finished map goes straight into the game, by itself. The button is for when it couldn't
   if (/^\/port\/?$/.test(location.pathname)) addEventListener("DOMContentLoaded", () => {
-    const zip = document.getElementById("download"), how = document.querySelector(".install strong"), what = document.querySelector(".install .sub"), command = document.getElementById("command");
-    if (!zip || !how || !what || !command) return;
-    document.querySelector(".wordmark").href = "/port";
-    const put = Object.assign(document.createElement("button"), { type: "button", id: "app-put", className: "primary" }), both = Object.assign(document.createElement("div"), { className: "app-get" });
-    const said = document.createElement("p");
-    said.setAttribute("role", "status");
-    zip.replaceWith(both);
-    // (in place of the button, once there's nothing left to press)
-    const there = Object.assign(document.createElement("p"), { id: "app-in", hidden: true, innerHTML: '<svg aria-hidden="true"><use href="#i-check"/></svg>It’s in Momentum Mod' });
-    both.append(put, there, zip, said);
+    const zip = document.getElementById("download"), how = document.querySelector(".install strong"), what = document.querySelector(".install .sub");
+    // (there: in place of the button, once there's nothing left to press)
+    const put = document.getElementById("app-put"), there = document.getElementById("app-in"), said = document.getElementById("app-said");
     const fresh = () => {
-      put.textContent = "Put it in Momentum Mod";
+      put.textContent = "put it in momentum mod";
       put.disabled = put.hidden = false;
       there.hidden = true;
       said.textContent = "";
-      how.textContent = "Not in the game yet";
-      what.textContent = "Press the button, or extract the ZIP into the game folder yourself. Then run this in the console.";
+      how.textContent = "not in the game yet";
+      what.textContent = "press the button, or extract the zip into the game's folder yourself. then run this in the console.";
     };
     fresh();
     // auto: the app does it, nobody pressed the button (then nothing is asked, and nothing of theirs replaced)
     const go = async (auto) => {
       const url = zip.href, now = () => zip.href === url;
       put.disabled = true;
-      put.textContent = "Putting it there…";
+      put.textContent = "putting it there…";
       said.textContent = "";
       let r = await ipcRenderer.invoke("port-start", url, auto).catch((err) => ({ error: err.message }));
       if (r?.ready) {
@@ -129,18 +122,18 @@ if (window === window.top) {
       if (!r?.map) {
         fresh();
         const { map, zones, name } = r?.other || {};
-        if (r?.missing) said.textContent = "Momentum Mod wasn’t found on this computer. Press the button to show where it is.";
+        if (r?.missing) said.textContent = "momentum mod wasn't found on this computer. press the button to show where it is.";
         else if (name) {
-          how.textContent = map ? "Momentum Mod has a different version of this map" : "The map is in the game, with other timer zones";
-          what.textContent = "To play the one you have, open the console in game (~) and run this.";
-          said.textContent = `Your game already has ${map ? `a different ${name}` : `other timer zones for ${name}`}, so nothing was changed. Press the button to replace ${map && zones ? "the map and its zones" : map ? "it" : "them"}.`;
+          how.textContent = map ? "momentum mod has a different version of this map" : "the map is in the game, with other timer zones";
+          what.textContent = "to play the one you have, open the console in game (~) and run this.";
+          said.textContent = `your game already has ${map ? `a different ${name}` : `other timer zones for ${name}`}, so nothing was changed. press the button to replace ${map && zones ? "the map and its zones" : map ? "it" : "them"}.`;
         } else said.textContent = r?.error || "";
         return;
       }
       put.hidden = true;
       there.hidden = false;
-      how.textContent = r.there ? "Momentum Mod already has this map" : r.zones ? "The map and its timer zones are in the game" : "The map is in the game, without timer zones";
-      what.textContent = "Open the console in game (~) and run this.";
+      how.textContent = r.there ? "momentum mod already has this map" : r.zones ? "the map and its timer zones are in the game" : "the map is in the game, without timer zones";
+      what.textContent = "open the console in game (~) and run this.";
     };
     put.addEventListener("click", () => go(false));
     // (a map is ready: the page changes the link)
@@ -148,15 +141,6 @@ if (window === window.top) {
       fresh();
       if (zip.href.startsWith("blob:")) go(true);
     }).observe(zip, { attributes: true, attributeFilter: ["href"] });
-
-    // the page's own words are about a ZIP to unpack
-    const intro = document.querySelector(".intro p"), steps = document.querySelectorAll("#guide ol li");
-    if (intro) intro.replaceChildren("Paste a KSF link or map name. The Momentum Mod map", Object.assign(document.createElement("br"), { className: "wide" }), " and its timer zones go straight into your game.");
-    if (steps.length === 4) {
-      steps[0].textContent = "Paste a KSF link or map name and press Get map. The app puts the map and its timer zones into Momentum Mod’s folder by itself.";
-      steps[1].textContent = "If you already have a different version of that map, the app leaves yours alone until you press the button to replace it.";
-      steps[2].textContent = "If the map lists game assets, make sure those games are installed and mounted in Momentum Mod.";
-    }
   });
 
   // (the replay analyzer has a drop box of its own)

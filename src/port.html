@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>port to momentum · surf</title>
+    <link rel="stylesheet" href="/fonts/jetbrains-mono.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <!-- (the site's own code for its page does the work: every id here is one it looks for, or page.cjs does) -->
+    <script type="module" src="/port/app.js"></script>
+  </head>
+  <body>
+    <main class="wrap surf port">
+      <section class="surf-section">
+        <div class="port-head">
+          <h2 class="heading">port to momentum</h2>
+          <button type="button" class="more guide">[how it works]</button>
+        </div>
+        <p class="surf-all-note">paste a ksf link or a map's name. the map and its timer zones go straight into momentum mod.</p>
+        <form class="lib-filters" id="search" novalidate autocomplete="off">
+          <input class="mm-vs-input" id="url" type="text" maxlength="512" autocapitalize="none" spellcheck="false" placeholder="surf_… or https://ksf.surf/maps/surf_…" aria-label="a ksf link or a map's name" required />
+          <button type="button" class="more" id="clear" hidden>[clear]</button>
+          <button type="submit" class="mm-vs-go" id="submit">get map</button>
+        </form>
+        <p class="surf-all-note port-try" id="examples">or try <button type="button" class="more" data-map="surf_pyzire_retexture">[surf_pyzire_retexture]</button> <button type="button" class="more" data-map="surf_beginner">[surf_beginner]</button> <button type="button" class="more" data-map="surf_kitsune">[surf_kitsune]</button></p>
+        <div class="port-box" id="progress" hidden aria-live="polite">
+          <p class="port-step"><strong id="step"></strong><span class="lib-date" id="bytes"></span></p>
+          <progress id="meter" aria-label="how far it is"></progress>
+          <p class="surf-all-note">big ksf maps can take a minute to unpack.</p>
+        </div>
+        <div class="port-box" id="problem" role="alert" hidden>
+          <strong id="issue"></strong>
+          <p class="surf-all-note" id="reason"></p>
+        </div>
+        <div class="port-box" id="result" role="group" aria-label="your map" hidden>
+          <div class="port-map">
+            <img id="shot" alt="" />
+            <div class="port-about">
+              <a class="lib-map" id="name" target="_blank" rel="noopener noreferrer"></a>
+              <p class="surf-all-note" id="origin"></p>
+              <p class="km-chips"><span class="surf-chip lib-won" id="ready"></span><span class="surf-chip dim" id="version"></span></p>
+              <p class="km-chips" id="stats"></p>
+            </div>
+            <div class="app-get">
+              <button type="button" class="mm-vs-go" id="app-put"></button>
+              <p class="lib-won" id="app-in" hidden>✓ it's in momentum mod</p>
+              <a class="more" id="download">[download the zip · <span id="size"></span>]</a>
+            </div>
+          </div>
+          <p class="port-said" id="app-said" role="status"></p>
+          <div class="install">
+            <div><strong></strong><p class="sub surf-all-note"></p></div>
+            <button type="button" class="surf-chip port-command" id="copy" title="copy it"><code id="command"></code></button>
+          </div>
+          <p class="surf-all-note" id="feedback" role="status"></p>
+          <p class="surf-all-note" id="note" hidden></p>
+          <p class="surf-all-note" id="assets" hidden></p>
+          <details><summary class="more">file details</summary><div id="files"></div></details>
+        </div>
+      </section>
+      <section class="surf-section app-ported" id="ported" hidden>
+        <div class="port-head">
+          <h2 class="heading">maps you ported</h2>
+          <button type="button" class="more" id="ported-again">[check for newer versions]</button>
+        </div>
+        <p class="surf-all-note" id="ported-note" role="status"></p>
+        <div class="lib-filters" id="ported-find" hidden>
+          <input class="mm-vs-input" id="ported-q" type="search" spellcheck="false" autocomplete="off" placeholder="find one of them" aria-label="find a map you ported" />
+        </div>
+        <ul class="surf-list" id="ported-list"></ul>
+        <button type="button" class="more" id="ported-more" hidden></button>
+      </section>
+    </main>
+    <dialog class="port-guide" id="guide" aria-labelledby="guide-title">
+      <div class="port-head">
+        <h2 class="heading" id="guide-title">how it works</h2>
+        <button type="button" class="more" id="close">[close]</button>
+      </div>
+      <ol>
+        <li>paste a ksf link or a map's name and press get map. the app puts the map and its timer zones into momentum mod's folder by itself.</li>
+        <li>if you already have a different version of that map, yours stays until you press the button to replace it.</li>
+        <li>if the map needs another game's files, have that game installed and mounted in momentum mod.</li>
+        <li>in momentum mod, press <kbd>~</kbd> for the console and enter <code id="guideCommand"></code>.</li>
+      </ol>
+      <p class="surf-all-note">a map momentum mod has itself comes from there, with its own zones. it only counts as the same map under another name when its geometry is the same. any other map comes from ksf's mirror, with zones from the triggers its mapper named, or from the ones surf servers share when they fit that exact file: wrldspawn's surf-zones, wayne3288's momentum zones, and surftimer data by Demented Gaming, jonisj, Sayt123, the SurfTimer projects, z4lab and ckSurf. if neither fits, the main route can be estimated from a ksf replay. its boosters get momentum's cooldown fix. playing it on your own doesn't mean your times count on the leaderboards.</p>
+      <a class="more" target="_blank" rel="noopener noreferrer" href="https://docs.momentum-mod.org/guide/map_submission/map_zoning/">[momentum's zoning guide ↗]</a>
+    </dialog>
+  </body>
+</html>

@@ -561,10 +561,12 @@ try {
     JSON.parse(readFileSync(zones, "utf8"));
     // (once more: it's the same one, though its zones were made again)
     await page(`document.getElementById("search").requestSubmit()`);
-    await until("it made again", () => page(`!document.getElementById("result").hidden && document.querySelector(".install strong").textContent === "Momentum Mod already has this map" && !document.getElementById("app-in").hidden`), 120000);
+    await until("it made again", () => page(`!document.getElementById("result").hidden && document.querySelector(".install strong").textContent === "momentum mod already has this map" && !document.getElementById("app-in").hidden`), 120000);
     // (it's looked at for a newer version, and it's the newest)
     await until("the ported map", () => page(`/2 ported maps/.test(document.querySelector(".app-ported p").textContent)`));
-    await page(`document.querySelector(".app-ported .quiet").click()`);
+    const rows = await page(`[...document.querySelectorAll("#ported-list .lib-map")].map((x) => x.textContent).sort().join()`);
+    if (rows !== "surf_beginner,surf_devs_ksf") throw new Error(`the maps I ported are "${rows}"`);
+    await page(`document.getElementById("ported-again").click()`);
     await until("a look for a newer one", () => page(`/up to date/.test(document.querySelector(".app-ported p").textContent)`));
   });
   await step("hidden for a while its page is put away, and comes back where it was", async () => {
