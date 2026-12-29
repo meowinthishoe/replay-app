@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.26.0",
+    "date": "2026-12-29",
+    "changes": [
+      "notifications: pick which ones you see, like new maps, your pbs, or who beat your time, and sort them by newest, oldest or kind. the ones you have already are sorted too.",
+      "notifications: pick how many are kept in the settings, from 50 to 1,000. it's 200 unless you change it."
+    ]
+  },
+  {
     "version": "1.25.1",
     "date": "2026-12-29",
     "changes": [

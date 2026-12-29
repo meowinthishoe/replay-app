@@ -464,6 +464,11 @@ try {
     await until("a tier's maps", () => page(`document.querySelectorAll(".tier[open]").length > 1`));
     await look("played", `document.querySelectorAll("#played-maps li").length > 0 || /nothing yet/.test(document.getElementById("played-note").textContent)`);
     await look("notices", `location.search === "?notifications" && !/looking/.test(document.getElementById("notices-note").textContent)`);
+    await shell.click("#settings");
+    await shell.click("#tab-notifications");
+    if ((await shell.inputValue("#keep-notices")) !== "200") throw new Error("200 notifications aren't what's kept as it comes");
+    await shell.selectOption("#keep-notices", "1000");
+    await until("a thousand kept", () => page(`fetch("/__app/notices", { headers: { "x-app-page": "1" } }).then((r) => r.json()).then((d) => d.keeps === 1000)`));
   });
   await step("a random map, a warm-up, a target for the week, and stars on a map", async () => {
     await nav("tonight");

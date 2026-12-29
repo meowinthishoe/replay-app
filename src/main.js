@@ -28,7 +28,7 @@ import { Look } from "./look.js";
 import { Mine } from "./mine.js";
 import { Moments } from "./moments.js";
 import { SITE } from "./net.js";
-import { Notices } from "./notices.js";
+import { KEEPS, Notices } from "./notices.js";
 import { cleanLook } from "./obs.js";
 import { Overlay } from "./overlay.js";
 import { pageFile, pageOf } from "./pages.js";
@@ -143,7 +143,7 @@ async function start() {
   files = new Files(join(dir, "surf", "files"));
   reports = new Reports({ settings, post: report, version: app.getVersion(), os: `${{ win32: "windows", darwin: "mac" }[process.platform] || process.platform} ${process.getSystemVersion?.() || release()} ${process.arch}`, home: homedir(), changed: () => tellShell() });
   ses = session.fromPartition("persist:surf");
-  notices = new Notices({ file: join(dir, "surf", "notices.json") });
+  notices = new Notices({ file: join(dir, "surf", "notices.json"), most: () => settings.get("keepNotices") });
   weekly = new Weekly({ dir: join(dir, "backups"), make: async () => (page ? backup(settings, await pageKept()) : null) });
   for (const s of [ses, session.defaultSession]) s.setSpellCheckerEnabled(false);
   await ses.protocol.handle("https", answer);
@@ -389,10 +389,10 @@ function tellNotices() {
   unread = !(win?.isVisible() && !win.isMinimized());
   if (!unread) page?.webContents.send("notices");
 }
-async function tell({ title, body, open: to, join, own = false, always = false }) {
+async function tell({ kind, title, body, open: to, join, own = false, always = false }) {
   const quiet = !always && (await keptBack(own));
   if (!always) {
-    notices.add({ title, body, open: to, quiet });
+    notices.add({ kind, title, body, open: to, quiet });
     tellNotices();
   }
   if (quiet) return;
@@ -435,7 +435,7 @@ const recapRows = (run, pb, wr) => {
 };
 // something on the practice list is done (not told about when it was a run from earlier, with the app closed)
 function practiced(x) {
-  if (Date.now() - x.done.at < 3600000) tell({ title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster", own: true });
+  if (Date.now() - x.done.at < 3600000) tell({ kind: "runs", title: `practiced: ${x.map}, ${x.label}`, body: `${clock(x.done.secs)}, ${signed(x.done.secs - x.goal)} on your best before`, open: "/surf?faster", own: true });
 }
 // that map's page is open: again, where it was, unless something on it would be lost (src/rest.js)
 async function pageAfter(map) {
@@ -453,6 +453,7 @@ async function ran(run) {
   if (settings.get("alerts").runs === false) return;
   const d = await recapOf(run.id).catch(() => null), worst = d?.worst && d.rows[d.worst.i];
   tell({
+    kind: d?.isWr || (d?.pb && d.isPb) ? "pbs" : "runs",
     title: `${run.map}${place(run.track)} · ${clock(run.time)}${d?.isWr ? " · the wr!" : d?.pb && d.isPb ? " · new pb" : ""}`,
     body: [
       [d?.vsPb != null && `${signed(d.vsPb)} vs your ${d.isPb ? "old " : ""}pb`, d?.vsWr != null && `${signed(d.vsWr)} vs the wr`].filter(Boolean).join(" · "),
@@ -1124,7 +1125,7 @@ on("settings", async () => ({
   version: app.getVersion(), tray: settings.get("tray"), startSince: settings.get("startSince"), alerts: settings.get("alerts"), serverTiers: settings.get("serverTiers"), serverMaps: settings.get("serverMaps"), me: !!settings.get("me"),
   screenKey: settings.get("screenKey"), keysSay, discord: { on: settings.get("discord"), shows: settings.get("discordShows"), says: discordSays },
   screenGame: settings.get("screenGame"), overlay: { on: settings.get("overlay"), url: overlay.url, error: overlay.error }, obs: cleanLook(settings.get("obs")),
-  quiet: settings.get("quiet"), streak: settings.get("streak"), dayZone: dayZone(), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), reports: settings.get("reports"), backups: await weekly.list(),
+  keepNotices: notices.keeps, quiet: settings.get("quiet"), streak: settings.get("streak"), dayZone: dayZone(), windows: process.platform === "win32", autoBackup: settings.get("autoBackup"), reports: settings.get("reports"), backups: await weekly.list(),
 }));
 on("show-backups", () => shell.openPath(weekly.dir));
 on("used", () => files.size());
@@ -1157,6 +1158,7 @@ on("set", async (changes) => {
     const q = changes.quiet, was = settings.get("quiet");
     settings.set({ quiet: { on: yes(q.on, was.on), from: time(q.from, was.from), to: time(q.to, was.to), game: yes(q.game, was.game) } });
   }
+  if (KEEPS.includes(changes?.keepNotices)) (settings.set({ keepNotices: changes.keepNotices }), tellNotices());
   if (changes?.streak) settings.set({ streak: { on: yes(changes.streak.on, settings.get("streak").on), at: time(changes.streak.at, settings.get("streak").at) } });
   if (isZone(changes?.dayZone)) (settings.set({ dayZone: changes.dayZone }), page?.webContents.send("day"));
   if (typeof changes?.autoBackup === "boolean") settings.set({ autoBackup: changes.autoBackup });

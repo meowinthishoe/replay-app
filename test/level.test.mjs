@@ -58,7 +58,7 @@ test("alerts: somebody I follow gets on ksf, once a visit, and not when I'm ther
   world.page = server(1, "surf_a", [player("STEAM_0:1:2", "bob")]);
   await a.friends();
   await a.friends();
-  assert.deepEqual(said, [{ title: "bob is on ksf", body: "surf_a (t2) on EU · 1 player", open: "/surf?following", join: "1.2.3.4:27001" }]);
+  assert.deepEqual(said, [{ kind: "friends", title: "bob is on ksf", body: "surf_a (t2) on EU · 1 player", open: "/surf?following", join: "1.2.3.4:27001" }]);
   // off it for a moment (the map changed), or on another server
   later(10 * MIN);
   world.page = server(2, "surf_b", [player("STEAM_0:1:2", "bob")]);
@@ -102,8 +102,8 @@ test("alerts: a new record on a map I watch, but not mine, and not the one there
   await a.records();
   await a.records();
   assert.deepEqual(said, [
-    { title: "new record on surf_a", body: "49.500 by new, 0.5 s faster than the one before\nmomentum mod", open: "/surf/map/surf_a" },
-    { title: "new record on surf_a", body: "48.200 by dim, 0.521 s faster than the one before\nksf", open: "/surf?ksf-map=surf_a" },
+    { kind: "records", title: "new record on surf_a", body: "49.500 by new, 0.5 s faster than the one before\nmomentum mod", open: "/surf/map/surf_a" },
+    { kind: "records", title: "new record on surf_a", body: "48.200 by dim, 0.521 s faster than the one before\nksf", open: "/surf?ksf-map=surf_a" },
   ]);
   // mine; one that was taken away; one that couldn't be read
   world.records = { "momentum surf_a": { time: 49, user: 1, name: "me" }, "ksf surf_a": null };

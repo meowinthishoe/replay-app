@@ -30,7 +30,7 @@ test("alerts: a followed player's new pb, once, and not one already seen on the 
   world.rows.momentum.unshift({ game: "momentum", map: "surf_a", time: "40.000", date: T + 5, rank: 12, vs: { time: "41", diff: 1.5 } });
   a.people();
   a.people();
-  assert.deepEqual(said, [{ title: "bob beat your time on surf_a", body: "40.000 · #12 · momentum mod\n1.5 s faster than you", open: "/surf?following" }]);
+  assert.deepEqual(said, [{ kind: "beat", title: "bob beat your time on surf_a", body: "40.000 · #12 · momentum mod\n1.5 s faster than you", open: "/surf?following" }]);
   // many at once are one
   world.rows.ksf = [1, 2, 3, 4].map((n) => ({ game: "ksf", map: `surf_${n}`, time: "1", date: T + 10 + n }));
   a.people();
@@ -131,7 +131,7 @@ test("alerts: a new map on momentum, once, and none for the maps there were at f
   answer = { ids: [1, 2, 3], news: [{ id: 3, map: "surf_c", tier: 4, ranked: true, stages: 6 }] };
   await a.maps();
   assert.deepEqual(a.known, [1, 2]);
-  assert.deepEqual(said, [{ title: "new map: surf_c", body: "tier 4 · 6 stages · momentum mod", open: "/surf/map/surf_c" }]);
+  assert.deepEqual(said, [{ kind: "maps", title: "new map: surf_c", body: "tier 4 · 6 stages · momentum mod", open: "/surf/map/surf_c" }]);
   assert.deepEqual(d.told.maps.news.map((m) => [m.map, m.at]), [["surf_c", T]]);
   // off: it isn't told, but the page about what's new still has it
   d.alerts = { maps: false };
