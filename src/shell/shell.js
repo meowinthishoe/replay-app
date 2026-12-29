@@ -273,6 +273,7 @@ async function drawSettings() {
   drawPages();
   drawAlerts(s);
   drawObs(s);
+  $("keep-notices").value = String(s.keepNotices);
   $("quiet").checked = s.quiet.on;
   $("quiet-from").value = s.quiet.from;
   $("quiet-to").value = s.quiet.to;
@@ -286,8 +287,9 @@ async function drawSettings() {
   $("auto-say").textContent = s.backups.length ? `the last one: ${s.backups[0].slice(12, 22)}` : s.autoBackup ? "the first one is made a few minutes after the app starts" : "";
   $("show-backups").hidden = !s.backups.length;
 }
-// ── quiet hours, days in a row, the weekly backup ──
+// ── how many notifications are kept, quiet hours, days in a row, the weekly backup ──
 for (const [id, change] of Object.entries({
+  "keep-notices": (x) => ({ keepNotices: Number(x.value) }),
   quiet: (x) => ({ quiet: { on: x.checked } }), "quiet-from": (x) => ({ quiet: { from: x.value } }), "quiet-to": (x) => ({ quiet: { to: x.value } }), "quiet-game": (x) => ({ quiet: { game: x.checked } }),
   streak: (x) => ({ streak: { on: x.checked } }), "streak-at": (x) => ({ streak: { at: x.value } }), "auto-backup": (x) => ({ autoBackup: x.checked }),
 })) $(id).addEventListener("change", (ev) => surf.set(change(ev.target)));

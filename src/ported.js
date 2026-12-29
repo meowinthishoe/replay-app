@@ -119,7 +119,7 @@ export class Ported {
     const missed = new Set(found.filter((x) => !x.state).map((x) => x.map)), all = [...news, ...before.maps.filter((x) => missed.has(x.map))];
     const fresh = news.filter((x) => !x.own && !before.told.includes(x.sign));
     this.settings.set({ ported: kept, portedNews: { at: this.now(), maps: all, told: [...before.told.filter((s) => all.some((x) => x.sign === s)), ...fresh.map((x) => x.sign)] } });
-    if (fresh.length && this.settings.get("alerts")?.ports !== false) this.tell({ title: fresh.length === 1 ? `there's a newer ${fresh[0].map}` : `${fresh.length} maps you ported have a newer version`, body: `${fresh.length === 1 ? WHAT[fresh[0].state] : fresh.map((x) => x.map).join(", ").slice(0, 200)}\npress to update`, open: "/port" });
+    if (fresh.length && this.settings.get("alerts")?.ports !== false) this.tell({ kind: "ports", title: fresh.length === 1 ? `there's a newer ${fresh[0].map}` : `${fresh.length} maps you ported have a newer version`, body: `${fresh.length === 1 ? WHAT[fresh[0].state] : fresh.map((x) => x.map).join(", ").slice(0, 200)}\npress to update`, open: "/port" });
   }
   // what to do, if anything → what the page shows
   // check: look now · update: a map, which may be replaced without asking for the next ten minutes

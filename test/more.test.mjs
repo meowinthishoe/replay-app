@@ -11,7 +11,7 @@ import { Following } from "../src/following.js";
 import { byMap, monday, over, pieces, sum } from "../src/hours.js";
 import { needsMe } from "../src/links.js";
 import { Mine } from "../src/mine.js";
-import { Notices } from "../src/notices.js";
+import { Notices, kindOf } from "../src/notices.js";
 import { LOOK, cleanLook } from "../src/obs.js";
 import { pageFile } from "../src/pages.js";
 import { gameOpen, isQuiet, numberOf } from "../src/quiet.js";
@@ -167,7 +167,37 @@ test("notifications are kept, new until they've been looked at", () => {
   assert.deepEqual(n.list.slice(0, 3).map((x) => x.open), [null, "/port?map=surf_a", "/port"]);
   for (let i = 0; i < 250; i++) n.add({ title: String(i) });
   assert.equal(n.list.length, 200);
-  assert.deepEqual(n.view({ clear: true }), { list: [] });
+  assert.deepEqual(n.view({ clear: true }), { list: [], keeps: 200 });
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("notifications: as many are kept as was picked, and each has its kind", () => {
+  const dir = mkdtempSync(join(tmpdir(), "surf-notices-")), file = join(dir, "n.json");
+  let keeps = 1000, now = 0;
+  const n = new Notices({ file, now: () => ++now, most: () => keeps });
+  for (let i = 0; i < 1100; i++) n.add({ kind: "maps", title: String(i) });
+  assert.deepEqual([n.view().list.length, n.view().keeps, new Notices({ file, most: () => keeps }).view().list.length], [1000, 1000, 1000]);
+  // fewer: the others are gone once another one comes, not before
+  keeps = 50;
+  assert.equal(n.view().list.length, 50);
+  keeps = 500;
+  assert.equal(n.view().list.length, 500);
+  keeps = 50;
+  n.add({ title: "x" });
+  keeps = 1000;
+  assert.equal(n.view().list.length, 50);
+  keeps = 7; // (not one there is)
+  assert.equal(n.view().keeps, 200);
+  assert.deepEqual(n.view().list.slice(0, 2).map((x) => x.kind), ["other", "maps"]);
+  // the ones from before they had one
+  for (const [title, open, kind, body] of [
+    ["bob beat your time on surf_a", "/surf?following", "beat"], ["bob: new pb on surf_a", "/surf?following", "people", "50.000 · #3 · ksf\n1 s behind you"], ["5 new pbs", "/surf?following", "people", "by bob"], ["5 new pbs", "/surf?following", "beat", "by bob\n2 of them beat your time"],
+    ["bob is on ksf", "/surf?following", "friends"], ["4 players you follow are on ksf", "/surf?following", "friends"], ["surf_a is on ksf EU", "/surf?ksf-map=surf_a", "servers"], ["5 maps you haven't finished are on ksf's servers", "/surf/ksf-maps", "servers"],
+    ["new map: surf_a", "/surf/map/surf_a", "maps"], ["4 new maps on momentum mod", "/surf/maps", "maps"], ["new record on surf_a", "/surf/map/surf_a", "records"], ["4 new records on maps you watch", "/surf?map-lists", "records"],
+    ["your record on surf_a was beaten", "/surf/map/surf_a", "places"], ["you're out of the top 10 on surf_a", "/surf?ksf", "places"], ["you lost 4 top places", "/surf", "places"], ["goal done!", "/surf", "goals"],
+    ["surf_a · 50.000 · new pb", "/surf?my-replays&recap=1", "pbs"], ["surf_a · 50.000 · the wr!", "/surf?my-replays&recap=1", "pbs"], ["surf_a · 51.000", "/surf?my-replays&recap=1", "runs"], ["practiced: surf_a, stage 2", "/surf?faster", "runs"],
+    ["there's a newer surf_a", "/port", "ports"], ["3 days in a row so far", "/surf?tonight", "streak"], ["hello", null, "other"],
+  ]) assert.equal(kindOf({ title, body, open }), kind, title);
   rmSync(dir, { recursive: true, force: true });
 });
 
