@@ -28,18 +28,45 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-follow-picks[hidden] { display: none; }
 .app-follow-picks button { width: 100%; }
 
-/* Surfport: "put it in Momentum Mod" over its download */
-.app-get { display: grid; gap: 8px; max-width: 250px; }
-.app-get #app-put { font-size: 15px; padding: 0 17px; }
-.app-get #download { min-height: 40px; color: inherit; background: #ffffff0f; font-weight: 550; font-size: 14px; }
-.app-get #size { border-color: #ffffff30; }
-.app-get p { font-size: 13px; color: #ffbd7b; }
-.app-get p:empty { display: none; }
-.app-get #app-in { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; font-size: 15px; font-weight: 580; color: var(--lime); }
-.app-get #app-in svg { width: 18px; height: 18px; stroke-width: 2.6; }
-.app-get :is(#app-put, #app-in)[hidden] { display: none; }
+/* port to momentum (port.html) */
+.port [hidden] { display: none !important; }
+.port-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.port-head .more { margin: 0; }
+.port #search .more { margin: 0; }
+.port-try .more { margin: 0 0 0 6px; }
+.port-box { margin: 14px 0 0; padding: 14px 16px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: 13px; overflow-wrap: anywhere; }
+.port-box .surf-all-note { margin: 4px 0 0; }
+.port-step { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.port-box progress { display: block; width: 100%; height: 6px; margin: 12px 0 8px; accent-color: var(--tint); }
+.port-map { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.port-map img { width: 180px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.port-about { flex: 1; min-width: 220px; }
+.port-about .lib-map { font-size: 16px; }
+.port-about .km-chips { margin: 8px 0 0; }
+#stats span { margin-right: 6px; font-size: 12px; color: var(--muted); }
+/* (what the site's code says there, in the app's small letters. Not the mapper's name, and what's in the files) */
+.port :is(#step, #issue, #reason, #ready, #version, #stats, #note, #assets, #feedback) { text-transform: lowercase; }
+.app-get { display: grid; align-content: start; justify-items: end; gap: 8px; }
+.app-get p { margin: 0; padding: 8px 0; font-weight: 700; }
+.app-get .more { margin: 0; text-decoration: none; }
+.port-said { margin: 12px 0 0; color: #ffbd7b; }
+.port-said:empty, .port #feedback:empty { display: none; }
+.install { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; }
+.port-command { padding: 8px 12px; border: 0; color: var(--text); font: inherit; font-size: 12px; white-space: normal; cursor: pointer; }
+.port-command::after { content: "[copy]"; margin-left: 12px; font-weight: 600; color: var(--muted); }
+.port-command:is(:hover, :focus-visible)::after { color: var(--text); }
+.port code, .port-guide :is(code, kbd) { font-family: inherit; color: var(--text); }
+.port summary { width: fit-content; }
+#files { font-size: 12px; }
+#files :is(code, small) { display: block; }
+#files code { margin-top: 8px; }
+#files small { color: var(--muted); }
+.port-guide { max-width: min(560px, 92%); padding: 18px 20px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 10px; background: #262324; color: var(--text); font-size: 13px; line-height: 1.5; }
+.port-guide::backdrop { background: rgba(0, 0, 0, .6); }
+.port-guide ol { padding-left: 24px; }
+.port-guide li { margin: 8px 0; }
 /* (Windows spins a blue ring over a button that can't be pressed, as if the app hangs: the progress bar says it's busy) */
-:is(#search, .app-get, .app-ported) .primary:disabled { cursor: default; }
+.port .mm-vs-go:disabled { cursor: default; }
 
 /* nobody said who they are: without what would say "mine" (the ranks, filters and links of nobody) */
 [data-app="nobody"] :is(#surf-subtitle, #ksf-error, .surf-tab[data-tab="find"], .mm-vs-two, #ksf-compare-title, .mb-tile-todo, .mb-group[aria-label="mine"], .rv-swap[href^="/replay/"]:not([href$="wr"]), .mp-mine, .mp-ksf) { display: none; }
@@ -230,15 +257,14 @@ html:not([data-part="momentum"], [data-part="mine"], [data-part="parses"]) #ksf 
 .app-listed .more { margin: 0; }
 /* your week (week-page.js) */
 .week-facts small { display: block; margin-top: 2px; font-size: 11px; opacity: .8; }
-/* maps ported with a newer version, on surfport's page (ported-page.js) */
-.app-ported { margin: 28px 0 0; }
-.app-ported > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.app-ported p { margin: 0; }
-.app-ported ul { list-style: none; margin: 12px 0 0; padding: 0; }
-.app-ported li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgb(128 128 128 / .25); }
-.app-ported li span { min-width: 0; overflow-wrap: anywhere; }
-.app-ported small { display: block; margin-top: 2px; font-size: 14px; opacity: .75; }
-.app-ported li .primary { flex: none; }
+/* the maps I ported, under it (ported-page.js) */
+main.surf > .app-ported { margin-top: 32px; }
+.app-ported .lib-map { font-size: 13px; }
+.app-ported .surf-row { min-height: 48px; }
+.app-ported .surf-thumb { align-self: stretch; height: auto; min-height: 48px; }
+.app-ported small { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.app-ported .lib-do { align-items: center; }
+@media (max-width: 620px) { .app-ported .surf-row { grid-template-columns: 72px minmax(0, 1fr); } .app-ported .lib-do { grid-column: 2; margin: 0 0 8px; } }
 /* the map of the day, the tier planner, time played, notifications, who I follow on a map, and tonight's random map (their *-page.js) */
 .day-map { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 12px 0; }
 .day-map img { width: min(320px, 100%); height: auto; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; }

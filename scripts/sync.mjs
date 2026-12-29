@@ -50,7 +50,12 @@ const STAND_INS = {
 // what the app does its own way in the pages: [what the site has, what the app gets instead], each found or the sync stops
 const EDITS = {
   // (Surfport's relay is there to save the site's bandwidth: the app gets Momentum's files by itself, src/port.js)
-  "public/port/app.js": [[/^const RELAY = "[^"]*";$/m, 'const RELAY = "";']],
+  // (and its page is the app's own, src/port.html, which doesn't go by the site's name for it)
+  "public/port/app.js": [
+    [/^const RELAY = "[^"]*";$/m, 'const RELAY = "";'],
+    [/No zones Surfport could check fit this map/, "No zones that could be checked fit this map"],
+    [/Surfport estimated the timer zones from a top run on ksf\.surf and fitted them to this map\./, "The timer zones are estimated from a top run on ksf.surf and fitted to this map."],
+  ],
   // the replay viewer, for src/viewer.js: races between files of my own, and clips of a loop that fit on Discord
   "public/surf-replay.js": [[/^( *)controls\.append\(gear, full, el\("span", "rv-break"\)\);$/m, '$&\n$1if (!framedReplay) dispatchEvent(new CustomEvent("app-replay", { detail: { state, view3d, loop, url, run, total, rate, play, controls, startClip, seek, time: () => t } }));']],
   "public/surf-3d.js": [
