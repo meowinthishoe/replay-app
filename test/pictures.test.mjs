@@ -50,3 +50,23 @@ test("how the site is set up is asked for once a day, and the last answer kept",
   assert.equal((await look.get()).n, 1); // (and not asked again right away)
   assert.equal(asked, 2);
 });
+
+test("the map of the day's picks: a new answer is waited for a moment, and one that's late is told about", async (t) => {
+  const file = join(folder(t), "day.json");
+  let now = 1e12, n = 1, slow = 0, told = 0;
+  const day = new Look({ file, now: () => now, every: 1000, patience: 40, changed: () => told++, ask: async () => {
+    await new Promise((r) => setTimeout(r, slow));
+    return JSON.stringify({ n });
+  } });
+  assert.equal((await day.get()).n, 1);
+  now += 2000;
+  n = 2;
+  assert.equal((await day.get()).n, 2); // (it was there in time)
+  now += 2000;
+  [n, slow] = [3, 150];
+  assert.equal((await day.get()).n, 2);
+  assert.equal(told, 0);
+  await day.busy;
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual([(await day.get()).n, told], [3, 1]);
+});

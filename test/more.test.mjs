@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Alerts } from "../src/alerts.js";
 import { Weekly, backup, readBackup } from "../src/backup.js";
 import { csv, stamp } from "../src/csv.js";
-import { ZONES, dayKey, daysBefore, isZone, mapOfDay, nextDay, randomMap } from "../src/day.js";
+import { ZONES, cleanRules, dayKey, daysBefore, isZone, mapOfDay, nextDay, randomMap } from "../src/day.js";
 import { Following } from "../src/following.js";
 import { byMap, monday, over, pieces, sum } from "../src/hours.js";
 import { needsMe } from "../src/links.js";
@@ -48,6 +48,20 @@ test("map of the day: a day starts at midnight in the time zone that's picked, a
   assert.deepEqual([isZone("UTC"), isZone("here"), isZone("Mars/Base"), isZone(undefined)], [true, true, false, false]);
   // a map added when the date has started somewhere already doesn't change it
   assert.equal(mapOfDay([{ map: "b", ranked: true, added: Date.parse("2026-12-24T12:00:00Z") }], "2026-12-25"), null);
+});
+
+test("map of the day: the tiers and the maps picked on the site", () => {
+  const rules = cleanRules({ tiers: [{ from: "2027-06-01", tiers: [6] }, { from: "2026-12-30", tiers: [1, 2] }, null], picks: { "2026-12-31": "Surf_7", "2027-01-02": "surf_gone", "2027-01-03": 5 } });
+  const on = (day) => mapOfDay(MAPS, day, rules);
+  // (the same ones as the site's dashboard shows: musicsite, scripts/surf-check-map-of-day.mjs)
+  assert.deepEqual(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"].map((d) => on(d).map), ["surf_155", "surf_247", "surf_7", "surf_121", "surf_259"]);
+  // the days before a change keep their map, and nothing picked is any tier
+  assert.equal(on("2026-12-29"), mapOfDay(MAPS, "2026-12-29"));
+  for (let i = 0; i < 100; i++) assert.ok(on(dayKey(Date.parse("2027-01-03") + i * DAY)).tier <= 2);
+  assert.equal(on("2027-06-01").tier, 6);
+  // no map of those tiers: any of them, instead of none
+  assert.ok(mapOfDay(MAPS, "2027-01-01", { tiers: [{ from: "2026-12-30", tiers: [9] }] }));
+  for (const odd of [null, {}, { tiers: "x", picks: null }, []]) assert.equal(mapOfDay(MAPS, "2026-12-29", cleanRules(odd)), mapOfDay(MAPS, "2026-12-29"));
 });
 
 test("a random map: by tier, finished or not, from a list, and not the same twice", () => {

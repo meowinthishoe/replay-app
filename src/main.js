@@ -12,7 +12,7 @@ import { Backend } from "./backend.js";
 import { Before, EVERY, LIMIT } from "./before.js";
 import { LEVELS } from "./challenge.js";
 import { PAGE_KEYS, Weekly, backup, readBackup } from "./backup.js";
-import { isZone } from "./day.js";
+import { cleanRules, isZone } from "./day.js";
 import { APP as DISCORD_APP, Discord, PARTS, activityOf } from "./discord.js";
 import { Files } from "./files.js";
 import { Following, keyOf } from "./following.js";
@@ -74,7 +74,7 @@ app.commandLine.appendSwitch("force_high_performance_gpu");
 app.commandLine.appendSwitch("disable-component-update");
 nativeTheme.themeSource = "dark";
 
-let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null, grab = null, before = null, reports = null;
+let win = null, page = null, ses = null, backend = null, settings = null, files = null, updates = null, following = null, alerts = null, library = null, pictures = null, look = null, dayRules = null, practice = null, mine = null, overlay = null, since = null, lists = null, moments = null, ported = null, notices = null, weekly = null, grab = null, before = null, reports = null;
 let second = null; // the second screen's window
 let ksf = null, discord = null, discordSays = ""; // src/ksf-now.js, src/discord.js, and why it isn't shown there
 let tray = null; // its icon next to the clock
@@ -159,6 +159,13 @@ async function start() {
     const res = await outside(`${SITE}/api/songs?surf=1`);
     if (!res.ok) throw new Error(`the site answered ${res.status}`);
     return res.text();
+  } });
+  dayRules = new Look({ file: join(dir, "surf", "day.json"), every: 5 * 60000, patience: 4000, changed: () => page?.webContents.send("day"), ask: async () => {
+    const res = await outside(`${SITE}/api/songs?surfDay=1`);
+    if (!res.ok) throw new Error(`the site answered ${res.status}`);
+    const { surfDay } = await res.json();
+    if (!surfDay) throw new Error("the site didn't say which map of the day");
+    return JSON.stringify(cleanRules(surfDay));
   } });
   updates = new Updates({ updater: updaterFor({ installed: app.isPackaged && process.platform === "win32" }), changed: () => tellShell() });
   following = new Following({
@@ -705,7 +712,7 @@ async function answer(request) {
       return Response.json(/^[\w.-]{1,64}$/.test(map) ? await backend.job("records", { map: map.toLowerCase() }) : { error: "that isn't a map's name" });
     }
     if (path === "/__app/following") return Response.json(await followed(request.method === "POST" ? JSON.parse(await request.text()) : {}));
-    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10, tracks: () => backend.job("tracks"), challenge: raced, day: () => ({ zone: dayZone() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
+    const own = { faster: (what) => mine.faster(what), diary: (what) => mine.diary(what), year: () => mine.year(), screen: () => mine.screen(), lists: listed, moments: (what) => moments.do(what), risk: atRisk, place: placeOf, predict: predicted, both: onBoth, servers: serversNow, times: timesAt, ported: (what) => ported.view(what), friends: board, warmup: (what) => mine.warmup(what), notices: (what) => notices.view(what), grab: grabbed, before: kept10, tracks: () => backend.job("tracks"), challenge: raced, day: async () => ({ rules: await dayRules.get(), zone: dayZone() }) }[/^\/__app\/(\w+)$/.exec(path)?.[1]];
     if (own) return Response.json(await own(request.method === "POST" ? JSON.parse(await request.text()) : {}));
     const posted = async () => (request.method === "POST" ? JSON.parse(await request.text()) : {});
     if (path === "/__app/replays") return Response.json(await replays(await posted()));
