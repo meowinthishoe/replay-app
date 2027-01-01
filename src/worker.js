@@ -342,7 +342,9 @@ if (role === "maps") {
         }));
         d = { rows: byRisk(found), failed };
       } else {
-        // (my ranks are worked out in the background, which starts when my stats are asked for)
+        // (my ranks are worked out in the background. It goes on here too: the app can have been closed in the middle of it)
+        const whole = all.filled;
+        all.fill();
         const ranks = () => store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = [];
         if (!ranks().length) await all.get(new URLSearchParams()).catch(() => null);
         const saved = ranks(), groups = [];
@@ -353,7 +355,7 @@ if (role === "maps") {
         }
         const { rows, failed } = await behindMe(maps, { get, me: me.id });
         // (pending: they aren't all in yet, so there can be more places)
-        d = { rows: byRisk(rows), failed, groups: byRoom(groups), pending: !!all.working };
+        d = { rows: byRisk(rows), failed, groups: byRoom(groups), pending: !whole };
       }
       const at = Date.now();
       if (!d.failed && !d.pending) store.run([["SET", key, JSON.stringify({ at, d })]]);
