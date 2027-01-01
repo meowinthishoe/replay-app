@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Alerts } from "../src/alerts.js";
-import { Weekly, backup, readBackup } from "../src/backup.js";
+import { PAGE_KEYS, Weekly, backup, readBackup } from "../src/backup.js";
 import { csv, stamp } from "../src/csv.js";
 import { ZONES, cleanRules, dayKey, daysBefore, isZone, mapOfDay, nextDay, randomMap } from "../src/day.js";
 import { Following } from "../src/following.js";
@@ -309,4 +309,14 @@ test("the new pages: their files are there, and which ones need to know who I am
     for (const [, next] of String(file.body).matchAll(/^(?:import|export)\b[^;]*?from "([./][^"]+)"/gm)) await all(new URL(next, `https://x${path}`).pathname, path);
   };
   for (const f of readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith("-page.js"))) await all(`/__app/${f}`, "a page");
+});
+test("what the pages remember is in the backup", () => {
+  const src = new URL("../src/", import.meta.url), seen = [];
+  for (const file of readdirSync(src).filter((f) => f.endsWith("-page.js"))) {
+    const code = readFileSync(new URL(file, src), "utf8");
+    for (const [, name] of code.matchAll(/localStorage\.setItem\((\w+)/g)) seen.push(new RegExp(`\\b${name} = "([^"]+)"`).exec(code)[1]);
+  }
+  assert.ok(seen.length > 8);
+  // (who's followed is in the settings: the site's own list is only a copy of it)
+  assert.deepEqual(seen.filter((k) => k !== "surf-following" && !PAGE_KEYS.includes(k)), []);
 });

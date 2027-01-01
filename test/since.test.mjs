@@ -122,6 +122,13 @@ test("new maps: none the first time, then only the ones that weren't there", asy
   assert.deepEqual(await newMaps({ known: [1, 2], get }), { ids: [1, 2, 3], news: [{ id: 3, map: "surf_c", tier: 4, ranked: true, stages: 2 }] });
 });
 
+test("new maps: a lot at once are told in parts, and one that's on two pages once", async () => {
+  const all = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, name: `surf_${i + 1}`, status: 0 })), get = async (url) => (url.includes("expand=leaderboards") ? { leaderboards: [{ gamemode: 1, style: 0, type: 0, trackType: 0, trackNum: 1, tier: 1 }] } : { totalCount: 25, data: [...all, all[4]] });
+  const one = await newMaps({ known: [1], get }), two = await newMaps({ known: one.ids, get }), three = await newMaps({ known: two.ids, get });
+  assert.deepEqual([one, two, three].map((d) => d.news.length), [20, 4, 0]);
+  assert.deepEqual([...one.news, ...two.news].map((m) => m.id), all.slice(1).map((m) => m.id));
+});
+
 test("the sidebar: pinned at the top, hidden left out, and nothing that isn't a page", () => {
   const nav = cleanNav({ pinned: ["ksf-compare", "nope", "ksf-compare"], hidden: ["ksf-compare", "year", 5] });
   assert.deepEqual(nav, { pinned: ["ksf-compare"], hidden: ["year"] });
