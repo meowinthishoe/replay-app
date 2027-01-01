@@ -84,6 +84,20 @@ test("alerts: a goal that gets done, but not one that was done when it was made"
   assert.equal(goalDone({ kind: "points", value: 8 }, null, { momentum: { points: { total: 1, by: { mm: { total: 9 } } } } }, "mm"), true);
 });
 
+test("alerts: a goal that's made while the others are being looked at is looked at right after", async () => {
+  const { a, d, world } = rig(), ask = a.ask, goal = (id) => ({ id, kind: "time", map: `surf_${id}`, secs: 9 });
+  let go;
+  const held = new Promise((ok) => (go = ok));
+  a.ask = async (path) => (await held, ask(path));
+  world.goals = { surf_a: { pb: null }, surf_b: { pb: null } };
+  a.setGoals({ list: [goal("a")], sys: "mm" });
+  a.setGoals({ list: [goal("a"), goal("b")], sys: "mm" });
+  go();
+  await new Promise((ok) => setTimeout(ok, 20));
+  assert.deepEqual(world.asked, ["/api/surf?goals=surf_a", "/api/surf?goals=surf_a%2Csurf_b"]);
+  assert.deepEqual(d.told.goals, { a: false, b: false });
+});
+
 const row = (x) => `{"serverID":1,"name":"${x.name || "EU"}","ip":"1.2.3.4","port":${x.port || 27015},"map":"${x.map}","isLinear":true,"tier":${x.tier || 1},"cp_count":4,"time_left":${x.left ?? 900},"updated":${T / 1000},"playerCount":3,"private":${!!x.shut},"archived":false,"players":[]}`;
 test("alerts: ksf's servers", async () => {
   const servers = serversIn([{ map: "surf_new" }, { map: "surf_done", port: 2 }, { map: "surf_want", port: 3, tier: 6 }, { map: "surf_hard", port: 4, tier: 5 }, { map: "surf_ending", port: 5, left: 30 }, { map: "surf_vip", port: 6, name: "Expert" }, { map: "surf_shut", port: 7, shut: true }].map(row).join(), T);
@@ -109,6 +123,12 @@ test("alerts: ksf's servers", async () => {
   await many.a.onServers();
   await many.a.onServers();
   assert.deepEqual(many.said.map((s) => [s.title, s.join]), [["5 maps you haven't finished are on ksf's servers", undefined]]);
+  // one that's asked for by name too: the server with more on it
+  const two = rig({ serverMaps: ["surf_want"] });
+  two.world.servers = [["a", 3], ["b", 9]].map(([address, players]) => ({ ...servers[2], address, players }));
+  await two.a.onServers();
+  await two.a.onServers();
+  assert.deepEqual(two.said.map((s) => s.join), ["b"]);
   // nothing picked: ksf isn't even asked
   const off = rig();
   off.a.servers = () => assert.fail("asked");

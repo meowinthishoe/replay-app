@@ -28,10 +28,13 @@ const keep = () => {
 const starsOf = (n) => Object.assign(el("span", "diary-stars", "★".repeat(n)), { title: `${n} of 5 stars` });
 // the filters by what I think of them, once there's a map with stars or tags
 function drawBy() {
-  const tags = [...new Set(maps.flatMap((m) => m.tags))].sort(), box = $("diary-by");
-  box.hidden = !tags.length && !maps.some((m) => m.stars);
-  if (box.hidden) return;
+  const tags = [...new Set(maps.flatMap((m) => m.tags))].sort(), stars = maps.some((m) => m.stars), box = $("diary-by");
+  // (what was picked can be gone, and its box with it)
   if (!tags.includes(tag)) tag = "";
+  if (!stars) atLeast = 0;
+  if (!stars && (order === "stars" || !tags.length)) order = "last";
+  box.hidden = !tags.length && !stars;
+  if (box.hidden) return;
   const pick = (label, options, value, does) => {
     const s = el("select", "mm-vs-input ton-select");
     s.setAttribute("aria-label", label);
@@ -40,8 +43,6 @@ function drawBy() {
     s.addEventListener("change", () => (does(s.value), again()));
     return s;
   };
-  const stars = maps.some((m) => m.stars);
-  if (!stars) atLeast = 0;
   box.replaceChildren(...[stars && pick("stars", [["0", "any stars"], ...[1, 2, 3, 4, 5].map((n) => [String(n), n === 5 ? "★★★★★" : `${"★".repeat(n)} or more`])], String(atLeast), (v) => (atLeast = Number(v))),
     tags.length > 0 && pick("tag", [["", "any tag"], ...tags.map((t) => [t, t])], tag, (v) => (tag = v)), pick("order", [["last", "last played first"], ...(stars ? [["stars", "most stars first"]] : []), ["runs", "most runs first"]], order, (v) => (order = v))].filter(Boolean));
 }

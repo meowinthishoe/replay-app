@@ -139,8 +139,8 @@ export class Following {
   // whoever is known by one of their accounts: the other one (the key is the Steam account's, once that's known)
   async #complete() {
     for (const p of this.people) {
-      const key = keyOf(p);
-      if ((p.steam && p.id != null) || this.looked.has(key)) continue;
+      const key = keyOf(p), here = () => this.people.some((x) => keyOf(x) === key);
+      if ((p.steam && p.id != null) || this.looked.has(key) || !here()) continue;
       const other = await (p.steam ? this.momentumOf(p.steam) : this.steamOf(p.id)).catch(() => undefined);
       const more = p.steam ? { id: id(other) } : { steam: steam64(other) };
       if (more.id == null && !more.steam) {
@@ -148,8 +148,12 @@ export class Following {
         if (p.steam && other !== undefined) this.looked.add(key);
         continue;
       }
+      // (unfollowed meanwhile)
+      if (!here()) continue;
+      const now = keyOf({ ...p, ...more }), twice = this.people.find((x) => keyOf(x) !== key && same(x, { ...p, ...more }));
+      // (followed by each of their accounts, before it was known that they're one player's)
+      if (twice) this.unfollow(keyOf(twice));
       this.#edit(key, more);
-      const now = keyOf({ ...p, ...more });
       if (now !== key) for (const m of [this.cut, this.found]) if (m.has(key)) (m.set(now, m.get(key)), m.delete(key));
     }
   }

@@ -52,20 +52,23 @@ export async function readRecords({ map, me = null, get }) {
   return { map: m.name, records: records.map((r) => ({ ...r, name: players.get(r.user)?.name || `player ${r.user}` })), mine: players.get(me)?.time ?? null, whole: total <= PAGES * PAGE };
 }
 
+const NEWS = 20; // new maps that are looked up at once
 // the surf maps on Momentum's list, and more about the ones that aren't in `known` (their ids; null: nothing to go by yet)
-// → { ids, news: [{ id, map, tier, ranked, stages }] }
+// → { ids: the ones known from now on, news: [{ id, map, tier, ranked, stages }] }
 export async function newMaps({ known = null, get }) {
   const page = (skip) => get(`${API}/maps?gamemode=1&take=${PAGE}&skip=${skip}`), first = await page(0), skips = [];
   for (let skip = PAGE; skip < Math.min(first.totalCount || 0, 3000); skip += PAGE) skips.push(skip);
   // (one that can't be read fails it all: its maps would be new the next time)
   const maps = [first, ...(await Promise.all(skips.map(page)))].flatMap((d) => d.data || []).filter((m) => m?.id && m.name && !m.status);
   if (!maps.length) throw new Error("momentum mod gave no maps");
-  const had = new Set(known || []), fresh = known ? maps.filter((m) => !had.has(m.id)).slice(0, 20) : [];
+  // (a map that's added meanwhile moves the others along: one can be on two pages)
+  const had = new Set(known || []), unknown = known ? [...new Map(maps.filter((m) => !had.has(m.id)).map((m) => [m.id, m])).values()] : [], fresh = unknown.slice(0, NEWS), later = new Set(unknown.slice(NEWS).map((m) => m.id));
   const news = await Promise.all(fresh.map(async (m) => {
     const boards = ((await get(`${API}/maps/${m.id}?expand=leaderboards`)).leaderboards || []).filter((l) => l.gamemode === 1 && l.style === 0 && l.type !== 2), main = boards.find((l) => l.trackType === 0);
     return main && { id: m.id, map: m.name, tier: main.tier ?? null, ranked: main.type === 0, stages: new Set(boards.filter((l) => l.trackType === 1).map((l) => l.trackNum)).size };
   }));
-  return { ids: [...new Set([...(known || []), ...maps.map((m) => m.id)])], news: news.filter(Boolean) };
+  // (the ones there were too many of aren't known yet: they're new the next time)
+  return { ids: [...new Set([...(known || []), ...maps.map((m) => m.id)])].filter((id) => !later.has(id)), news: news.filter(Boolean) };
 }
 
 // ── the records right now, for the maps I watch (src/alerts.js) ──

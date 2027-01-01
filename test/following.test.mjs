@@ -111,3 +111,13 @@ test("the site's pages: goals and random maps are for whoever uses the app", () 
   assert.doesNotMatch(code, /localStorage\.getItem\("ownerPass"\)/);
   assert.match(code, new RegExp(`FOLLOW_MAX = ${MAX};`));
 });
+
+test("following: somebody followed by each of their accounts is one player once that's known", async () => {
+  const two = [{ id: null, steam: steam64(steam(5)), name: "on ksf", seen: { momentum: T, ksf: T } }, { id: 5, steam: null, name: "on momentum", seen: { momentum: T, ksf: T } }];
+  for (const people of [two, [...two].reverse()]) {
+    const { f, data } = rig({ people, momentum: { 5: [run("surf_a", T - DAY)] } });
+    await f.check();
+    assert.deepEqual(data.following.map((p) => [p.id, p.steam]), [[5, steam64(steam(5))]]);
+    assert.deepEqual(f.view().people.map((p) => p.games.find((g) => g.game === "momentum").pbs.map((r) => r.map)), [["surf_a"]]);
+  }
+});

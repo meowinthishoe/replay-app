@@ -109,7 +109,7 @@ if (role === "maps") {
   // (my ranks, a few hundred questions: never ahead of what's clicked, not even the first ones of a batch. src/gate.js)
   const RANKS = { get: () => Infinity, set() {} };
   const all = answers({ store, local, quiet: (path) => background.run(true, () => local(path)), soon: (path) => background.run(false, () => asking.run(RANKS, () => local(path))), site, ...(!me.owner && { standIn }), owner: me.owner, me: me.id, check: async (q, d) => (me.id != null && q.has("recommend") && d.user?.id === me.id ? unfinished.only(d, { again: q.has("again") }) : withDays(d)) });
-  working = () => all.working;
+  working = () => all.working || !!hunting;
   const passOn = ({ status, headers, body }) => ({ status, headers: { "content-type": headers["content-type"] || "application/json; charset=utf-8" }, body });
 
   const get = async (url) => {
@@ -342,7 +342,9 @@ if (role === "maps") {
         }));
         d = { rows: byRisk(found), failed };
       } else {
-        // (my ranks are worked out in the background, which starts when my stats are asked for)
+        // (my ranks are worked out in the background. It goes on here too: the app can have been closed in the middle of it)
+        const whole = all.filled;
+        all.fill();
         const ranks = () => store.run([["HGETALL", `surf:momentum:${me.id}`]])[0].result || [], maps = [];
         if (!ranks().length) await all.get(new URLSearchParams()).catch(() => null);
         const saved = ranks(), groups = [];
@@ -353,7 +355,7 @@ if (role === "maps") {
         }
         const { rows, failed } = await behindMe(maps, { get, me: me.id });
         // (pending: they aren't all in yet, so there can be more places)
-        d = { rows: byRisk(rows), failed, groups: byRoom(groups), pending: !!all.working };
+        d = { rows: byRisk(rows), failed, groups: byRoom(groups), pending: !whole };
       }
       const at = Date.now();
       if (!d.failed && !d.pending) store.run([["SET", key, JSON.stringify({ at, d })]]);

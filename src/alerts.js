@@ -56,6 +56,7 @@ export class Alerts {
   constructor({ settings, following, ask, tops, servers, newMaps, tell, lists = null, online = null, records = null, playedDays = null, now = Date.now }) {
     Object.assign(this, { settings, following, ask, tops, servers, newMaps, tell, lists, online, recordsOn: records, playedDays, now });
     this.busy = new Set();
+    this.redo = new Set(); // what's looked at once more when it's done: it changed meanwhile
     this.looked = -Infinity; // for new maps
   }
   start() {
@@ -84,6 +85,7 @@ export class Alerts {
       this.busy.delete(what);
     }
     if (what === "records" && !how && this.again) await this.watching();
+    if (this.redo.delete(what)) await this.#once(what);
   }
   on(what) {
     return this.settings.get("alerts")?.[what] !== false;
@@ -223,7 +225,8 @@ export class Alerts {
     const goals = { who, sys: /^\w{1,8}$/.test(sys || "") ? sys : "mm", list: ok };
     if (JSON.stringify(goals) === JSON.stringify(this.settings.get("goals"))) return;
     this.settings.set({ goals });
-    this.#once("goals");
+    if (this.busy.has("goals")) this.redo.add("goals");
+    else this.#once("goals");
   }
   // (told: each goal's id → whether it was done the last time. One that's done already when it's first looked at is no news)
   async goals() {
@@ -279,14 +282,15 @@ export class Alerts {
     if (!tiers.length && !names.size) return;
     const told = Object.fromEntries(Object.entries(this.#told("servers")).filter(([, at]) => this.now() - at < AGAIN));
     const fresh = (await this.servers()).filter((s) => joinable(s) && !told[`${s.address} ${s.map}`]);
+    // (one map can be on two servers: the one with more on it)
+    const each = (list) => [...list].sort((a, b) => (b.players || 0) - (a.players || 0)).filter((s, i, all) => all.findIndex((x) => x.map === s.map) === i);
     const wanted = fresh.filter((s) => names.has(s.map)), others = me?.steam ? fresh.filter((s) => !names.has(s.map) && tiers.includes(s.tier)) : [];
     let todo = [];
     if (others.length) {
       const list = (await this.ask(`/api/surf?ksf=${me.steam}&now=1`).catch(() => null))?.maps?.list;
       // (without knowing what's finished, nothing is said about it: asked again in five minutes)
       const done = list && new Set(list.map((m) => m.map));
-      // (one map can be on two servers: the one with more on it)
-      if (done) todo = others.filter((s) => !done.has(s.map)).sort((a, b) => (b.players || 0) - (a.players || 0)).filter((s, i, all) => all.findIndex((x) => x.map === s.map) === i);
+      if (done) todo = each(others.filter((s) => !done.has(s.map)));
       if (done) for (const s of others) if (!done.has(s.map)) told[`${s.address} ${s.map}`] = this.now();
     }
     // (a lot at once, which it is when the app has just started, are one)
@@ -294,8 +298,8 @@ export class Alerts {
       this.tell({ kind: "servers", title: `${todo.length} maps you haven't finished are on ksf's servers`, body: `${todo.slice(0, 4).map((s) => `${s.map} (t${s.tier})`).join(", ")}${todo.length > 4 ? ` and ${todo.length - 4} more` : ""}`, open: "/surf/ksf-maps" });
       todo = [];
     }
-    for (const s of [...wanted, ...todo]) {
-      told[`${s.address} ${s.map}`] = this.now();
+    for (const s of wanted) told[`${s.address} ${s.map}`] = this.now();
+    for (const s of [...each(wanted), ...todo]) {
       const left = s.left == null ? null : `about ${Math.max(1, Math.round(s.left / 60))} min left`;
       this.tell({
         kind: "servers", title: `${s.map} is on ksf ${s.name}`, join: s.address, open: `/surf?ksf-map=${encodeURIComponent(s.map)}`,

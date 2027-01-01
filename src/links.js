@@ -13,6 +13,8 @@ export const playerPath = (who) => `/surf?stats=${seg(who)}&alone`;
 export const isSite = (host) => /^(?:www\.)?ibemeowing\.xyz$/i.test(host);
 // the pages of the site the app has
 export const isAppPath = (path) => /^\/(?:(?:surf|replays?|replayanalyzer)(?:\/|$)|port\/?(?:\?|$))/i.test(path);
+// the same page under the address src/pages.js knows it by: the site has /replays for /replay too, and takes capitals
+const plain = (path) => path.replace(/^\/(?:surf|replays?|replayanalyzer|port)(?=[/?]|$)/i, (s) => s.toLowerCase().replace(/^\/replays$/, "/replay"));
 // a replay (or the analyzer) is open there: its files are in use
 export const isReplay = (path) => /^\/(?:replay\/[^/]|replayanalyzer(?:\/|$))/i.test(path);
 // Surfport (ksf maps for Momentum Mod) has an address of its own on the web: port.ibemeowing.xyz[/maps/surf_x or ?map=x]
@@ -66,9 +68,10 @@ export const needsMe = (path) => {
   if (!q || part !== "momentum") return part === "mine" || part === "compare";
   return ![...q.keys()].some((k) => TOOLS.includes(k) || k === "map" || k === "map-page");
 };
-// a link to a tool → its own page: a ksf tool's says which one it is (its box, once cleared, leaves nothing else in the
+// a link → the address it has here. To a tool, that's its own page: a ksf tool's says which one it is (its box, once cleared, leaves nothing else in the
 // address), and momentum's tools, which are under my stats, are on their own when nobody said who they are
-export function placed(path, somebody = true) {
+export function placed(link, somebody = true) {
+  const path = plain(link);
   const q = surfQuery(path), part = partOf(path);
   if (!q) return path;
   if (part !== "momentum") return q.has("ksf") ? path : `${path}&ksf=${part}`;
@@ -91,7 +94,7 @@ export function destination(typed, maps = []) {
   }
   if (url) {
     const host = url.hostname.toLowerCase(), path = url.pathname;
-    if (isSite(host)) return isAppPath(path) ? { path: path.replace(/^\/replays(?=\/|$)/i, "/replay") + url.search } : { open: url.href };
+    if (isSite(host)) return isAppPath(path) ? { path: plain(path) + url.search } : { open: url.href };
     if (isPort(host)) return { path: portPath(url) };
     if (host === "cdn.momentum-mod.org") {
       const run = /^\/runs\/([0-9a-f]{40})$/i.exec(path);

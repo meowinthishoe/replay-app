@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.28.2",
+    "date": "2027-01-01",
+    "changes": [
+      "new maps: when more than 20 came out since the app last looked, the ones after that were never told about. they come with the next look now.",
+      "goals: one you set while the app was already looking at the others could be done without a notification. it's looked at right away now.",
+      "ksf servers: a map on your list that's on two servers is one notification now, for the server with more players.",
+      "links to a replay on the site that start with /replays open in the app now, and didn't before.",
+      "bonus hunter: looking up your maps goes on when you leave the page, where it could stop after a few minutes.",
+      "backups: which game places at risk was on, and whether your year was by pbs or by runs, are saved too now.",
+      "places at risk: when the app was closed while your ranks were still being worked out, it showed the ones it had as if that was all of them. it says so now, and goes on with the rest. it also doesn't say they're still being worked out any more when they're all in.",
+      "map diary: when you took the last stars or tags away while the list was filtered by them, it stayed empty with no way to change the filter.",
+      "following: somebody you follow by both their steam and their momentum account isn't on the list twice any more once it's known that it's one player."
+    ]
+  },
+  {
     "version": "1.28.1",
     "date": "2026-12-29",
     "changes": [

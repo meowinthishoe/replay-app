@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { destination, isOwnRun, linkFor, needsMe, partOf, placed, suggest, withPlayer, ksfMapPage } from "../src/links.js";
+import { pageOf } from "../src/pages.js";
 
 const MAPS = ["surf_sofia", "surf_surreal", "surf_kitsune", "surf_kitsune2", "surf_aircontrol_ksf", "slide_kzbr_hasty2"];
 const HASH = "dbfff54b875d4d6ddec2b478651a21c16ab4ea69";
@@ -75,6 +76,8 @@ test("/surf's pages: which one it is, whether it's about me, and tools on a page
   assert.equal(placed("/surf?stats=bob", false), "/surf?stats=bob&alone");
   assert.equal(placed("/surf?stats=bob&alone", false), "/surf?stats=bob&alone");
   assert.equal(placed("/surf/maps?q=x", false), "/surf/maps?q=x");
+  // (an address the site has too, but src/pages.js doesn't know)
+  for (const [link, path] of [["/replays/surf_x?t=4", "/replay/surf_x?t=4"], ["/Replays", "/replay"], ["/Replay/surf_X", "/replay/surf_X"], ["/surf/replays/surf_x", "/surf/replays/surf_x"], ["/replayanalyzer/surf_x", "/replayanalyzer/surf_x"]]) assert.deepEqual([placed(link), !!pageOf(placed(link).split("?")[0])], [path, true], link);
 });
 
 test("suggestions: a typo still finds the map, and a player's name isn't taken for one", () => {
