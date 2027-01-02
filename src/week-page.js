@@ -136,4 +136,5 @@ async function start() {
   }
   draw();
 }
-start().catch((err) => ($("week-note").textContent = `couldn't add it up right now :( ${err.message}`));
+const go = () => start().catch((err) => $("week-note").replaceChildren(`couldn't add it up right now :( ${err.message} `, button("more", "[try again]", go)));
+go();

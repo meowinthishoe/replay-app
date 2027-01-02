@@ -41,7 +41,7 @@ async function show() {
   try {
     d = await FROM[on](p);
   } catch (err) {
-    return void (mine === turn && ($("rivals-note").textContent = `couldn't compare you :( ${err.message}`));
+    return void (mine === turn && ($("rivals-note").replaceChildren(`couldn't compare you :( ${err.message} `, button("more", "[try again]", show))));
   }
   if (mine !== turn) return;
   if (d.matches) {
@@ -75,13 +75,6 @@ function before() {
     return null;
   }
 }
-const following = await ask("/__app/following").catch(none), people = (following?.people || []).map((p) => ({ key: p.key, name: p.name, momentum: p.id ?? null, ksf: p.steam ?? null }));
-choices($("rivals-who"), people.map((p) => [p.key, p.name]), null, (key) => pick(people.find((p) => p.key === key)));
-people.forEach((p, i) => ($("rivals-who").children[i].dataset.key = p.key));
-const last = before();
-if (last?.p) pick(people.find((p) => p.key === last.p.key) || last.p, last.game);
-else if (!following) $("rivals-note").textContent = "couldn't get who you follow right now, but you can put anyone in";
-else if (!people.length) $("rivals-note").append("the players you follow show up here. ", link("", "follow someone", "/surf?following"), ", or put anyone in");
 $("rivals-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const q = $("rivals-q").value.trim();
@@ -89,3 +82,11 @@ $("rivals-form").addEventListener("submit", (ev) => {
   // (a name is looked up on the game that's picked: both know their own players)
   pick({ name: q, momentum: q, ksf: q });
 });
+const following = await ask("/__app/following").catch(none), people = (following?.people || []).map((p) => ({ key: p.key, name: p.name, momentum: p.id ?? null, ksf: p.steam ?? null }));
+choices($("rivals-who"), people.map((p) => [p.key, p.name]), null, (key) => pick(people.find((p) => p.key === key)));
+people.forEach((p, i) => ($("rivals-who").children[i].dataset.key = p.key));
+// (somebody was put in while the list came in: that goes on)
+const last = who ? null : before();
+if (last?.p) pick(people.find((p) => p.key === last.p.key) || last.p, last.game);
+else if (!who && !following) $("rivals-note").textContent = "couldn't get who you follow right now, but you can put anyone in";
+else if (!who && !people.length) $("rivals-note").append("the players you follow show up here. ", link("", "follow someone", "/surf?following"), ", or put anyone in");

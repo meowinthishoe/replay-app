@@ -1,6 +1,6 @@
 // My milestones (/surf?milestones): what I've reached and when, and what's next. Worked out in src/milestones.js from every run
 // Momentum Mod has of mine.
-import { $, ask, el, fmt, many, mapLink, none } from "/__app/kit.js";
+import { $, ask, button, el, fmt, many, mapLink, none } from "/__app/kit.js";
 import { milestones } from "/__app/milestones.js";
 import { SYS, SYS_NAME } from "/__app/pbs.js";
 
@@ -25,4 +25,5 @@ async function start() {
   $("miles-note").append(". looking for your tiers, places and points…");
   draw(d, ...(await more));
 }
-start().catch((err) => ($("miles-note").textContent = `couldn't look at your runs right now :( ${err.message}`));
+const go = () => start().catch((err) => $("miles-note").replaceChildren(`couldn't look at your runs right now :( ${err.message} `, button("more", "[try again]", go)));
+go();

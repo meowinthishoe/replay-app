@@ -1,6 +1,6 @@
 // My year (/surf?year): a square for every day, what happened in it, and a picture of it to share. Every run Momentum
 // Mod has of mine, the replays in the folder and ksf's pbs; worked out in src/session.js yearOf.
-import { $, INK, ask, board, choices, clock, el, fmt, many, none, numbersOn, pressOn, sharing, stored } from "/__app/kit.js";
+import { $, INK, ask, board, button, choices, clock, el, fmt, many, none, numbersOn, pressOn, sharing, stored } from "/__app/kit.js";
 import { pointsIn } from "/__app/pace.js";
 import { SYS, SYSTEMS, SYS_NAMES, ksfRecords, nextSys, pickGame, pickSys, sumsFrom, sysSwitch } from "/__app/pbs.js";
 import { dayOf, streakOf, yearOf, yearsOf } from "/__app/session.js";
@@ -183,4 +183,5 @@ async function start() {
   asked = true;
   draw();
 }
-start().catch((err) => ($("year-note").textContent = `couldn't add it up right now :( ${err.message}`));
+const go = () => start().catch((err) => $("year-note").replaceChildren(`couldn't add it up right now :( ${err.message} `, button("more", "[try again]", go)));
+go();
