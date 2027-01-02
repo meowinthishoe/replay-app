@@ -323,7 +323,7 @@ try {
     await until("the milestones", () => page(`document.querySelectorAll("#miles li").length > 10 && !/looking/.test(document.querySelector("#miles-note").textContent)`), 120000);
     await fine("milestones");
     await nav("hunter");
-    await until("the bonuses", () => page(`document.querySelectorAll("#hunt li").length > 10 && !/looking/.test(document.querySelector("#hunt-note").textContent)`), 240000);
+    await until("the bonuses", () => page(`document.querySelectorAll("#hunt li").length > 10 && !/looking|couldn't/.test(document.querySelector("#hunt-note").textContent)`), 240000);
     await fine("hunter");
     await nav("challenge");
     await until("the page", () => page(`document.querySelectorAll("#chal-level button").length === 3`));
@@ -630,6 +630,9 @@ try {
 } catch (err) {
   failed = err;
   await shoot("failed").catch(() => {});
+  // (what the page says: the picture takes a download)
+  const said = await page(`location.pathname + location.search + "\\n" + document.querySelector("main")?.innerText`).catch(() => "");
+  console.error(`the page then: ${String(said).slice(0, 1200)}`);
 }
 await app.close().catch(() => {});
 rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

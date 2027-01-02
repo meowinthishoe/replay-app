@@ -2,7 +2,7 @@
 import { $, ask, chip, choices, el, fmt, many, mapLink, part, toList } from "/__app/kit.js";
 import { ORDERS, prey } from "/__app/hunter.js";
 
-const SHOWN = 30, SOON = 4000;
+const SHOWN = 30, SOON = 4000, AGAIN = 60000; // (ms. AGAIN: the longest it waits after one that failed)
 const pick = { kind: "all", sort: "value", tier: Infinity, q: "" };
 let rows = [], left = 0, maps = 0;
 
@@ -22,7 +22,7 @@ function draw() {
   ].filter(Boolean).join(". ");
   part($("hunt"), $("hunt-more"), list, row, SHOWN, 100);
 }
-let last = "";
+let last = "", wait = SOON;
 async function look() {
   const d = await ask("/__app/tracks");
   rows = prey(d.maps, new Set(d.done), d.levels);
@@ -30,13 +30,20 @@ async function look() {
   const now = `${rows.length} ${left} ${maps}`;
   if (now !== last) draw(); // (else the list stays where it is)
   last = now;
-  if (left) setTimeout(() => look().catch(failed), SOON);
+  wait = SOON;
+  if (left) setTimeout(go, SOON);
 }
-const failed = (err) => ($("hunt-note").textContent = `couldn't look at your maps right now :( ${err.message}`);
+// (no answer: what's there stays, and it asks again by itself, a bit later each time)
+const go = () => look().catch((err) => {
+  $("hunt-note").textContent = `couldn't look at ${rows.length ? "the rest of your maps" : "your maps"} right now :( ${err.message}. it tries again by itself`;
+  last = "";
+  setTimeout(go, wait);
+  wait = Math.min(AGAIN, wait * 2);
+});
 choices($("hunt-kind"), [["all", "both"], ["bonus", "bonuses"], ["stage", "stages"]], pick.kind, (k) => ((pick.kind = k), draw()));
 choices($("hunt-sort"), [["value", "best value"], ["points", "most points"], ["easy", "easiest"]], pick.sort, (k) => ((pick.sort = k), draw()));
 $("hunt-tier").append(new Option("any tier", "Infinity"), ...[1, 2, 3, 4, 5, 6, 7].map((t) => new Option(`tier ${t}`, t)));
 $("hunt-tier").addEventListener("change", (ev) => ((pick.tier = Number(ev.target.value)), draw()));
 $("hunt-q").addEventListener("input", (ev) => ((pick.q = ev.target.value.trim().toLowerCase()), draw()));
 $("hunt-filters").addEventListener("submit", (ev) => ev.preventDefault());
-look().catch(failed);
+go();
