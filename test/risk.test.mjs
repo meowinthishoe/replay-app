@@ -9,7 +9,14 @@ import { join } from "node:path";
 import { Store } from "../src/store.js";
 
 const dir = mkdtempSync(join(tmpdir(), "surf-risk-")), file = join(dir, "surf-7.db");
-after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+after(() => {
+  // (Windows deletes nothing that's open, and src/worker.js has its store open for as long as it's there: it stays in the temp folder then)
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (err) {
+    if (process.platform !== "win32") throw err;
+  }
+});
 const entry = (i, rank) => [String(i), JSON.stringify({ mapID: i, name: `surf_${i}`, tier: 1, rank, total: 100, time: 40, checked: 1 })];
 
 test("places at risk: the app was closed while my ranks were worked out: it says so, goes on with them, and doesn't keep it", async () => {
