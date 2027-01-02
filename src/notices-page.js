@@ -1,5 +1,5 @@
 // The notifications there were (/surf?notifications), with the ones that were kept back (src/notices.js).
-import { $, ask, chip, choices, day, el, fmt, link, many, part, stored } from "/__app/kit.js";
+import { $, ask, button, chip, choices, day, el, fmt, link, many, part, stored } from "/__app/kit.js";
 
 const SHOWN = 50, MORE = 50, KEPT = "app-notices";
 // what they're about, in the order they're in by kind. The third: other kinds that are among these
@@ -52,7 +52,7 @@ function draw(d) {
   rows(Math.max(SHOWN, $("notices").children.length));
   $("notices-clear").hidden = !all.length;
 }
-const look = (what) => ask("/__app/notices", what).then(draw, (err) => ($("notices-note").textContent = `couldn't read them :( ${err.message}`));
+const look = (what) => ask("/__app/notices", what).then(draw, (err) => $("notices-note").replaceChildren(`couldn't read them :( ${err.message} `, button("more", "[try again]", () => look(what))));
 choices($("notices-sort"), SORTS, pick.sort, (k) => picked({ sort: k }));
 $("notices-clear").addEventListener("click", () => look({ clear: true }));
 addEventListener("app-notices", () => look());

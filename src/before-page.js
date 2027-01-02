@@ -207,8 +207,10 @@ const look = () => ask("/__app/replays", {}).then((r) => ((replays = r.runs), d 
 addEventListener("app-replays", look);
 grabBox($("grab"));
 // (one that was started before this page was opened: it says so, and shows it once it's there)
-load().then(async ({ doing }) => {
+const start = () => load().then(async ({ doing }) => {
+  $("before-say").textContent = "";
   await pick(list[0]?.name || null);
   if (doing) await does({ wait: true }, `${doing.what === "auto" ? "one is being made by itself" : doing.update ? "a backup is still being updated" : "a backup is still being made"}: asking momentum mod for your stats… this can take a minute or two`, doing.update ? "it's up to date" : "saved on this computer");
-}, (err) => ($("before-say").textContent = `couldn't look for them :( ${err.message}`));
+}, (err) => $("before-say").replaceChildren(`couldn't look for them :( ${err.message} `, button("more", "[try again]", start)));
+start();
 look();

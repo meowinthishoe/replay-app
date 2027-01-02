@@ -212,13 +212,17 @@ async function showSession(both, name) {
   if (had) $("session-sys")?.focus({ preventScroll: true });
 }
 
-const d = await ask("/__app/tonight").catch((err) => ({ runs: [], failed: err }));
-list = d.list || null;
+async function start() {
+  const d = await ask("/__app/tonight").catch((err) => ({ runs: [], failed: err }));
+  // (one that was made while this came in stays)
+  list ??= d.list || null;
+  if (!$("list-new").disabled) drawList();
+  await (d.failed ? Promise.reject(d.failed) : drawSession(d.runs, d.name)).catch((err) => $("session-note").replaceChildren(`couldn't add it up right now :( ${err.message} `, button("more", "[try again]", start)));
+}
 drawFrom();
-drawList();
 random(lists);
 warmup();
-(d.failed ? Promise.reject(d.failed) : drawSession(d.runs, d.name)).catch((err) => ($("session-note").textContent = `couldn't add it up right now :( ${err.message}`));
+start();
 addEventListener("app-replays", async () => {
   const again = await ask("/__app/tonight").catch(none);
   if (again) drawSession(again.runs, again.name).catch(none);
