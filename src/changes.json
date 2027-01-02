@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.28.4",
+    "date": "2027-01-02",
+    "changes": [
+      "before 1.0: a backup couldn't be made when one of your beta maps had been hidden on momentum mod since. it works now.",
+      "ksf servers: a map you finish while the page is open shows as finished after a few minutes, and your times come back by themselves when they couldn't be read at first.",
+      "tonight: a list you made while the page was still loading could be swapped for the one from before.",
+      "tonight, before 1.0 and notifications have a “try again” when something couldn't be read."
+    ]
+  },
+  {
     "version": "1.28.3",
     "date": "2027-01-02",
     "changes": [

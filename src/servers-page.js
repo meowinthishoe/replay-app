@@ -63,24 +63,35 @@ async function look() {
   }
 }
 look();
-setInterval(() => document.visibilityState === "visible" && look(), EVERY);
+setInterval(() => document.visibilityState === "visible" && (look(), times()), EVERY);
 setInterval(() => list.length && document.visibilityState === "visible" && draw(), 15000);
 portable().then((f) => ((can = f), f && list.length && draw()));
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && Date.now() - at > EVERY && look());
-if (app !== "nobody") {
-  const both = ask("/__app/both", { game: "ksf" }).catch(none), d = await ksfRecords();
+// my times on both: looked at again while the page is open (a map can be finished meanwhile), or sooner when they couldn't be read
+const AGAIN = 300000;
+let both = null, next = 0, tries = 0, reading = false;
+async function times() {
+  if (app === "nobody" || reading || Date.now() < next) return;
+  reading = true;
+  both ??= ask("/__app/both", { game: "ksf" }).catch(none);
+  const d = await ksfRecords();
   if (d) {
+    if (!mine) choices($("servers-show"), [["all", "all"], ["new", "maps i haven't finished"]], show, (k) => ((show = k), draw()));
     mine = new Map(d.maps.filter((m) => m.time).map((m) => [m.map.toLowerCase(), m]));
-    choices($("servers-show"), [["all", "all"], ["new", "maps i haven't finished"]], show, (k) => ((show = k), draw()));
     if (list.length) draw();
-    // (my Momentum times can take longer: what ksf says doesn't wait for them)
-    const b = await both;
-    if (b?.rows) {
-      const all = placesThere(b.rows, d, { groupEnd, groupEnds });
-      momentum = new Map(all.map((x) => [x.map.toLowerCase(), x]));
-      todo = all.filter((x) => !x.done);
-      if (list.length) draw();
-      else drawTodo();
-    }
   }
+  // (my Momentum times can take longer: what ksf says doesn't wait for them)
+  const b = await both;
+  if (d && b?.rows) {
+    const all = placesThere(b.rows, d, { groupEnd, groupEnds });
+    momentum = new Map(all.map((x) => [x.map.toLowerCase(), x]));
+    todo = all.filter((x) => !x.done);
+    if (list.length) draw();
+    else drawTodo();
+  }
+  both = null;
+  tries = d && b?.rows ? 0 : tries + 1;
+  next = Date.now() + (tries ? Math.min(AGAIN, 50000 * 2 ** (tries - 1)) : AGAIN);
+  reading = false;
 }
+times();
