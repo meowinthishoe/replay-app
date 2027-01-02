@@ -28,8 +28,9 @@ function row(r, name) {
     r.me && r.them && el("b", w === "them" ? "lib-lost" : "lib-won", signed(r.me.time - r.them.time)));
 }
 async function show() {
-  const mine = ++turn, p = them(), { level } = kept;
+  const p = them(), { level } = kept;
   if (!p) return;
+  const mine = ++turn;
   if (!$("chal").children.length) say("looking at the week's times…");
   const d = await ask("/__app/challenge", { id: p.id, level }).catch((err) => ({ failed: err.message }));
   if (mine !== turn) return;
@@ -54,7 +55,7 @@ async function show() {
 }
 function draw() {
   choices($("chal-who"), all().map((p) => [p.id, p.name]), kept.at, (id) => against(all().find((p) => p.id === id)));
-  if (!them()) say(all().length ? "pick who it's against" : "the players you follow show up here. or put anyone in");
+  if (!them() && !turn) say(all().length ? "pick who it's against" : "the players you follow show up here. or put anyone in");
 }
 function against({ id, name }) {
   if (!people.some((p) => p.id === id)) kept.friends = [{ id, name }, ...kept.friends.filter((f) => f.id !== id)].slice(0, KEPT);
@@ -66,8 +67,9 @@ function against({ id, name }) {
 }
 $("chal-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const q = $("chal-q").value.trim(), mine = ++turn;
+  const q = $("chal-q").value.trim();
   if (!q) return $("chal-q").focus();
+  const mine = ++turn;
   $("chal").replaceChildren();
   say(`looking for ${q}…`);
   const d = await ask("/__app/challenge", { find: q }).catch((err) => ({ failed: err.message }));
@@ -89,4 +91,5 @@ choices($("chal-level"), Object.entries(LEVELS).map(([k, tiers]) => [k, `${k}: $
 addEventListener("app-replays", () => them() && show());
 people = ((await ask("/__app/following").catch(none))?.people || []).filter((p) => Number.isInteger(p.id)).map((p) => ({ id: p.id, name: p.name }));
 draw();
-show();
+// (somebody was looked for while the list came in: that goes on)
+if (!turn) show();
