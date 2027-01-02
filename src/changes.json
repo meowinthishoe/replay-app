@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.28.3",
+    "date": "2027-01-02",
+    "changes": [
+      "challenge a friend: somebody you searched for right after opening the page wasn't looked up when the players you follow took a moment to come in.",
+      "rivals: somebody you put in right after opening the page took you to your stats instead. it compares you with them now.",
+      "rivals, a map's page on ksf, my week, my year, time played and milestones have a “try again” when something couldn't be read."
+    ]
+  },
+  {
     "version": "1.28.2",
     "date": "2027-01-01",
     "changes": [

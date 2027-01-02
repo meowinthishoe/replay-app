@@ -1,7 +1,7 @@
 // Time played (/surf?time-played): by week or month, and by map, from the runs I finished (src/hours.js), next to what the
 // two games say themselves.
 import { byMap, over, pieces, sum } from "/__app/hours.js";
-import { $, ask, choices, el, fmt, many, mapLink, none } from "/__app/kit.js";
+import { $, ask, button, choices, el, fmt, many, mapLink, none } from "/__app/kit.js";
 import { long } from "/__app/session.js";
 
 const DAY = 86400000, SHOWN = 20, WHEN = [["all", "all of it", Infinity], ["month", "last 30 days", 30 * DAY], ["week", "last 7 days", 7 * DAY]];
@@ -36,4 +36,5 @@ async function start() {
   drawMaps();
 }
 $("played-more").addEventListener("click", () => ((shown += 50), drawMaps()));
-start().catch((err) => ($("played-note").textContent = `couldn't add it up right now :( ${err.message}`));
+const go = () => start().catch((err) => $("played-note").replaceChildren(`couldn't add it up right now :( ${err.message} `, button("more", "[try again]", go)));
+go();

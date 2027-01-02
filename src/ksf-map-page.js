@@ -1,7 +1,7 @@
 // One map on ksf (/surf?ksf-map=surf_x): what a press on a ksf map opens, so nobody has to leave the app for it. My time there
 // and on Momentum Mod, the group times, the top 10 with their replays, and Surfport for a map Momentum doesn't have.
 import { around, placesThere } from "/__app/both.js";
-import { $, ask, chip, clock, day, el, fmt, link, many, mapLink, none, toList } from "/__app/kit.js";
+import { $, ask, button, chip, clock, day, el, fmt, link, many, mapLink, none, toList } from "/__app/kit.js";
 import { momentumMaps, nameThere, portLink, portable } from "/__app/ksf-maps-page.js";
 import { ksfRecords } from "/__app/pbs.js";
 import { groupEnd, groupEnds } from "/surf-ksf.js";
@@ -57,7 +57,7 @@ async function show() {
     b = await ask(`/api/surf?ksf-board=${encodeURIComponent(map)}`).catch((err) => void (failed = err));
     if (b) break;
   }
-  if (!b) return void ($("km-note").textContent = `couldn't load its times from ksf right now :( ${failed.message}`);
+  if (!b) return void $("km-note").replaceChildren(`couldn't load its times from ksf right now :( ${failed.message} `, button("more", "[try again]", () => location.reload()));
   const known = { wr: b.rows[0]?.time ?? null, r10: b.rows[9]?.time ?? null, fin: b.finishers };
   $("km-note").textContent = "on ksf";
   $("km").hidden = false;
