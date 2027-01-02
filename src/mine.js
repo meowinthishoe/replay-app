@@ -12,6 +12,7 @@ import { warmUp } from "./warmup.js";
 const MAP = /^[\w.-]{1,64}$/, NOTE = 4000, NOTES = 1000, TAGS = 10;
 const MINUTE = 60000, GROUPS_AGAIN = 30 * MINUTE;
 const AT_ONCE = 10, RECAP_AGAIN = 5 * 60000; // when the record or my pb couldn't be read for the last run's
+const RECAP_WAIT = 1500; // the second screen shows the run without them when they take longer
 const thin = ({ id, map, time, date, track }) => ({ id, map, time, date, track });
 
 export class Mine {
@@ -179,11 +180,13 @@ export class Mine {
       this.played = { key, s, better: s ? runs.filter((r) => r.date >= s.from && (this.library.before(r)?.time ?? 0) > r.time) : [] };
     }
     const { s, better } = this.played, on = isTonight(s, now);
-    if (last && on && (this.recap?.key !== key || (this.recap.d?.vsWr == null && !this.recap.d?.isWr && now - this.recap.at > RECAP_AGAIN))) this.recap = { key, at: now, d: this.recap?.key === key ? this.recap.d : null, asked: this.recapOf(last.id).catch(() => null) };
-    if (this.recap?.asked) {
-      const mine = this.recap, got = await mine.asked;
-      Object.assign(mine, { d: got || mine.d, asked: null });
+    if (last && on && (this.recap?.key !== key || (!this.recap.asked && this.recap.d?.vsWr == null && !this.recap.d?.isWr && now - this.recap.at > RECAP_AGAIN))) {
+      const mine = (this.recap = { key, at: now, d: this.recap?.key === key ? this.recap.d : null });
+      mine.asked = this.recapOf(last.id).catch(() => null).then((got) => Object.assign(mine, { d: got || mine.d, asked: null }));
+      // (Momentum can take a minute when it's been asked a lot: what it says is there the next time then)
+      mine.soon = Promise.race([mine.asked, new Promise((r) => setTimeout(r, RECAP_WAIT))]);
     }
+    await this.recap?.soon;
     const d = this.recap?.key === key ? this.recap.d : null;
     return {
       at: now, game: "momentum", note: last && on ? this.#noteOn(last.map) : null, reach: last && on && last.track === "main" ? this.#groupsOn("momentum", last.map) : null,
