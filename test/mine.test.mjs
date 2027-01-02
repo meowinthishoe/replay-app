@@ -211,6 +211,23 @@ test("the second screen: the last run and this session, and nothing of an old on
   assert.deepEqual([later.last, later.session], [null, null]);
 });
 
+test("the second screen shows a run without waiting for what it's compared with", async () => {
+  const now = 1.8e12, a = run([9, 20], { date: now - 60000 }), d = { rows: [], pb: { time: 30 }, isPb: true, isWr: false, vsPb: -1, vsWr: 4, worst: null };
+  let asks = 0, answer;
+  const m = new Mine({ settings: settings({}), library: library(a), practice: { items: [] }, study: null, now: () => now, recapOf: () => (asks++, new Promise((r) => (answer = r))) });
+  const soon = () => Promise.race([m.screen(), new Promise((r) => setTimeout(r, 4000, null).unref())]);
+  const first = await soon();
+  assert.deepEqual([first?.last.time, first?.last.vsWr, first?.session.runs], [29, null, 1]);
+  // (still at it a while later: not asked a second time)
+  m.now = () => now + 6 * 60000;
+  await soon();
+  assert.equal(asks, 1);
+  answer(d);
+  await new Promise((r) => setTimeout(r));
+  const then = await soon();
+  assert.deepEqual([then.last.vsWr, then.last.isPb, asks], [4, true, 1]);
+});
+
 test("the page for OBS: only on this computer's own address, only that page, read only", async () => {
   const o = new Overlay({ port: 0, page: (path) => pageFile(path.split("?")[0], { search: path.includes("?") ? path.slice(path.indexOf("?")) : "" }), data: async () => ({ hi: 1 }) });
   await o.set(true);

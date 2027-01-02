@@ -488,7 +488,9 @@ try {
   await step("the second screen, in its window and for OBS", async () => {
     await shell.click("#second");
     const second = await until("its window", async () => app.windows().find((w) => w.url().includes("second-screen")));
-    await until("what's on it", () => second.evaluate(`!!document.querySelector("section, .quiet") && !/looking/.test(document.body.textContent)`));
+    await until("what's on it", () => second.evaluate(`!!document.querySelector("section, .quiet") && !/looking/.test(document.body.textContent)`)).catch(async (err) => {
+      throw new Error(`${err.message}. it says: ${await second.evaluate("document.body.innerText").catch((e) => e.message)}`);
+    });
     await second.screenshot({ path: join(OUT, "screen.png") });
     await second.close();
     await shell.click("#settings");
