@@ -50,14 +50,16 @@ async function show() {
     }
     else if (can?.(map)) $("km-do").prepend(Object.assign(portLink(map), { className: "mm-vs-go" }));
   });
-  // (ksf.surf's own page comes without its times now and then, mostly for a map nobody looked at in a while: it has them the next time)
+  // (ksf.surf's own page comes without its times now and then, mostly for a map nobody looked at in a while: it has them the
+  // next time, or a minute later. After three times it's said, and it goes on by itself for a bit)
   let b, failed;
-  for (const wait of [0, 1500, 4000]) {
+  for (const [n, wait] of [0, 1500, 4000, 8000, 15000, 25000].entries()) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     b = await ask(`/api/surf?ksf-board=${encodeURIComponent(map)}`).catch((err) => void (failed = err));
     if (b) break;
+    if (n === 2) $("km-note").replaceChildren(`couldn't load its times from ksf right now :( ${failed.message} `, button("more", "[try again]", () => location.reload()));
   }
-  if (!b) return void $("km-note").replaceChildren(`couldn't load its times from ksf right now :( ${failed.message} `, button("more", "[try again]", () => location.reload()));
+  if (!b) return;
   const known = { wr: b.rows[0]?.time ?? null, r10: b.rows[9]?.time ?? null, fin: b.finishers };
   $("km-note").textContent = "on ksf";
   $("km").hidden = false;
