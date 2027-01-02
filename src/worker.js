@@ -259,7 +259,8 @@ if (role === "maps") {
       // (and the ones I've finished that it didn't ask about: they weren't on the list of them, or had nothing of mine an hour ago)
       const beta = await early, more = (every.momentum?.maps || []).filter((m) => m.status && m.mapID != null && !beta.asked.has(m.mapID));
       const others = await betas.runs([], more.map((m) => ({ id: m.mapID, map: m.map.toLowerCase() })));
-      if (beta.failed || others.failed) throw new Error("some of your beta maps couldn't be read right now, try again in a minute");
+      const failed = beta.failed + others.failed;
+      if (failed) throw new Error(`${failed === 1 ? "one" : failed} of the beta maps couldn't be read right now (${beta.why || others.why}), try again in a minute`);
       return shot({ runs: named(runs, list).map((r, i) => ({ id: runs[i][0], ...r })), betas: [...beta.runs, ...others.runs], mine: mine.momentum, every: every.momentum, old });
     },
     // the stages and bonuses of the ranked maps I've finished, and which of them I have (src/hunter.js). What each map has is looked

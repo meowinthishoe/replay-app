@@ -18,12 +18,15 @@ const some = (n, from = 0) => Array.from({ length: n }, (_, i) => [from + i, "su
 
 test("my pbs with a replay: every page of them, once each", async () => {
   const hash = (i) => sha(String(i)), asked = [];
+  let hiccups = 2;
   const get = async (url) => {
     // (beta maps are asked about one at a time: 5 has a pb and a slower run, 6 can't be read)
     const map = new URL(url).searchParams.get("mapID");
     if (map) asked.push(url);
     if (map === "8") return { data: [] };
     if (map === "6") throw new Error("offline");
+    if (map === "9") throw Object.assign(new Error("momentum mod answered 403"), { status: 403 });
+    if (map === "10" && hiccups-- > 0) throw Object.assign(new Error("momentum mod answered 502"), { status: 502 });
     if (map) return { data: [{ createdAt: "2026-12-02T00:00:00Z", leaderboardRun: { replayHash: hash("beta") } }, { createdAt: "2026-12-01T00:00:00Z" }] };
     const skip = Number(new URL(url).searchParams.get("skip"));
     asked.push(url);
@@ -34,7 +37,7 @@ test("my pbs with a replay: every page of them, once each", async () => {
   assert.ok(asked.every((u) => /^https:\/\/api\.momentum-mod\.org\/v1\/runs\?userID=7&.*isPB=true/.test(u)));
   assert.equal(all.length, 100); // 99 of the first page, and #100 (98 twice, and one without a file)
   let none = {}, time = 1e9;
-  const b = new Betas({ me: 7, get, now: () => time, kept: { get: () => none, set: (d) => (none = d) } }), five = { id: 5, map: "surf_five" }, betas = [five, { id: 6, map: "surf_six" }, { id: 8, map: "surf_eight" }];
+  const b = new Betas({ me: 7, get, now: () => time, wait: async () => {}, kept: { get: () => none, set: (d) => (none = d) } }), five = { id: 5, map: "surf_five" }, betas = [five, { id: 6, map: "surf_six" }, { id: 8, map: "surf_eight" }];
   const [more, same] = await Promise.all([listed({ me: 7, get, betas: () => b.runs(betas, []) }), b.runs(betas, [])]);
   assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 1, "two at once share the answer");
   assert.deepEqual([same.runs.map((r) => r.map), same.failed, none], [["surf_five", "surf_five"], 1, { 8: 1e9 }]);
@@ -46,6 +49,12 @@ test("my pbs with a replay: every page of them, once each", async () => {
   time += 3600001;
   await b.runs(betas, []);
   assert.equal(asked.filter((u) => /mapID=8&/.test(u)).length, 3);
+  // one that's hidden since can never be read: that's no failure. One that answers the third time isn't either
+  const odd = await b.runs([], [{ id: 9, map: "surf_hidden" }, { id: 10, map: "surf_ten" }]);
+  assert.deepEqual([odd.failed, odd.why, odd.runs.map((r) => r.map)], [0, null, ["surf_ten", "surf_ten"]]);
+  hiccups = 3;
+  const bad = await b.runs([], [{ id: 10, map: "surf_ten" }]);
+  assert.deepEqual([bad.failed, bad.why, same.why], [1, "momentum mod answered 502", "no answer from momentum mod"]);
   assert.deepEqual([unread, more.unread, more.runs.length, more.runs.at(-1).hash], [0, 1, 1, hash("beta")]);
   assert.equal(all[0].date, Date.parse("2026-12-01T00:00:00Z"));
 });

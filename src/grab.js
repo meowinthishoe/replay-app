@@ -24,28 +24,38 @@ async function pages(get, query) {
 // my runs on beta maps: Momentum leaves those out of the list of all my runs, and only has them when it's asked about one
 // map. That's nearly a minute's worth of questions, so two that want them at once share the answers, and maps I have
 // nothing on are left alone for an hour. (One I've just finished is in my ranks: those are always asked about.)
-const NONE_FOR = 3600000;
+const NONE_FOR = 3600000, PAUSES = [0, 5000]; // PAUSES: ms before one that couldn't be read is asked about again
 export class Betas {
   // kept: { get(), set(d) }, where the maps with nothing on them are kept: { id: when that was seen }
-  constructor({ me, get, kept, now = Date.now }) {
-    Object.assign(this, { me, get, kept, now, busy: new Map() });
+  constructor({ me, get, kept, now = Date.now, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    Object.assign(this, { me, get, kept, now, wait, busy: new Map() });
   }
   #ask({ id, map }) {
     if (!this.busy.has(id)) {
-      const ask = () => pages(this.get, `userID=${this.me}&mapID=${id}&expand=leaderboardRun`);
-      this.busy.set(id, ask().catch(ask).then((runs) => runs.map((r) => ({ ...r, map }))).finally(() => this.busy.delete(id)));
+      const ask = async (i = 0) => {
+        try {
+          return await pages(this.get, `userID=${this.me}&mapID=${id}&expand=leaderboardRun`);
+        } catch (err) {
+          // (hidden or gone since: it can't be read later either)
+          if (err.status === 403 || err.status === 404) return [];
+          if (i >= PAUSES.length) throw err;
+          await this.wait(PAUSES[i]);
+          return ask(i + 1);
+        }
+      };
+      this.busy.set(id, ask().then((runs) => runs.map((r) => ({ ...r, map }))).finally(() => this.busy.delete(id)));
     }
     return this.busy.get(id);
   }
   // all: every beta map there is, own: the ones I've finished [{ id, map }]
-  // → { runs: Momentum's, each with the map's name, failed: maps that couldn't be read, asked: the ids of the ones it asked about }
+  // → { runs: Momentum's, each with the map's name, failed: maps that couldn't be read, why: the first of those, asked: the ids of the ones it asked about }
   async runs(all, own) {
     const mine = new Set(own.map((m) => m.id)), none = this.kept.get(), maps = [...own, ...all.filter((m) => !mine.has(m.id) && !(this.now() - none[m.id] < NONE_FOR))], empty = {};
-    let failed = 0;
-    const runs = await Promise.all(maps.map((m) => this.#ask(m).then((r) => (r.length || (empty[m.id] = this.now()), r), () => (failed++, []))));
+    let failed = 0, why = null;
+    const runs = await Promise.all(maps.map((m) => this.#ask(m).then((r) => (r.length || (empty[m.id] = this.now()), r), (err) => (failed++, (why ??= err.status ? err.message : "no answer from momentum mod"), []))));
     // (read again: somebody else's can have been kept meanwhile)
     if (Object.keys(empty).length) this.kept.set({ ...this.kept.get(), ...empty });
-    return { runs: runs.flat(), failed, asked: new Set(maps.map((m) => m.id)) };
+    return { runs: runs.flat(), failed, why, asked: new Set(maps.map((m) => m.id)) };
   }
 }
 // my pbs with a replay → { runs: [{ hash, date }], unread: beta maps that couldn't be read }. get(url): Momentum's answer
